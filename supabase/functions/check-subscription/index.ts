@@ -1,7 +1,7 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import Stripe from "https://esm.sh/stripe@18.5.0";
 import { createClient, type AuthError, type User } from "npm:@supabase/supabase-js@2.97.0";
-import { appleProUntil, hadPro, isBlackWeek, proUntilActive, proUntilFor, rememberProStatus } from "../_shared/premium.ts";
+import { appleProUntil, hadPro, isBlackWeek, isFreePremiumEmail, proUntilActive, proUntilFor, rememberProStatus } from "../_shared/premium.ts";
 import { syncNewsletterContact } from "../_shared/newsletter.ts";
 
 const corsHeaders = {
@@ -43,9 +43,6 @@ serve(async (req) => {
 
   try {
     logStep("Function started");
-
-    // Free premium whitelist
-    const FREE_PREMIUM_EMAILS = ["aronleijon@icloud.com", "oscaralvenius@outlook.com", "carlmrski@gmail.com", "stefanlasse67@gmail.com", "kristensson91@hotmail.com", "mykhailo@inphiz.com", "kcleijon@gmail.com"];
 
     const stripeKey = Deno.env.get("STRIPE_SECRET_KEY");
     if (!stripeKey) throw new Error("STRIPE_SECRET_KEY is not set");
@@ -93,7 +90,8 @@ serve(async (req) => {
     (globalThis as { EdgeRuntime?: { waitUntil?: (p: Promise<unknown>) => void } }).EdgeRuntime?.waitUntil?.(newsletter);
 
     // Check whitelist first
-    if (FREE_PREMIUM_EMAILS.includes(user.email.toLowerCase())) {
+    // The free Pro list lives in one place (_shared/premium.ts)
+    if (isFreePremiumEmail(user.email)) {
       logStep("User is on free premium whitelist");
       await rememberProStatus(supabaseClient, user.id, "infinity");
       return new Response(
