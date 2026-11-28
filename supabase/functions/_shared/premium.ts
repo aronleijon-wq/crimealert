@@ -10,9 +10,7 @@ export const PRO_PRODUCT_IDS: readonly string[] = [PLANS.monthly.product, PLANS.
 export const FREE_PREMIUM_EMAILS: readonly string[] = [
   'aronleijon@icloud.com',
   'oscaralvenius@outlook.com',
-  'stefanlasse67@gmail.com',
   'kristensson91@hotmail.com',
-  'mykhailo@inphiz.com',
   'kcleijon@gmail.com',
 ];
 
