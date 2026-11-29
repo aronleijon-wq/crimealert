@@ -7,11 +7,12 @@ import { useIsPremium } from '@/hooks/useIsPremium';
 import { useSEO } from '@/hooks/useSEO';
 import { getErrorMessage } from '@/lib/errors';
 import { APPLE_PRO_PRODUCTS, buyPro, nativeStore, periodLabel, restorePro, type StoreProduct } from '@/lib/appStore';
-import { BLACK_WEEK_OFFER_CODE, offerCodeUrl } from '@/lib/appStoreLink';
+import { offerCode, offerCodeUrl } from '@/lib/appStoreLink';
 import { haptics } from './haptics';
 import ProCelebration from './ProCelebration';
 import ProHero from './ProHero';
 import './pro.css';
+import { offerName } from '../../supabase/functions/_shared/planFacts';
 
 /** What the page leads with for those without Pro: the five that matter most */
 // The app's six highlights; "Ingen reklam" takes the place of Risknivå when the free plan has ads
@@ -137,8 +138,8 @@ const AppPro = () => {
         {/* Black Week, through 30 November: the free trial for each Apple ID Apple still gives one
             (its own length, from App Store Connect), and the Black Week offer code for the rest */}
         {!isPremium && isBlackWeek() && products !== null && (
-          <div className="ca-pro-rise mt-6 border border-white/20 bg-black px-4 py-3" style={rise(1)} role="region" aria-label="Black Week-erbjudande">
-            <p className="ca-bw-mark text-[12px] uppercase text-white">Black Week</p>
+          <div className="ca-pro-rise mt-6 border border-white/20 bg-black px-4 py-3" style={rise(1)} role="region" aria-label={`${offerName()}-erbjudande`}>
+            <p className="ca-bw-mark text-[12px] uppercase text-white">{offerName()}</p>
             {appleTrialPeriod ? (
               <p className="mt-1 text-[15px] text-white">
                 <b className="font-semibold">{periodLabel(appleTrialPeriod, true)} Pro gratis</b>{appleTrialPeriod !== '1 week' && <> <s className="text-white/40">1 vecka</s></>}
@@ -147,9 +148,9 @@ const AppPro = () => {
             ) : (
               // Apple gives no second trial to an Apple ID: the Black Week code does, through the App Store
               <p className="mt-1 text-[15px] text-white">
-                <b className="font-semibold">1 månad Pro gratis</b> med koden <b className="font-semibold tracking-[0.08em]">{BLACK_WEEK_OFFER_CODE}</b>
+                <b className="font-semibold">1 månad Pro gratis</b> med koden <b className="font-semibold tracking-[0.08em]">{offerCode()}</b>
                 <span className="block text-[13px] text-white/55">Även om du provat Pro förut. Bara t.o.m. 30 november, och du avslutar när du vill.</span>
-                <a href={offerCodeUrl(BLACK_WEEK_OFFER_CODE)} className="mt-1 block text-[13px] font-semibold uppercase tracking-[0.1em] underline decoration-white/40 underline-offset-4">Lös in i App Store</a>
+                <a href={offerCodeUrl(offerCode())} className="mt-1 block text-[13px] font-semibold uppercase tracking-[0.1em] underline decoration-white/40 underline-offset-4">Lös in i App Store</a>
               </p>
             )}
           </div>

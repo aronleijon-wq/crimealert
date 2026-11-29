@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import { offerName } from '../../supabase/functions/_shared/planFacts';
 
 const auth: { user: { id: string } | null; subscription: { trialEligible?: boolean; firstTrial?: boolean }; loading?: boolean; subscriptionChecked?: boolean } = { user: null, subscription: {} };
 vi.mock('@/hooks/useAuth', () => ({ useAuth: () => auth }));
@@ -23,7 +24,7 @@ afterEach(() => vi.restoreAllMocks());
 describe('the Black Week strip', () => {
   it('offers 30 days of Pro free to visitors, with the days left, and links to the plans', () => {
     show();
-    expect(screen.getByText('Black Week')).toBeInTheDocument();
+    expect(screen.getByText(offerName())).toBeInTheDocument();
     expect(screen.getByText((_, el) => el?.textContent === '30 dagar Pro gratis' && el.tagName === 'SPAN')).toBeInTheDocument();
     expect(screen.getByText(/8 dagar kvar/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Prova gratis/ })).toHaveAttribute('href', '/prisplan');
@@ -65,7 +66,7 @@ describe('the Black Week strip', () => {
     vi.setSystemTime(MON);
     show();
     fireEvent.click(screen.getByRole('button', { name: 'Stäng erbjudandet' }));
-    expect(screen.queryByText('Black Week')).toBeNull();
+    expect(screen.queryByText(offerName())).toBeNull();
     expect(Number(localStorage.getItem('ca-black-week-2026-hidden-until'))).toBe(MON + 86_400_000);
     const hour = 3_600_000;
     expect(renderHook(() => useBlackWeekBanner(MON + 23 * hour), { wrapper: MemoryRouter }).result.current.visible).toBe(false);

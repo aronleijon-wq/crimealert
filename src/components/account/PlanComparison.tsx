@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import B2BOffer from './B2BOffer';
 import { BLACK_WEEK, FREE_PLAN_HAS_ADS, NORMAL_TRIAL_DAYS, PRICES, PRO_FEATURES, TRIAL_DAYS, YEARLY_DISCOUNT_PERCENT, type BillingCycle } from './plans';
 import { INVITE_DAYS } from '@/lib/invite';
-import { FREE_KOMMUN_LIMIT, FREE_QUESTIONS_PER_DAY } from '../../../supabase/functions/_shared/planFacts';
+import { FREE_KOMMUN_LIMIT, FREE_QUESTIONS_PER_DAY, offerName } from '../../../supabase/functions/_shared/planFacts';
 
 const FREE_FEATURES: { icon: LucideIcon; text: string }[] = [
   { icon: MapIcon, text: 'Livekarta med Polisens händelser (15 min fördröjning)' },
@@ -88,8 +88,8 @@ const PlanComparison = ({ signedIn, isPremium, trialEligible, billingCycle, onBi
       {/* Black Week, through 30 November, for everyone without Pro: the trial where checkout gives it,
           else the invite offer */}
       {BLACK_WEEK && !isPremium && (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border border-white/20 bg-black px-4 py-3 text-white" role="region" aria-label="Black Week-erbjudande">
-          <span className="ca-bw-mark text-[13px] uppercase">Black Week</span>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border border-white/20 bg-black px-4 py-3 text-white" role="region" aria-label={`${offerName()}-erbjudande`}>
+          <span className="ca-bw-mark text-[13px] uppercase">{offerName()}</span>
           <span className="text-[14px]">
             {offerTrial ? (
               <><b className="font-semibold">{TRIAL_DAYS} dagar Pro gratis</b> <s className="text-white/40">{NORMAL_TRIAL_DAYS} dagar</s></>
@@ -149,7 +149,7 @@ const PlanComparison = ({ signedIn, isPremium, trialEligible, billingCycle, onBi
           <div className="flex items-center justify-between">
             <h2 className="flex items-center gap-1.5 font-['Archivo',Inter,sans-serif] text-lg font-extrabold text-primary"><Zap className="h-4 w-4" /> Pro</h2>
             <span className={`rounded-full px-2 py-0.5 text-[9px] font-bold ${isPremium ? 'bg-[hsl(var(--cr-green))] text-white' : 'bg-primary text-primary-foreground'}`}>
-              {isPremium ? 'DIN PLAN' : offerTrial ? `${BLACK_WEEK ? 'BLACK WEEK · ' : ''}${TRIAL_DAYS} DAGAR GRATIS` : 'POPULÄR'}
+              {isPremium ? 'DIN PLAN' : offerTrial ? `${BLACK_WEEK ? `${offerName().toUpperCase()} · ` : ''}${TRIAL_DAYS} DAGAR GRATIS` : 'POPULÄR'}
             </span>
           </div>
           <p className="mt-1">
@@ -177,7 +177,7 @@ const PlanComparison = ({ signedIn, isPremium, trialEligible, billingCycle, onBi
           </button>
           <p className="mt-2 text-center text-[11px] text-muted-foreground">
             {offerTrial
-              ? `${BLACK_WEEK ? 'Black Week, bara t.o.m. 30 november: ' : ''}Gratis i ${TRIAL_DAYS} dagar, sedan ${price.price}${price.period}. Avsluta under provperioden så dras inget.`
+              ? `${BLACK_WEEK ? `${offerName()}, bara t.o.m. 30 november: ` : ''}Gratis i ${TRIAL_DAYS} dagar, sedan ${price.price}${price.period}. Avsluta under provperioden så dras inget.`
               : 'Avsluta när du vill. Pro gäller perioden ut.'}
           </p>
         </div>
