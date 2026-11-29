@@ -19,6 +19,8 @@ interface TrafikverketEventDto {
   originalType?: string | null;
   location_precision?: string | null;
   acute?: boolean;
+  /** Trafikverket's page about it, when there is one */
+  url?: string | null;
 }
 
 interface TrafikverketEventsResponse {
@@ -61,6 +63,7 @@ async function requestTrafikverketEvents(): Promise<Incident[]> {
     locationPrecision: e.location_precision || 'exact',
     endTime: e.endTime || null,
     acute: e.acute,
+    url: typeof e.url === 'string' && /^https?:\/\//.test(e.url) ? e.url : undefined,
   })).filter((i: Incident) => {
     // Släpp störningar vars sluttid passerat (t.ex. avslutade vägarbeten)
     if (!i.endTime) return true;

@@ -10,11 +10,12 @@ const event = (id: string, area: string, h: number, extra: Partial<Incident> = {
   url: '/aktuellt/handelser/2026/oktober/3/brand-malmo/', ...extra,
 });
 
-const state = { incidents: [] as Incident[], loading: false, isPremium: false };
+const state = { incidents: [] as Incident[], traffic: [] as Incident[], loading: false, isPremium: false };
 vi.mock('@/integrations/supabase/client', () => ({ supabase: {} }));
 vi.mock('@/components/Header', () => ({ default: () => null }));
 vi.mock('@/hooks/useSEO', () => ({ useSEO: () => {} }));
 vi.mock('@/hooks/usePoliceEvents', () => ({ usePoliceEvents: () => ({ incidents: state.incidents, loading: state.loading }) }));
+vi.mock('@/hooks/useTrafikverketEvents', () => ({ useTrafikverketEvents: () => ({ incidents: state.traffic ?? [], loading: false }) }));
 vi.mock('@/hooks/useIsPremium', () => ({ useIsPremium: () => ({ isPremium: state.isPremium, isLoggedIn: false }) }));
 
 const { default: Handelse } = await import('./Handelse');
@@ -30,6 +31,24 @@ beforeEach(() => {
 });
 
 describe('event page', () => {
+  it('opens a Trafikverket disruption too, with its link and without the police parts', () => {
+    state.traffic = [event('tv-SE_STA_TRISSID_1_123', 'Väg 686 vid Norrfjärden', 1, {
+      type: 'trafikverket', title: 'Väg 686 — Vägen avstängd', description: 'Väg 686 vid Norrfjärden, i båda riktningar.',
+      source: 'Trafikverket', originalType: 'Vägen avstängd', url: 'https://www.trafikverket.se/trafikinformation/',
+    })];
+    renderAt('/handelse/tv-SE_STA_TRISSID_1_123');
+    expect(screen.getByRole('heading', { level: 1, name: /Väg 686/ })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Trafikverket\.se/ })).toHaveAttribute('href', 'https://www.trafikverket.se/trafikinformation/');
+    expect(screen.queryByText('Händelsen visas inte')).toBeNull();
+    state.traffic = [];
+  });
+
+  it('says a disruption that has ended is gone', () => {
+    renderAt('/handelse/tv-gone');
+    expect(screen.getByText(/Trafikstörningen är över/)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Om Pro' })).toBeNull();
+  });
+
   it('shows the event with its kommun, the map and sharing', async () => {
     renderAt('/handelse/e1');
     expect(screen.getByRole('heading', { level: 1, name: 'Brand, Malmö' })).toBeInTheDocument();
