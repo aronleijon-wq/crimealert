@@ -120,3 +120,13 @@ describe('watching more kommuner is a Pro feature', () => {
     expect(lifecycleEmail('day7', { now: NOW, unsubscribeUrl: 'u', week: null }).text).toContain(text);
   });
 });
+
+describe('the offer name', () => {
+  it('is Cyber Monday on the last day of Black Week only', async () => {
+    const { offerName } = await import('../../supabase/functions/_shared/planFacts');
+    expect(offerName(Date.parse('2026-11-29T23:59:00+01:00'))).toBe('Black Week');
+    expect(offerName(Date.parse('2026-11-30T00:00:00+01:00'))).toBe('Cyber Monday');
+    expect(offerName(Date.parse('2026-11-30T23:59:00+01:00'))).toBe('Cyber Monday');
+    expect(offerName(Date.parse('2026-12-01T00:00:00+01:00'))).toBe('Black Week');
+  });
+});

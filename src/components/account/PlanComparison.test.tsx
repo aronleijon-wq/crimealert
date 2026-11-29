@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import PlanComparison from './PlanComparison';
 import { BLACK_WEEK, FREE_PLAN_HAS_ADS, PRICES, PRO_FEATURES, TRIAL_DAYS, YEARLY_DISCOUNT_PERCENT } from './plans';
 import { FREE_TIER_DELAY_MS } from '@/lib/mapFilters';
+import { offerName } from '../../../supabase/functions/_shared/planFacts';
 
 const renderPlans = (props: Partial<React.ComponentProps<typeof PlanComparison>> = {}) => {
   const handlers = { onBillingCycle: vi.fn(), onCheckout: vi.fn(), onManage: vi.fn() };
@@ -21,19 +22,19 @@ describe('PlanComparison', () => {
     expect(screen.getByRole('link', { name: 'Skapa gratis konto' })).toHaveAttribute('href', '/auth?mode=signup');
     fireEvent.click(screen.getByRole('button', { name: `Prova Pro gratis i ${TRIAL_DAYS} dagar` }));
     expect(onCheckout).toHaveBeenCalled();
-    expect(screen.getByText(`${BLACK_WEEK ? 'BLACK WEEK · ' : ''}${TRIAL_DAYS} DAGAR GRATIS`)).toBeInTheDocument();
-    expect(screen.getByText(`${BLACK_WEEK ? 'Black Week, bara t.o.m. 30 november: ' : ''}Gratis i ${TRIAL_DAYS} dagar, sedan 19 kr/mån. Avsluta under provperioden så dras inget.`)).toBeInTheDocument();
+    expect(screen.getByText(`${BLACK_WEEK ? `${offerName().toUpperCase()} · ` : ''}${TRIAL_DAYS} DAGAR GRATIS`)).toBeInTheDocument();
+    expect(screen.getByText(`${BLACK_WEEK ? `${offerName()}, bara t.o.m. 30 november: ` : ''}Gratis i ${TRIAL_DAYS} dagar, sedan 19 kr/mån. Avsluta under provperioden så dras inget.`)).toBeInTheDocument();
   });
 
   it('shows Black Week to everyone without Pro through 30 November', () => {
     // A free account that may start the trial, and one that may not (the invite offer instead)
     renderPlans({ signedIn: true, trialEligible: true });
-    const region = screen.queryByRole('region', { name: 'Black Week-erbjudande' });
+    const region = screen.queryByRole('region', { name: `${offerName()}-erbjudande` });
     expect(Boolean(region)).toBe(BLACK_WEEK);
     if (region) expect(region.textContent).toContain(`${TRIAL_DAYS} dagar Pro gratis`);
     cleanup();
     renderPlans({ signedIn: true, trialEligible: false });
-    const invite = screen.queryByRole('region', { name: 'Black Week-erbjudande' });
+    const invite = screen.queryByRole('region', { name: `${offerName()}-erbjudande` });
     if (invite) expect(invite.textContent).toContain('7 dagar Pro per vän');
   });
 

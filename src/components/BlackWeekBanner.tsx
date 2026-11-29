@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { X } from 'lucide-react';
 import type { useBlackWeekBanner } from '@/hooks/useBlackWeekBanner';
 import { BLACK_WEEK_OFFER_CODE, offerCodeUrl } from '@/lib/appStoreLink';
+import { offerName } from '../../supabase/functions/_shared/planFacts';
 
 /** Height of the strip, as the invite strip's (components/InviteBanner), so the page below makes the same room */
 export const BLACK_WEEK_BANNER_HEIGHT = 44;
@@ -24,10 +25,10 @@ const BlackWeekBanner = ({ banner, safeTop = false }: { banner: Banner; safeTop?
           : { height: BLACK_WEEK_BANNER_HEIGHT }
       }
       role="region"
-      aria-label="Black Week-erbjudande"
+      aria-label={`${offerName()}-erbjudande`}
     >
       <div className="flex h-full w-full max-w-[1400px] items-center gap-2.5 pl-4 pr-11 md:justify-center md:gap-5 md:pl-10">
-        <span className="ca-bw-mark shrink-0 text-[12px] uppercase sm:text-[13px]">Black Week</span>
+        <span className="ca-bw-mark shrink-0 text-[12px] uppercase sm:text-[13px]">{offerName()}</span>
         <span className="hidden h-3.5 w-px shrink-0 bg-white/25 sm:block" aria-hidden />
         <p className="min-w-0 flex-1 truncate text-[13px] text-white md:flex-none">
           <span>{banner.trialLength}<span className="hidden sm:inline"> Pro</span> gratis</span>
