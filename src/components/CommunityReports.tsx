@@ -7,7 +7,7 @@ import { useAuth } from '@/hooks/useAuth';
 import ModerationMenu from '@/components/ModerationMenu';
 import { blockReportAuthor, reportContent, type ReportReason } from '@/lib/moderation';
 import {
-  draftProblem, MAX_IMAGE_BYTES, placeName, readEventPrefill, REPORT_CATEGORIES, reportCategory, searchPlaces, submitReport,
+  draftProblem, MAX_IMAGE_BYTES, placeName, readEventPrefill, REPORT_CATEGORIES, reportCategory, searchPlaces, sentMessage, submitReport,
   type PlaceResult, type PublicReport, type ReportCategory, type ReportDraft,
 } from '@/lib/communityReports';
 import { formatTimeAgo } from '@/lib/timeAgo';
@@ -86,7 +86,7 @@ export default function CommunityReports() {
   const [searching, setSearching] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [sent, setSent] = useState<{ imageFailed: boolean } | null>(null);
+  const [sent, setSent] = useState<{ imageFailed: boolean; pending: boolean } | null>(null);
   const [reports, setReports] = useState<Report[] | null>(null);
   const [bigImage, setBigImage] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
@@ -164,7 +164,7 @@ export default function CommunityReports() {
     const result = await submitReport(user.id, draft, image);
     setSending(false);
     if ('error' in result) { setError(result.error); return; }
-    setSent({ imageFailed: result.imageFailed });
+    setSent({ imageFailed: result.imageFailed, pending: result.pending });
     setDraft(EMPTY);
     removeImage();
     if (fromEvent) window.history.replaceState(window.history.state, '', '/rapportera');
@@ -202,7 +202,7 @@ export default function CommunityReports() {
             <CheckCircle2 className="h-16 w-16 text-[hsl(var(--cr-green))]" aria-hidden />
             <p className="mt-4 text-2xl font-bold text-foreground">Tack för din rapport</p>
             <p className="mt-2 max-w-sm text-base leading-relaxed text-[hsl(var(--ca-text-2))]">
-              {sent.imageFailed ? 'Rapporten är skickad, men bilden kom inte med.' : 'Nu syns den på kartan och i flödet för alla i närheten.'}
+              {sentMessage(sent, 'Nu syns den på kartan och i flödet för alla i närheten.')}
             </p>
             <div className="mt-6 flex w-full max-w-sm flex-col gap-2 sm:flex-row">
               <Link to="/karta" className="flex h-12 flex-1 items-center justify-center rounded-xl bg-primary text-base font-semibold text-primary-foreground transition hover:bg-primary/90">Till kartan</Link>
@@ -325,7 +325,7 @@ export default function CommunityReports() {
                   >
                     {sending ? <><Loader2 className="h-5 w-5 animate-spin" aria-hidden /> Skickar…</> : 'Skicka rapport'}
                   </button>
-                  <p className="mt-3 text-sm leading-snug text-[hsl(var(--ca-text-3))]">Skriv inga namn och lägg inte upp bilder där personer känns igen.</p>
+                  <p className="mt-3 text-sm leading-snug text-[hsl(var(--ca-text-3))]">Skriv inga namn och lägg inte upp bilder där personer känns igen. Rapporter granskas, och falska rapporter leder till avstängning.</p>
                 </div>
               </>
             )}

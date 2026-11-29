@@ -4,7 +4,7 @@ import { Camera, Check, CheckCircle2, Loader2, LocateFixed, MapPin, Megaphone, S
 import { useAuth } from '@/hooks/useAuth';
 import { useSEO } from '@/hooks/useSEO';
 import {
-  draftProblem, latestReports, MAX_IMAGE_BYTES, placeName, readEventPrefill, REPORT_CATEGORIES, reportCategory, searchPlaces, submitReport,
+  draftProblem, latestReports, MAX_IMAGE_BYTES, placeName, readEventPrefill, REPORT_CATEGORIES, reportCategory, searchPlaces, sentMessage, submitReport,
   type PlaceResult, type PublicReport, type ReportDraft,
 } from '@/lib/communityReports';
 import { formatTimeAgo } from '@/lib/timeAgo';
@@ -59,7 +59,7 @@ const NativeReport = () => {
   const [searching, setSearching] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [sent, setSent] = useState<{ imageFailed: boolean } | null>(null);
+  const [sent, setSent] = useState<{ imageFailed: boolean; pending: boolean } | null>(null);
   const [reports, setReports] = useState<PublicReport[] | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const searchTimer = useRef<ReturnType<typeof setTimeout>>();
@@ -128,7 +128,7 @@ const NativeReport = () => {
     setSending(false);
     if ('error' in result) { setError(result.error); haptics.error(); return; }
     haptics.success();
-    setSent({ imageFailed: result.imageFailed });
+    setSent({ imageFailed: result.imageFailed, pending: result.pending });
     setDraft(EMPTY);
     // Next report is a new one, not about the event
     if (fromEvent) window.history.replaceState(window.history.state, '', '/rapportera');
@@ -140,7 +140,7 @@ const NativeReport = () => {
       {fromEvent ? <>Är du på plats vid <span className="text-white">{fromEvent.title || fromEvent.area}</span>? Berätta vad du ser.</> : 'Har du sett något i ditt område? Berätta för dina grannar.'}
     </p>
   );
-  const safety = 'Skriv inga namn och lägg inte upp bilder där personer känns igen. Vid akut fara, ring 112. Tips till Polisen: 114 14.';
+  const safety = 'Skriv inga namn och lägg inte upp bilder där personer känns igen. Rapporter granskas, och falska rapporter leder till avstängning. Vid akut fara, ring 112. Tips till Polisen: 114 14.';
 
   if (sent) {
     return (
@@ -149,7 +149,7 @@ const NativeReport = () => {
           <CheckCircle2 className="h-14 w-14 text-[#30d158]" aria-hidden />
           <p className="mt-4 text-[22px] font-bold">Tack för din rapport</p>
           <p className="mt-1.5 text-[15px] leading-snug text-[rgba(235,235,245,0.6)]">
-            {sent.imageFailed ? 'Rapporten är skickad, men bilden kom inte med.' : 'Nu syns den för dina grannar, på kartan och i flödet.'}
+            {sentMessage(sent, 'Nu syns den för dina grannar, på kartan och i flödet.')}
           </p>
           <button type="button" onClick={() => navigate('/karta')} className="mt-6 h-[50px] w-full rounded-[14px] bg-[#ff453a] text-[17px] font-semibold text-white active:scale-[0.98]">
             Till kartan

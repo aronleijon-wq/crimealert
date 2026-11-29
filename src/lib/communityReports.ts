@@ -95,12 +95,15 @@ async function uploadImage(userId: string, file: File): Promise<string | null> {
   return supabase.storage.from('community-reports').getPublicUrl(path).data.publicUrl;
 }
 
-/** Sends the report. The error is in words for the person sending it; imageFailed when only the picture didn't go */
-export async function submitReport(userId: string, draft: ReportDraft, image: File | null): Promise<{ ok: true; imageFailed: boolean } | { ok: false; error: string }> {
+/**
+ * Sends the report. The error is in words for the person sending it; imageFailed when only the
+ * picture didn't go; pending when it waits for an admin before it is shown (_shared/reportReview)
+ */
+export async function submitReport(userId: string, draft: ReportDraft, image: File | null): Promise<{ ok: true; imageFailed: boolean; pending: boolean } | { ok: false; error: string }> {
   const problem = draftProblem(draft);
   if (problem) return { ok: false, error: problem };
   const image_url = image ? await uploadImage(userId, image) : null;
-  const { data, error } = await supabase.functions.invoke<{ id?: string; error?: string }>('submit-community-report', {
+  const { data, error } = await supabase.functions.invoke<{ id?: string; pending?: boolean; error?: string }>('submit-community-report', {
     body: {
       category: draft.category,
       title: stripHtml(draft.title).slice(0, 200),
@@ -115,8 +118,9 @@ export async function submitReport(userId: string, draft: ReportDraft, image: Fi
   if (!error && !data?.error) {
     // Tells those nearby who asked for reports (send-push-notifications, mode "report"); a failure
     // here doesn't touch the report itself
-    if (data?.id) supabase.functions.invoke('send-push-notifications', { body: { mode: 'report', reportId: data.id } }).catch(() => {});
-    return { ok: true, imageFailed: !!image && !image_url };
+    // here doesn't touch the report itself; a report waiting for an admin tells nobody yet
+    if (data?.id && !data.pending) supabase.functions.invoke('send-push-notifications', { body: { mode: 'report', reportId: data.id } }).catch(() => {});
+    return { ok: true, imageFailed: !!image && !image_url, pending: !!data?.pending };
   }
   let message = data?.error ?? 'Kunde inte skicka rapporten. Försök igen.';
   const context = (error as { context?: { json?: () => Promise<{ error?: string }> } } | null)?.context;
@@ -125,6 +129,12 @@ export async function submitReport(userId: string, draft: ReportDraft, image: Fi
   }
   return { ok: false, error: message };
 }
+
+/** What the person is told after sending (both report screens) */
+export const sentMessage = (sent: { imageFailed: boolean; pending: boolean }, shown: string) =>
+  sent.pending
+    ? 'Rapporten granskas innan den visas, oftast inom några timmar. Vi kollar att den inte pekar ut någon.'
+    : sent.imageFailed ? 'Rapporten är skickad, men bilden kom inte med.' : shown;
 
 export interface PublicReport {
   id: string;

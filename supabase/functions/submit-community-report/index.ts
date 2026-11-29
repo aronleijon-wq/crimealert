@@ -1,5 +1,28 @@
 import { createClient } from "npm:@supabase/supabase-js@2.97.0";
+import Anthropic from "npm:@anthropic-ai/sdk@^0.136.0";
 import { eventIdOf, isReportCategory, REPORT_CATEGORY_LABELS, REPORTS_PER_DAY } from "../_shared/reportCategories.ts";
+import { decideStatus, isNewAccount, parseVerdict, quickFlags, rateLimitMessage, REVIEW_MODEL, REVIEW_SYSTEM, reviewInput, type Verdict } from "../_shared/reportReview.ts";
+
+const anthropicKey = Deno.env.get("ANTHROPIC_API_KEY");
+const anthropic = anthropicKey ? new Anthropic({ apiKey: anthropicKey }) : null;
+
+/** The AI's reading of a report (_shared/reportReview), or null when it could not answer in time */
+async function reviewReport(report: { category: string; title: string; description: string; area: string | null }): Promise<Verdict | null> {
+  if (!anthropic) return null;
+  try {
+    const response = await anthropic.messages.create({
+      model: REVIEW_MODEL,
+      max_tokens: 200,
+      system: REVIEW_SYSTEM,
+      messages: [{ role: "user", content: reviewInput(report) }],
+    }, { timeout: 8000 });
+    const text = response.content.map((b) => (b.type === "text" ? b.text : "")).join("");
+    return parseVerdict(text);
+  } catch (error) {
+    console.error("[submit-community-report] review failed", error instanceof Error ? error.message : error);
+    return null;
+  }
+}
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -40,13 +63,14 @@ Deno.serve(async (req) => {
       return json({ error: "Ogiltig session." }, 401);
     }
 
-    // Everyone signed in may report (no longer only Pro), up to REPORTS_PER_DAY a day
-    const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-    const { count: sentToday } = await supabase
-      .from("community_reports").select("id", { count: "exact", head: true }).eq("user_id", user.id).gte("created_at", since);
-    if ((sentToday ?? 0) >= REPORTS_PER_DAY) {
-      return json({ error: `Du har skickat ${REPORTS_PER_DAY} rapporter det senaste dygnet. Försök igen senare.` }, 429);
-    }
+    // Everyone signed in may report, up to REPORTS_PER_HOUR an hour and REPORTS_PER_DAY a day
+    const now = Date.now();
+    const [{ count: sentToday }, { count: sentThisHour }] = await Promise.all([
+      supabase.from("community_reports").select("id", { count: "exact", head: true }).eq("user_id", user.id).gte("created_at", new Date(now - 24 * 60 * 60 * 1000).toISOString()),
+      supabase.from("community_reports").select("id", { count: "exact", head: true }).eq("user_id", user.id).gte("created_at", new Date(now - 60 * 60 * 1000).toISOString()),
+    ]);
+    const limit = rateLimitMessage(sentThisHour ?? 0, sentToday ?? 0, REPORTS_PER_DAY);
+    if (limit) return json({ error: limit }, 429);
 
     const body = await req.json().catch(() => null);
     if (!body || typeof body !== "object") {
@@ -85,6 +109,12 @@ Deno.serve(async (req) => {
       image_url = candidate;
     }
 
+    // Shown at once, or held for an admin (_shared/reportReview): new accounts, things that point
+    // out a person, and what the AI stops wait in the admin page's queue
+    const flags = quickFlags(`${title} ${description} ${area ?? ""}`);
+    const verdict = flags.length ? null : await reviewReport({ category, title, description, area });
+    const review = decideStatus({ newAccount: isNewAccount(user.created_at, now), flags, verdict });
+
     const { data, error } = await supabase
       .from("community_reports")
       .insert({
@@ -95,7 +125,8 @@ Deno.serve(async (req) => {
         area,
         lat,
         lng,
-        status: "open",
+        status: review.status,
+        review_reason: review.reason,
         image_url,
         event_id,
       })
@@ -114,7 +145,7 @@ Deno.serve(async (req) => {
       return json({ error: "Kunde inte spara rapporten." }, 500);
     }
 
-    return json({ id: data.id });
+    return json({ id: data.id, pending: review.status === "pending" });
   } catch (error) {
     console.error("[submit-community-report] error", error instanceof Error ? error.message : error);
     return json({ error: "Något gick fel." }, 500);
