@@ -25,8 +25,8 @@ export const NORMAL_TRIAL_DAYS = 7;
 export const BLACK_WEEK_TRIAL_DAYS = 30;
 export const BLACK_WEEK_ENDS = Date.parse('2026-12-01T00:00:00+01:00');
 export const isBlackWeek = (now = Date.now()) => now < BLACK_WEEK_ENDS;
-/** The last day of Black Week (Monday 30 November 2026, Swedish time) is called Cyber Monday */
-export const CYBER_MONDAY_STARTS = Date.parse('2026-11-30T00:00:00+01:00');
+/** From the night before the last day of Black Week (Monday 30 November 2026) the offer is called Cyber Monday */
+export const CYBER_MONDAY_STARTS = Date.parse('2026-11-29T00:00:00+01:00');
 /** What the offer is called on the site and in the app: "Black Week", on its last day "Cyber Monday" */
 export const offerName = (now = Date.now()) => (now >= CYBER_MONDAY_STARTS && now < BLACK_WEEK_ENDS ? 'Cyber Monday' : 'Black Week');
 /** Days of Pro a first-time subscriber gets before the first payment, at `now` */
