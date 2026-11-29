@@ -26,6 +26,8 @@ export default function Admin() {
   const [fetched, setFetched] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [syncNote, setSyncNote] = useState<string | null>(null);
+  /** Which list is shown: everyone, or only accounts without Pro (admin-export-users, filter "no_pro") */
+  const [list, setList] = useState<"all" | "no_pro">("all");
 
   useEffect(() => {
     if (authLoading) return;
@@ -51,7 +53,7 @@ export default function Admin() {
     return <Navigate to="/" replace />;
   }
 
-  const fetchUsers = async () => {
+  const fetchUsers = async (which: "all" | "no_pro" = "all") => {
     setLoading(true);
     try {
       const url = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/admin-export-users`;
@@ -62,6 +64,7 @@ export default function Admin() {
           Authorization: `Bearer ${session?.access_token}`,
           apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
         },
+        body: JSON.stringify(which === "no_pro" ? { filter: "no_pro" } : {}),
       });
 
       if (!res.ok) {
@@ -73,6 +76,7 @@ export default function Admin() {
       setUsers(data.users);
       setTotal(data.total);
       setCsv(data.csv);
+      setList(which);
       setFetched(true);
     } catch (err) {
       toast.error(getErrorMessage(err) || "Något gick fel");
@@ -110,7 +114,7 @@ export default function Admin() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `users-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `${list === "no_pro" ? "users-utan-pro" : "users"}-${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(url);
     toast.success("CSV-fil nedladdad");
@@ -131,15 +135,19 @@ export default function Admin() {
               <ShieldAlert className="h-6 w-6 text-destructive" />
               <div>
                 <CardTitle className="text-xl">Admin – Användarexport</CardTitle>
-                <CardDescription>Ladda ner alla registrerade e-postadresser som CSV</CardDescription>
+                <CardDescription>Ladda ner alla registrerade e-postadresser som CSV, eller bara de som inte har Pro</CardDescription>
               </div>
             </div>
           </CardHeader>
           <CardContent className="space-y-6">
             <div className="flex flex-wrap gap-3 items-center">
-              <Button onClick={fetchUsers} disabled={loading}>
+              <Button onClick={() => fetchUsers("all")} disabled={loading}>
                 {loading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Users className="h-4 w-4 mr-2" />}
-                {fetched ? "Uppdatera" : "Hämta användare"}
+                {fetched && list === "all" ? "Uppdatera" : "Hämta användare"}
+              </Button>
+              <Button variant="outline" onClick={() => fetchUsers("no_pro")} disabled={loading}>
+                <Users className="h-4 w-4 mr-2" />
+                Hämta användare utan Pro
               </Button>
               <Button variant="outline" onClick={syncNewsletter} disabled={syncing}>
                 {syncing ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Mail className="h-4 w-4 mr-2" />}
@@ -149,7 +157,7 @@ export default function Admin() {
               {fetched && (
                 <Button variant="outline" onClick={downloadCsv}>
                   <Download className="h-4 w-4 mr-2" />
-                  Ladda ner CSV ({total} st)
+                  Ladda ner CSV{list === "no_pro" ? " utan Pro" : ""} ({total} st)
                 </Button>
               )}
             </div>
