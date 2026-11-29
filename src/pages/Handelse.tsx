@@ -11,6 +11,7 @@ import { SWEDISH_KOMMUNER } from '@/data/kommuner';
 import { incidentTypeConfig } from '@/data/mockIncidents';
 import { useIsPremium } from '@/hooks/useIsPremium';
 import { usePoliceEvents } from '@/hooks/usePoliceEvents';
+import { useTrafikverketEvents } from '@/hooks/useTrafikverketEvents';
 import { useSEO } from '@/hooks/useSEO';
 import { cleanPoliceTitle } from '@/lib/feed';
 import { parseIncidentTime } from '@/lib/incidentTime';
@@ -33,9 +34,13 @@ const secondaryButton = 'inline-flex h-11 items-center gap-2 rounded-xl border b
 const Handelse = () => {
   const { id = '' } = useParams();
   const wantsChat = new URLSearchParams(useLocation().search).has('chatt');
-  const { incidents, loading } = usePoliceEvents();
+  const { incidents, loading: policeLoading } = usePoliceEvents();
+  // Trafikverket's disruptions (ids "tv-…") open here too, from the same live list as the map
+  const isTraffic = id.startsWith('tv-');
+  const { incidents: traffic, loading: trafficLoading } = useTrafikverketEvents();
+  const loading = isTraffic ? trafficLoading : policeLoading;
   const { isPremium } = useIsPremium();
-  const incident = useMemo(() => incidents.find((i) => i.id === id) ?? null, [incidents, id]);
+  const incident = useMemo(() => (isTraffic ? traffic : incidents).find((i) => i.id === id) ?? null, [isTraffic, traffic, incidents, id]);
   const kommun = incident ? watchedKommunFor(incident.area, SWEDISH_KOMMUNER) : null;
   const title = incident ? cleanPoliceTitle(incident.title) : '';
   const more = useMemo(
@@ -79,11 +84,13 @@ const Handelse = () => {
             <section className="py-16 text-center">
               <h1 className="ca-display text-4xl uppercase text-foreground">Händelsen visas inte</h1>
               <p className="mx-auto mt-3 max-w-sm text-sm leading-relaxed text-[hsl(var(--ca-text-2))]">
-                Den är äldre än en vecka, eller så hände den nyss: utan Pro syns Polisens händelser efter 15 minuter.
+                {isTraffic
+                  ? 'Trafikstörningen är över, eller så har Trafikverket tagit bort den.'
+                  : 'Den är äldre än en vecka, eller så hände den nyss: utan Pro syns Polisens händelser efter 15 minuter.'}
               </p>
               <div className="mt-6 flex flex-wrap justify-center gap-2">
                 <Link to="/karta" className={primaryButton}><MapIcon className="h-4 w-4" /> Till kartan</Link>
-                <Link to="/prisplan" className={secondaryButton}>Om Pro</Link>
+                {!isTraffic && <Link to="/prisplan" className={secondaryButton}>Om Pro</Link>}
               </div>
             </section>
           ) : (
@@ -169,14 +176,14 @@ const Handelse = () => {
                   />
                   {policeUrl && (
                     <a href={policeUrl} target="_blank" rel="noopener noreferrer" className={secondaryButton}>
-                      <ExternalLink className="h-4 w-4" /> {isSummaryPart(incident.id) ? 'Polisens sammanfattning' : 'Polisen.se'}
+                      <ExternalLink className="h-4 w-4" /> {isTraffic ? 'Trafikverket.se' : isSummaryPart(incident.id) ? 'Polisens sammanfattning' : 'Polisen.se'}
                     </a>
                   )}
                 </div>
               </article>
 
               {/* What people on the spot saw, and "Är du på plats?" (not for a night's summary) */}
-              {!isSummary && <OnTheSpot event={incident} />}
+              {!isSummary && !isTraffic && <OnTheSpot event={incident} />}
 
               {kommun && more.length > 0 && (
                 <section className="mt-10" aria-labelledby="mer">
