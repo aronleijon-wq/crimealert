@@ -720,3 +720,27 @@ html:not(.dark) .ca-dotmark-sweep { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .ca-bw-strip { animation: none; }
 }
+
+/* Very wide screens (lib/wideScreen): the whole page grows with the screen. Never below 2200 px,
+   never on the map pages (no data-wide there). Zoom also grows heights given in screen heights, so
+   those are divided back by the zoom (--wide-zoom) and a full-screen page still fits the screen. */
+@media (min-width: 2200px) {
+  html[data-wide] { --wide-zoom: 1.25; }
+}
+@media (min-width: 2900px) {
+  html[data-wide] { --wide-zoom: 1.5; }
+}
+@media (min-width: 3600px) {
+  html[data-wide] { --wide-zoom: 1.75; }
+}
+@media (min-width: 2200px) {
+  html[data-wide] { zoom: var(--wide-zoom); }
+  html[data-wide] .h-screen { height: calc(100vh / var(--wide-zoom)); }
+  html[data-wide] .min-h-screen { min-height: calc(100vh / var(--wide-zoom)); }
+  html[data-wide] .max-h-screen { max-height: calc(100vh / var(--wide-zoom)); }
+  html[data-wide] .h-\[100dvh\] { height: calc(100dvh / var(--wide-zoom)); }
+  html[data-wide] .min-h-\[100dvh\] { min-height: calc(100dvh / var(--wide-zoom)); }
+  html[data-wide] .h-\[100svh\] { height: calc(100svh / var(--wide-zoom)); }
+  html[data-wide] .min-h-\[100svh\] { min-height: calc(100svh / var(--wide-zoom)); }
+  html[data-wide] .max-h-\[calc\(100dvh-4rem\)\] { max-height: calc(100dvh / var(--wide-zoom) - 4rem); }
+}

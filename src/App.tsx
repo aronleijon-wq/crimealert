@@ -1,4 +1,5 @@
 import ReturnAfterSignIn from "@/components/ReturnAfterSignIn";
+import WideScreen from "@/components/WideScreen";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -89,6 +90,7 @@ const App = () => (
         <PageViews />
         <InviteRedeemer />
         <ReturnAfterSignIn />
+        {!isNativeApp() && <WideScreen />}
         {isNativeApp() && <NativeAppBridge />}
         <ErrorBoundary>
         <Suspense fallback={<LazyFallback />}>
