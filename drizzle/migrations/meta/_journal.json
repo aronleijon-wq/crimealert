@@ -169,6 +169,13 @@
       "when": 1795885780450,
       "tag": "0023_kommun_limit",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1795946492804,
+      "tag": "0024_remove_free_pro",
+      "breakpoints": true
     }
   ]
 }
