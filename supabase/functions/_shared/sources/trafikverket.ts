@@ -2,6 +2,7 @@
 // (the live map layer) and ingest-sources (history and the feed).
 
 import type { ExternalEvent, Severity } from './types.ts';
+import { inSea, landPoint } from '../seaMask.ts';
 
 export const TRAFIKVERKET_API_URL = 'https://api.trafikinfo.trafikverket.se/v2/data.json';
 
@@ -83,13 +84,25 @@ function wktCoordinates(wkt: unknown): { lat: number; lng: number }[] {
   }).filter(({ lat, lng }) => Number.isFinite(lat) && Number.isFinite(lng) && isInSweden(lat, lng));
 }
 
-/** Map position for a deviation: its point, or the middle of its line (roadworks are often lines). */
+/** How far a point in the sea may be moved to the nearest shore (an ice road, a point off the coast) */
+const SHORE_SEARCH_M = 15_000;
+
+/**
+ * Map position for a deviation, on land: its point, or along its line from the middle outwards
+ * (roadworks are often lines), the first that is not in the sea (seaMask). When all of it is in
+ * the sea, the nearest shore to its point.
+ */
 export function deviationPosition(geometry: Record<string, Record<string, unknown> | unknown> | undefined): { lat: number; lng: number } | null {
   const g = (geometry ?? {}) as { WGS84?: unknown; Point?: { WGS84?: unknown }; Line?: { WGS84?: unknown } };
   const point = wktCoordinates(g.Point?.WGS84)[0] ?? wktCoordinates(g.WGS84)[0];
-  if (point) return point;
   const line = wktCoordinates(g.Line?.WGS84);
-  return line.length > 0 ? line[Math.floor(line.length / 2)] : null;
+  const mid = Math.floor(line.length / 2);
+  const alongLine = line.map((p, i) => ({ p, d: Math.abs(i - mid) })).sort((a, b) => a.d - b.d).map(({ p }) => p);
+  const candidates = [...(point ? [point] : []), ...alongLine];
+  if (!candidates.length) return null;
+  const onLand = candidates.find((c) => !inSea(c.lat, c.lng));
+  if (onLand) return onLand;
+  return landPoint(candidates[0].lat, candidates[0].lng, SHORE_SEARCH_M);
 }
 
 /** Swedish label: our translation of the code, else Trafikverket's own Swedish text. */

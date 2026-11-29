@@ -168,6 +168,15 @@ describe('Trafikverket', () => {
     expect(deviationPosition({ Point: { WGS84: 'POINT (2.35 48.85)' } })).toBeNull();
   });
 
+  it('never places a deviation in the sea', async () => {
+    const { inSea } = await import('../../../supabase/functions/_shared/seaMask.ts');
+    // Its point is off the coast (Holmön, by Umeå), its line reaches land: the land part is used
+    expect(deviationPosition({ Point: { WGS84: 'POINT (20.75 63.72)' }, Line: { WGS84: 'LINESTRING (20.75 63.72, 20.6 63.7, 20.26 63.83)' } })).toEqual({ lat: 63.83, lng: 20.26 });
+    // All of it in the sea: moved to the nearest shore
+    const shore = deviationPosition({ Point: { WGS84: 'POINT (20.75 63.72)' } })!;
+    expect(inSea(shore.lat, shore.lng)).toBe(false);
+  });
+
   it("uses Trafikverket's Swedish text for codes we don't translate", () => {
     const [e] = parseSituations(situation({
       Id: 'D2', MessageCodeValue: 'resurfacingWork', MessageCode: 'Beläggningsarbete',
