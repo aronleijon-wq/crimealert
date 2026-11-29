@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { X } from 'lucide-react';
 import type { useBlackWeekBanner } from '@/hooks/useBlackWeekBanner';
-import { BLACK_WEEK_OFFER_CODE, offerCodeUrl } from '@/lib/appStoreLink';
+import { offerCode, offerCodeUrl } from '@/lib/appStoreLink';
 import { offerName } from '../../supabase/functions/_shared/planFacts';
 
 /** Height of the strip, as the invite strip's (components/InviteBanner), so the page below makes the same room */
@@ -36,7 +36,7 @@ const BlackWeekBanner = ({ banner, safeTop = false }: { banner: Banner; safeTop?
         </p>
         {code ? (
           <a
-            href={offerCodeUrl(BLACK_WEEK_OFFER_CODE)}
+            href={offerCodeUrl(offerCode())}
             className="shrink-0 text-[12px] font-semibold uppercase tracking-[0.12em] text-white underline decoration-white/40 underline-offset-4"
           >
             Lös in

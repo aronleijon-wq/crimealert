@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { X } from 'lucide-react';
 import { useBlackWeekBanner } from '@/hooks/useBlackWeekBanner';
-import { BLACK_WEEK_OFFER_CODE, offerCodeUrl } from '@/lib/appStoreLink';
+import { offerCode, offerCodeUrl } from '@/lib/appStoreLink';
 import { offerName } from '../../supabase/functions/_shared/planFacts';
 
 /**
@@ -24,7 +24,7 @@ const BlackWeekPill = () => {
   return (
     <div className="ca-bw-strip mx-auto mt-2 flex w-fit max-w-full items-center rounded-full border border-white/15 bg-black/90 text-white shadow-[0_4px_20px_rgba(0,0,0,0.5)] backdrop-blur-xl" role="region" aria-label={`${offerName()}-erbjudande`}>
       {code ? (
-        <a href={offerCodeUrl(BLACK_WEEK_OFFER_CODE)} className={linkClass}>{inner}</a>
+        <a href={offerCodeUrl(offerCode())} className={linkClass}>{inner}</a>
       ) : (
         <Link to="/prisplan" className={linkClass}>{inner}</Link>
       )}
