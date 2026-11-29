@@ -3,20 +3,28 @@ import { X } from 'lucide-react';
 import { useBlackWeekBanner } from '@/hooks/useBlackWeekBanner';
 import { offerCode, offerCodeUrl } from '@/lib/appStoreLink';
 import { offerName } from '../../supabase/functions/_shared/planFacts';
+import { useTimeLeft } from '@/components/OfferCountdown';
 
 /**
  * Black Week on the app's map, which has no title bar for the strip: a black pill under the
- * search, with the offer and a ×. Closing it closes the strip too, for good on this device.
+ * search, with the offer, a ticking clock in the last 48 hours, and a ×. Closing it closes the
+ * strip too, for good on this device.
  */
 const BlackWeekPill = () => {
   const banner = useBlackWeekBanner();
+  const left = useTimeLeft(banner.now);
   if (!banner.visible) return null;
   const code = banner.offer === 'code';
   const inner = (
     <>
       <span className="ca-bw-mark shrink-0 text-[11px] uppercase">{offerName()}</span>
       <span className="h-3 w-px shrink-0 bg-white/25" aria-hidden />
-      <span className="truncate">{`${banner.trialLength} Pro gratis`}</span>
+      {/* In the last 48 hours the clock takes the place of the length, so the pill fits a phone */}
+      {left.clock ? (
+        <span className="shrink-0 font-semibold tabular-nums" role="timer">{left.text}</span>
+      ) : (
+        <span className="truncate">{`${banner.trialLength} Pro gratis`}</span>
+      )}
       <span className="shrink-0 font-semibold underline decoration-white/40 underline-offset-2">{code ? 'Lös in' : 'Prova'}</span>
     </>
   );

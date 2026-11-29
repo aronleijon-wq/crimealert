@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, renderHook, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { offerName } from '../../supabase/functions/_shared/planFacts';
 
@@ -54,9 +54,14 @@ describe('the Black Week strip', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it('says it is the last day on 30 November, and is gone from 1 December', () => {
+  it('counts down in hours in the last 48 hours, and is gone from 1 December', () => {
     show(Date.parse('2026-11-30T18:00:00+01:00'));
-    expect(screen.getByText(/Sista dagen/)).toBeInTheDocument();
+    expect(screen.getByRole('timer')).toHaveTextContent('06:00:00');
+    cleanup();
+    show(Date.parse('2026-11-28T23:59:59+01:00'));
+    expect(screen.getByText(/3 dagar kvar/)).toBeInTheDocument();
+    expect(screen.queryByRole('timer')).toBeNull();
+    cleanup();
     const { container } = show(DEC);
     expect(container).toBeEmptyDOMElement();
   });
