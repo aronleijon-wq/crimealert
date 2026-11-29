@@ -52,5 +52,5 @@ export function useBlackWeekBanner(now = Date.now()) {
   const daysLeft = Math.max(1, Math.ceil((BLACK_WEEK_ENDS - now) / 86_400_000));
   // "30 dagar" on the web; Apple's own length in the app ("1 månad")
   const trialLength = !app ? `${BLACK_WEEK_TRIAL_DAYS} dagar` : apple ? periodLabel(apple, true) : '1 månad';
-  return { visible, offer, dismiss, daysLeft, app, trialLength };
+  return { visible, offer, dismiss, daysLeft, app, trialLength, now };
 }
