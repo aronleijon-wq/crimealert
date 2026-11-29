@@ -168,13 +168,11 @@ describe('Trafikverket', () => {
     expect(deviationPosition({ Point: { WGS84: 'POINT (2.35 48.85)' } })).toBeNull();
   });
 
-  it('never places a deviation in the sea', async () => {
-    const { inSea } = await import('../../../supabase/functions/_shared/seaMask.ts');
-    // Its point is off the coast (Holmön, by Umeå), its line reaches land: the land part is used
+  it('keeps a deviation on its road, on land where the road reaches it', () => {
+    // Its point is over water, its line reaches land: the part of the road on land is used
     expect(deviationPosition({ Point: { WGS84: 'POINT (20.75 63.72)' }, Line: { WGS84: 'LINESTRING (20.75 63.72, 20.6 63.7, 20.26 63.83)' } })).toEqual({ lat: 63.83, lng: 20.26 });
-    // All of it in the sea: moved to the nearest shore
-    const shore = deviationPosition({ Point: { WGS84: 'POINT (20.75 63.72)' } })!;
-    expect(inSea(shore.lat, shore.lng)).toBe(false);
+    // All of it over water (a bridge, an ice road): its own point, never moved off the road
+    expect(deviationPosition({ Point: { WGS84: 'POINT (20.75 63.72)' } })).toEqual({ lat: 63.72, lng: 20.75 });
   });
 
   it("uses Trafikverket's Swedish text for codes we don't translate", () => {

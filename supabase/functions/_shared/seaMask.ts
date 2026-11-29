@@ -66,11 +66,10 @@ const move = (lat: number, lng: number, m: number, angle: number) => ({
   lng: lng + (m * Math.sin(angle)) / (111_320 * Math.cos((lat * Math.PI) / 180)),
 });
 
-/** The point itself on land; in the sea, the nearest land within `maxM` (3 km unless given; else the point as it is) */
-export function landPoint(lat: number, lng: number, maxM = 3000): { lat: number; lng: number } {
+/** The point itself on land; in the sea, the nearest land within 3 km (else the point as it is) */
+export function landPoint(lat: number, lng: number): { lat: number; lng: number } {
   if (!inSea(lat, lng)) return { lat, lng };
-  // 50 m steps near the point, then coarser ones further out
-  for (let m = 50; m <= maxM; m += m < 3000 ? 50 : 250) {
+  for (let m = 50; m <= 3000; m += 50) {
     for (let k = 0; k < 16; k++) {
       const p = move(lat, lng, m, (k / 16) * 2 * Math.PI);
       if (!inSea(p.lat, p.lng)) return p;
