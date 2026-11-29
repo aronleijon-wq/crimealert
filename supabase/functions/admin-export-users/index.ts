@@ -1,5 +1,27 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.97.0";
+import { FREE_PREMIUM_EMAILS, proUntilActive } from "../_shared/premium.ts";
+
+// Body { filter: "no_pro" }: only accounts without Pro now (for an offer mail), and never those
+// who said no to e-mails (email_optouts). Pro = pro_status (Stripe, Apple and invites, as
+// check-subscription keeps it), an active Apple subscription, or the free Pro list.
+async function proUserIds(db: ReturnType<typeof createClient>, now: number): Promise<Set<string>> {
+  const ids = new Set<string>();
+  for (let from = 0; ; from += 1000) {
+    const { data } = await db.from("pro_status").select("user_id, pro_until").range(from, from + 999);
+    for (const r of (data ?? []) as { user_id: string; pro_until: string | null }[]) if (proUntilActive(r.pro_until, now)) ids.add(r.user_id);
+    if (!data || data.length < 1000) break;
+  }
+  const { data: apple } = await db.from("apple_subscriptions").select("user_id").gt("expires_at", new Date(now).toISOString());
+  for (const r of (apple ?? []) as { user_id: string }[]) ids.add(r.user_id);
+  return ids;
+}
+
+async function optedOutIds(db: ReturnType<typeof createClient>): Promise<Set<string>> {
+  const { data, error } = await db.from("email_optouts").select("user_id");
+  // Before the lifecycle e-mails' migration the table is not there: nobody has opted out then
+  return new Set(error ? [] : ((data ?? []) as { user_id: string }[]).map((r) => r.user_id));
+}
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -51,6 +73,11 @@ serve(async (req) => {
       });
     }
 
+    const body = await req.json().catch(() => ({}));
+    const noPro = body?.filter === "no_pro";
+    const now = Date.now();
+    const [pro, optedOut] = noPro ? await Promise.all([proUserIds(supabaseAdmin, now), optedOutIds(supabaseAdmin)]) : [new Set<string>(), new Set<string>()];
+
     // Fetch all users using pagination
     const allUsers: { email: string; created_at: string }[] = [];
     let page = 1;
@@ -66,7 +93,7 @@ serve(async (req) => {
       if (!users || users.length === 0) break;
 
       for (const u of users) {
-        if (u.email) {
+        if (u.email && !(noPro && (pro.has(u.id) || optedOut.has(u.id) || FREE_PREMIUM_EMAILS.includes(u.email.toLowerCase())))) {
           allUsers.push({
             email: u.email,
             created_at: u.created_at,
