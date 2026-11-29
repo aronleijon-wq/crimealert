@@ -19,9 +19,12 @@ const BlackWeekPill = () => {
     <>
       <span className="ca-bw-mark shrink-0 text-[11px] uppercase">{offerName()}</span>
       <span className="h-3 w-px shrink-0 bg-white/25" aria-hidden />
-      {/* With the clock there is room for "Gratis" only, as in the strip on a phone */}
-      <span className="truncate">{left.clock ? 'Gratis' : `${banner.trialLength} Pro gratis`}</span>
-      {left.clock && <span className="shrink-0 font-semibold tabular-nums" role="timer">{left.text}</span>}
+      {/* In the last 48 hours the clock takes the place of the length, so the pill fits a phone */}
+      {left.clock ? (
+        <span className="shrink-0 font-semibold tabular-nums" role="timer">{left.text}</span>
+      ) : (
+        <span className="truncate">{`${banner.trialLength} Pro gratis`}</span>
+      )}
       <span className="shrink-0 font-semibold underline decoration-white/40 underline-offset-2">{code ? 'Lös in' : 'Prova'}</span>
     </>
   );

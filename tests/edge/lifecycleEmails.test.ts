@@ -125,8 +125,8 @@ describe('the offer name', () => {
   it('is Cyber Monday from 29 November until Black Week ends', async () => {
     const { offerName } = await import('../../supabase/functions/_shared/planFacts');
     expect(offerName(Date.parse('2026-11-28T23:59:00+01:00'))).toBe('Black Week');
-    expect(offerName(Date.parse('2026-11-29T00:00:00+01:00'))).toBe('Cyber Monday');
-    expect(offerName(Date.parse('2026-11-30T23:59:00+01:00'))).toBe('Cyber Monday');
+    expect(offerName(Date.parse('2026-11-29T00:00:00+01:00'))).toBe('🚨CYBER MONDAY🚨');
+    expect(offerName(Date.parse('2026-11-30T23:59:00+01:00'))).toBe('🚨CYBER MONDAY🚨');
     expect(offerName(Date.parse('2026-12-01T00:00:00+01:00'))).toBe('Black Week');
   });
 });
