@@ -176,6 +176,13 @@
       "when": 1795946492804,
       "tag": "0024_remove_free_pro",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1795949006932,
+      "tag": "0025_display_names",
+      "breakpoints": true
     }
   ]
 }
