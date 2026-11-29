@@ -198,6 +198,7 @@ export type Database = {
           image_url: string | null
           lat: number | null
           lng: number | null
+          review_reason: string | null
           status: string
           title: string
           user_id: string
@@ -212,6 +213,7 @@ export type Database = {
           image_url?: string | null
           lat?: number | null
           lng?: number | null
+          review_reason?: string | null
           status?: string
           title: string
           user_id: string
@@ -226,6 +228,7 @@ export type Database = {
           image_url?: string | null
           lat?: number | null
           lng?: number | null
+          review_reason?: string | null
           status?: string
           title?: string
           user_id?: string
