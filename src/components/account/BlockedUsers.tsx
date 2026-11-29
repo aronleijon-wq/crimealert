@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { UserX } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
+import { fetchDisplayNames } from '@/lib/displayNames';
 import { unblockReportAuthor, unblockUser } from '@/lib/moderation';
 
 interface Blocked {
@@ -25,7 +26,7 @@ const BlockedUsers = ({ userId }: { userId: string }) => {
     ]);
     const ids = (people ?? []).map((p) => p.blocked_id);
     const { data: profiles } = ids.length
-      ? await supabase.from('profiles').select('id, display_name').in('id', ids)
+      ? await fetchDisplayNames(ids)
       : { data: [] };
     const names = Object.fromEntries((profiles ?? []).map((p) => [p.id, p.display_name]));
     setBlocked([

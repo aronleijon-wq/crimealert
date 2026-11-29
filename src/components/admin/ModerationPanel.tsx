@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { supabase } from '@/integrations/supabase/client';
+import { fetchDisplayNames } from '@/lib/displayNames';
 import { REPORT_REASONS, type ReportTarget } from '@/lib/moderation';
 
 /** One reported post with all its open reports */
@@ -74,7 +75,7 @@ const ModerationPanel = () => {
 
     const people = [...new Set([...flagged.map((f) => f.authorId), ...(banRows ?? []).map((b) => b.user_id)].filter((id): id is string => !!id))];
     if (people.length) {
-      const { data: profiles } = await supabase.from('profiles').select('id, display_name').in('id', people);
+      const { data: profiles } = await fetchDisplayNames(people);
       setNames(Object.fromEntries((profiles ?? []).map((p) => [p.id, p.display_name ?? ''])));
     }
     setItems(flagged);

@@ -6,6 +6,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useNotificationPreferences } from '@/hooks/useNotificationPreferences';
 import { useSEO } from '@/hooks/useSEO';
 import { supabase } from '@/integrations/supabase/client';
+import { fetchDisplayNames } from '@/lib/displayNames';
 import { chatOverview, chatPath, chatsSeen, isUnread, type ChatSummary, type ThreadRow } from './chats';
 import { Screen } from './ui';
 
@@ -78,7 +79,7 @@ const NativeChats = () => {
         setRows(found);
         const ids = [...new Set(found.map((r) => r.user_id))];
         if (!ids.length) return;
-        const { data: profiles } = await supabase.from('profiles').select('id, display_name').in('id', ids);
+        const { data: profiles } = await fetchDisplayNames(ids);
         if (live) setNames(Object.fromEntries((profiles ?? []).map((p) => [p.id, p.display_name ?? ''])));
       });
     return () => { live = false; };
