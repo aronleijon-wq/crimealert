@@ -601,8 +601,10 @@ async function sendReportNotifications(supabase: ServiceClient & AdminClient, au
   if (typeof reportId !== 'string' || !/^[0-9a-f-]{36}$/i.test(reportId)) return { sent: 0, reason: 'bad_request' };
   if (reportsSent.has(reportId)) return { sent: 0, reason: 'already_sent' };
   const { data: report } = await supabase
-    .from('community_reports').select('id, user_id, category, area, lat, lng, event_id, created_at').eq('id', reportId).maybeSingle();
+    .from('community_reports').select('id, user_id, category, area, lat, lng, event_id, created_at, status').eq('id', reportId).maybeSingle();
   if (!report || report.user_id !== authorId) return { sent: 0, reason: 'not_found' };
+  // A report waiting for an admin (_shared/reportReview) is not shown, so nobody is told of it
+  if (report.status === 'pending') return { sent: 0, reason: 'pending' };
   if (Date.now() - Date.parse(report.created_at) > REPLY_WINDOW_MS) return { sent: 0, reason: 'too_old' };
   reportsSent.add(reportId);
 
@@ -610,7 +612,7 @@ async function sendReportNotifications(supabase: ServiceClient & AdminClient, au
   // Is it now one of several reports from the same place ("Pågår nu", _shared/liveNow)?
   const { data: recent } = await supabase.from('community_reports')
     .select('id, user_id, category, area, lat, lng, event_id, created_at')
-    .gte('created_at', new Date(now - LIVE_WINDOW_MS).toISOString()).not('lat', 'is', null).limit(500);
+    .gte('created_at', new Date(now - LIVE_WINDOW_MS).toISOString()).not('lat', 'is', null).neq('status', 'pending').limit(500);
   const live: LiveHappening | null = happeningOf(findLiveHappenings((recent ?? []).map((r: { id: string; user_id: string; category: string | null; area: string | null; lat: number; lng: number; event_id: string | null; created_at: string }) => ({
     id: r.id, category: r.category, area: r.area, lat: r.lat, lng: r.lng, at: Date.parse(r.created_at), reporter: r.user_id, eventId: r.event_id,
   })), now), report.id);
