@@ -14,6 +14,6 @@ import { offerName } from '../../supabase/functions/_shared/planFacts';
  */
 export const BLACK_WEEK_OFFER_CODE = 'BLACKWEEK';
 export const CYBER_MONDAY_OFFER_CODE = 'CYBERMONDAY';
-export const offerCode = (now = Date.now()) => (offerName(now) === 'Cyber Monday' ? CYBER_MONDAY_OFFER_CODE : BLACK_WEEK_OFFER_CODE);
+export const offerCode = (now = Date.now()) => (now >= Date.parse('2026-11-29T00:00:00+01:00') && now < Date.parse('2026-12-01T00:00:00+01:00') ? CYBER_MONDAY_OFFER_CODE : BLACK_WEEK_OFFER_CODE);
 export const offerCodeUrl = (code: string) =>
   `https://apps.apple.com/redeem?ctx=offercodes&id=${APP_STORE_ID}&code=${encodeURIComponent(code)}`;
