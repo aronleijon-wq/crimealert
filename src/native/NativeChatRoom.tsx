@@ -7,6 +7,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useIncidentComments, type IncidentComment } from '@/hooks/useIncidentComments';
 import { useSEO } from '@/hooks/useSEO';
 import { supabase } from '@/integrations/supabase/client';
+import { fetchDisplayNames } from '@/lib/displayNames';
 import { kommunFromSlug } from '@/lib/kommunPages';
 import { REPORT_REASONS, type ReportReason } from '@/lib/moderation';
 import { kommunThreadId } from '../../supabase/functions/_shared/replies';
@@ -179,7 +180,7 @@ const NativeChatRoom = () => {
   useEffect(() => {
     const missing = [...new Set(comments.map((c) => c.user_id))].filter((id) => !(id in names));
     if (!missing.length) return;
-    supabase.from('profiles').select('id, display_name').in('id', missing).then(({ data }) => {
+    fetchDisplayNames(missing).then(({ data }) => {
       setNames((prev) => {
         const next = { ...prev };
         for (const id of missing) next[id] = '';

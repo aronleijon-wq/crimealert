@@ -13,7 +13,7 @@ vi.mock('@/hooks/useIncidentComments', () => ({
   }),
 }));
 vi.mock('@/integrations/supabase/client', () => ({
-  supabase: { from: () => ({ select: () => ({ in: async () => ({ data: [{ id: 'anna', display_name: 'Anna L' }, { id: 'anon', display_name: '' }, { id: 'me', display_name: 'Aron' }] }) }) }) },
+  supabase: { rpc: async () => ({ data: [{ id: 'anna', display_name: 'Anna L' }, { id: 'anon', display_name: '' }, { id: 'me', display_name: 'Aron' }], error: null }) },
 }));
 
 const { default: CommentThread } = await import('./CommentThread');

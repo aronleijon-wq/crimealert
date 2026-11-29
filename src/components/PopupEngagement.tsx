@@ -5,6 +5,7 @@ import { useIncidentComments } from '@/hooks/useIncidentComments';
 import { useAuth } from '@/hooks/useAuth';
 import { useIsPremium } from '@/hooks/useIsPremium';
 import { supabase } from '@/integrations/supabase/client';
+import { fetchDisplayNames } from '@/lib/displayNames';
 import ShareButton from '@/components/ShareButton';
 import ModerationMenu from '@/components/ModerationMenu';
 import { blockReportAuthor, communityReportId, reportContent } from '@/lib/moderation';
@@ -82,7 +83,7 @@ const PopupEngagement = ({ incidentId, share, onTheSpot }: Props) => {
     if (comments.length === 0) return;
     const userIds = [...new Set(comments.map(c => c.user_id))].filter(id => !displayNames[id]);
     if (userIds.length === 0) return;
-    supabase.from('profiles').select('id, display_name').in('id', userIds).then(({ data }) => {
+    fetchDisplayNames(userIds).then(({ data }) => {
       if (!data) return;
       setDisplayNames(prev => {
         const next = { ...prev };

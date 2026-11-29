@@ -37,6 +37,7 @@ vi.mock('@/integrations/supabase/client', () => ({
     }),
     rpc: async (name: string, args?: { _report_id?: string }) => {
       if (name === 'unblock_report_author') state.unblocked.push(args?._report_id ?? '');
+      if (name === 'display_names') return { data: [{ id: 'u2', display_name: 'Bertil' }], error: null };
       return { data: name === 'my_report_blocks' ? state.reportBlocks : null, error: null };
     },
     functions: { invoke: (name: string, opts?: unknown) => state.invoke(name, opts) },

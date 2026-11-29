@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowUp, Heart, X } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
+import { fetchDisplayNames } from '@/lib/displayNames';
 import { useAuth } from '@/hooks/useAuth';
 import { useIncidentComments } from '@/hooks/useIncidentComments';
 import ModerationMenu from '@/components/ModerationMenu';
@@ -90,7 +91,7 @@ const CommentThread = ({ itemId, onCountChange }: CommentThreadProps) => {
   useEffect(() => {
     const missing = [...new Set(comments.map((c) => c.user_id))].filter((id) => !(id in displayNames));
     if (missing.length === 0) return;
-    supabase.from('profiles').select('id, display_name').in('id', missing).then(({ data }) => {
+    fetchDisplayNames(missing).then(({ data }) => {
       setDisplayNames((prev) => {
         const next = { ...prev };
         missing.forEach((id) => { next[id] = ''; });
