@@ -26,6 +26,10 @@ describe('where markers are drawn', () => {
     expect(getJitteredPositions([{ ...at('pol-1'), spread: true }])).toEqual([{ lat: 62.39, lng: 17.31 }]);
   });
 
+  it('leaves a Trafikverket disruption exactly on its road', () => {
+    expect(getJitteredPositions([at('tv-1', 'Trafikverket')])).toEqual([{ lat: 62.39, lng: 17.31 }]);
+  });
+
   it('leaves a citizen report where its sender put it', () => {
     expect(getJitteredPositions([at('rep-1', 'Medborgarrapport')])).toEqual([{ lat: 62.39, lng: 17.31 }]);
   });
