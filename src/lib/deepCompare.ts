@@ -40,13 +40,8 @@ export interface PerCapita {
 
 const per10k = (count: number, people: number) => (people > 0 ? (count / people) * 10_000 : 0);
 
-/**
- * The kommun's events per inhabitant against Sverige's, and its place among all kommuner, for
- * one kind or (category null) all. Null when the kommun's population isn't known.
- */
-export function perCapita(events: CompareEvent[], kommun: string, category: string | null, population: Record<string, number> = KOMMUN_POPULATION): PerCapita | null {
-  const people = population[kommun];
-  if (!people) return null;
+/** Every kommun's events and events per 10 000 inhabitants, for one kind or (null) all, and Sverige's */
+export function kommunRates(events: CompareEvent[], category: string | null, population: Record<string, number> = KOMMUN_POPULATION) {
   const kommunOf = kommunOfArea();
   const counts = new Map<string, number>();
   for (const e of events) {
@@ -56,18 +51,56 @@ export function perCapita(events: CompareEvent[], kommun: string, category: stri
   }
   const all = Object.entries(population);
   const total = [...counts.values()].reduce((a, b) => a + b, 0);
-  const swedenRate = per10k(total, all.reduce((a, [, p]) => a + p, 0));
-  const count = counts.get(kommun) ?? 0;
-  const rate = per10k(count, people);
-  const rates = all.map(([k, p]) => per10k(counts.get(k) ?? 0, p)).sort((a, b) => b - a);
+  const byKommun = new Map(all.map(([k, p]) => [k, { count: counts.get(k) ?? 0, rate: per10k(counts.get(k) ?? 0, p) }]));
   return {
-    count,
-    rate,
-    swedenRate,
-    diff: swedenRate > 0 ? rate / swedenRate - 1 : 0,
-    rank: rates.findIndex((r) => r <= rate) + 1,
-    ranked: all.length,
+    byKommun,
+    swedenRate: per10k(total, all.reduce((a, [, p]) => a + p, 0)),
+    /** Every kommun's rate, highest first, for a place among them */
+    sorted: [...byKommun.values()].map((v) => v.rate).sort((a, b) => b - a),
   };
+}
+
+/**
+ * The kommun's events per inhabitant against Sverige's, and its place among all kommuner, for
+ * one kind or (category null) all. Null when the kommun's population isn't known.
+ */
+export function perCapita(events: CompareEvent[], kommun: string, category: string | null, population: Record<string, number> = KOMMUN_POPULATION, rates = kommunRates(events, category, population)): PerCapita | null {
+  const here = rates.byKommun.get(kommun);
+  if (!here) return null;
+  return {
+    count: here.count,
+    rate: here.rate,
+    swedenRate: rates.swedenRate,
+    diff: rates.swedenRate > 0 ? here.rate / rates.swedenRate - 1 : 0,
+    rank: rates.sorted.findIndex((r) => r <= here.rate) + 1,
+    ranked: rates.sorted.length,
+  };
+}
+
+/** The kommuner closest in number of inhabitants, for comparing like with like */
+export function similarKommuner(kommun: string, count = 3, population: Record<string, number> = KOMMUN_POPULATION): string[] {
+  const people = population[kommun];
+  if (!people) return [];
+  return Object.entries(population)
+    .filter(([k]) => k !== kommun)
+    .sort((a, b) => Math.abs(Math.log(a[1] / people)) - Math.abs(Math.log(b[1] / people)) || a[0].localeCompare(b[0], 'sv'))
+    .slice(0, count)
+    .map(([k]) => k);
+}
+
+export type PeerKind = 'vald' | 'granne' | 'lika stor' | 'tillagd';
+export interface Peer { name: string; kind: PeerKind; count: number; rate: number }
+
+/** The kommun among its neighbours, kommuner of its size and those the user added, most per inhabitant first */
+export function peerRates(kommun: string, neighbours: string[], similar: string[], added: string[], rates: ReturnType<typeof kommunRates>): Peer[] {
+  const seen = new Set<string>();
+  const list: { name: string; kind: PeerKind }[] = [];
+  const add = (name: string, kind: PeerKind) => { if (!seen.has(name) && rates.byKommun.has(name)) { seen.add(name); list.push({ name, kind }); } };
+  add(kommun, 'vald');
+  added.forEach((k) => add(k, 'tillagd'));
+  neighbours.forEach((k) => add(k, 'granne'));
+  similar.forEach((k) => add(k, 'lika stor'));
+  return list.map((p) => ({ ...p, ...rates.byKommun.get(p.name)! })).sort((a, b) => b.rate - a.rate || a.name.localeCompare(b.name, 'sv'));
 }
 
 // Words in Polisen's descriptions, matched as whole words (Swedish letters included)

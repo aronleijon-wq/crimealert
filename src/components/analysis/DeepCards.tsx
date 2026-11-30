@@ -1,6 +1,9 @@
 import { CalendarDays, Clock, MapPin, Moon, TrendingDown, TrendingUp, Trophy, type LucideIcon } from 'lucide-react';
 import { Card, MUTED } from '@/native/StatCard';
 import type { Insight, InsightIcon } from '@/lib/deepInsights';
+import type { Peer } from '@/lib/deepCompare';
+import { SWEDISH_KOMMUNER } from '@/data/kommuner';
+import { useState } from 'react';
 
 const ICONS: Record<InsightIcon, { icon: LucideIcon; color: string }> = {
   up: { icon: TrendingUp, color: '#ff453a' },
@@ -133,7 +136,57 @@ const diffText = (d: number) => {
 const diffColor = (d: number) => (Math.abs(d) < 0.1 ? '#8e8e93' : d > 0 ? '#ff453a' : '#30d158');
 
 /** A kommun against Sverige, per 10 000 inhabitants, with its place among all kommuner */
-export const CompareCard = ({ kommun, kind, main, kinds, onPick }: { kommun: string; kind: string | null; main: Rate; kinds: { name: string; value: Rate }[]; onPick: (k: string) => void }) => (
+const PEER_TAG: Record<Peer['kind'], string> = { vald: '', granne: 'granne', 'lika stor': 'lika stor', tillagd: 'tillagd' };
+
+/** The kommun among its neighbours, kommuner of its size and any the user adds, per 10 000 */
+const Peers = ({ peers, onAdd, onRemove }: { peers: Peer[]; onAdd: (k: string) => void; onRemove: (k: string) => void }) => {
+  const [text, setText] = useState('');
+  const most = Math.max(...peers.map((p) => p.rate), 0.0001);
+  const pick = (value: string) => {
+    const k = SWEDISH_KOMMUNER.find((x) => x.toLocaleLowerCase('sv-SE') === value.trim().toLocaleLowerCase('sv-SE'));
+    if (k) { onAdd(k); setText(''); }
+  };
+  return (
+    <div className="mt-3 border-t border-[rgba(84,84,88,0.65)] pt-3">
+      <p className={`mb-2.5 text-[13px] uppercase tracking-[0.02em] ${MUTED}`}>Mot andra kommuner</p>
+      <ul className="space-y-2.5">
+        {peers.map((p) => (
+          <li key={p.name}>
+            <div className="flex items-baseline gap-2 text-[15px]">
+              <span className={`min-w-0 flex-1 truncate ${p.kind === 'vald' ? 'font-semibold' : ''}`}>
+                {p.name}
+                {PEER_TAG[p.kind] && <span className={`ml-1.5 text-[12px] ${MUTED}`}>{PEER_TAG[p.kind]}</span>}
+              </span>
+              <span className="shrink-0 tabular-nums">{nf(p.rate)}</span>
+              {p.kind === 'tillagd' && (
+                <button type="button" onClick={() => onRemove(p.name)} aria-label={`Ta bort ${p.name}`} className={`shrink-0 text-[13px] ${MUTED} active:opacity-60`}>✕</button>
+              )}
+            </div>
+            <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-[#2c2c2e]">
+              <div className="h-full rounded-full" style={{ width: `${(p.rate / most) * 100}%`, background: p.kind === 'vald' ? '#ffffff' : '#636366' }} />
+            </div>
+          </li>
+        ))}
+      </ul>
+      <form className="mt-3" onSubmit={(e) => { e.preventDefault(); pick(text); }}>
+        <input
+          value={text}
+          onChange={(e) => { setText(e.target.value); if (SWEDISH_KOMMUNER.some((k) => k === e.target.value)) pick(e.target.value); }}
+          list="jamfor-kommuner"
+          placeholder="Jämför med en annan kommun…"
+          aria-label="Jämför med en annan kommun"
+          className="h-10 w-full rounded-xl bg-[#2c2c2e] px-3.5 text-[15px] text-white outline-none placeholder:text-[rgba(235,235,245,0.45)] focus:ring-2 focus:ring-[#0a84ff]"
+        />
+        <datalist id="jamfor-kommuner">{SWEDISH_KOMMUNER.map((k) => <option key={k} value={k} />)}</datalist>
+      </form>
+    </div>
+  );
+};
+
+export const CompareCard = ({ kommun, kind, main, kinds, onPick, peers = [], onAddPeer, onRemovePeer }: {
+  kommun: string; kind: string | null; main: Rate; kinds: { name: string; value: Rate }[]; onPick: (k: string) => void;
+  peers?: Peer[]; onAddPeer?: (k: string) => void; onRemovePeer?: (k: string) => void;
+}) => (
   <Card
     title={`Jämfört med Sverige${kind ? ` · ${kind}` : ''}`}
     footer={`Per 10 000 invånare (SCB) under perioden. Plats 1 = flest per invånare av ${main.ranked} kommuner.${main.count < 10 ? ' Få händelser ger en osäker jämförelse.' : ''}`}
@@ -164,6 +217,7 @@ export const CompareCard = ({ kommun, kind, main, kinds, onPick }: { kommun: str
         ))}
       </ul>
     )}
+    {peers.length > 1 && onAddPeer && onRemovePeer && <Peers peers={peers} onAdd={onAddPeer} onRemove={onRemovePeer} />}
   </Card>
 );
 
