@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowUp, Heart, MessageCircle } from 'lucide-react';
+import { ArrowUp, Bell, BellRing, Heart, MessageCircle } from 'lucide-react';
 import { useIncidentReactions, REACTION_TYPES } from '@/hooks/useIncidentReactions';
 import { knownComments, useIncidentComments } from '@/hooks/useIncidentComments';
 import { useAuth } from '@/hooks/useAuth';
+import { useEventFollow } from '@/hooks/useEventFollow';
 import { supabase } from '@/integrations/supabase/client';
 import { useDisplayNames } from '@/lib/displayNames';
 import { personColor } from '@/native/chatRoom';
@@ -49,6 +50,7 @@ const PopupEngagement = ({ incidentId, share, onTheSpot }: Props) => {
   const { reactions, toggleReaction } = useIncidentReactions(incidentId);
   const { comments, loading, addComment, toggleLike, deleteComment, reportComment, blockAuthor } = useIncidentComments(incidentId, commentsOpen);
   const names = useDisplayNames(comments.map((c) => c.user_id));
+  const follow = useEventFollow(incidentId);
   const [commentError, setCommentError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
@@ -138,6 +140,20 @@ const PopupEngagement = ({ incidentId, share, onTheSpot }: Props) => {
         >
           <MessageCircle size={13} aria-hidden />
           <span>{commentCount ?? 0}</span>
+        </button>
+
+        {/* Följ händelse: a notification when someone writes here */}
+        <button
+          type="button"
+          className="ca-pe-chip"
+          aria-pressed={follow.following}
+          aria-label={follow.following ? 'Sluta följa händelsen' : 'Följ händelsen'}
+          title="Få en notis när någon skriver"
+          disabled={!!user && (!follow.ready || follow.busy)}
+          onClick={() => { if (!user) { signedOutTap(); return; } follow.toggle(); }}
+        >
+          {follow.following ? <BellRing size={13} aria-hidden /> : <Bell size={13} aria-hidden />}
+          <span>{follow.following ? 'Följer' : 'Följ'}</span>
         </button>
 
         {share && (

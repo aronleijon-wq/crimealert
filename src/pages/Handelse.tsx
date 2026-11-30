@@ -3,6 +3,7 @@ import { Link, useLocation, useParams } from 'react-router-dom';
 import { ChevronRight, ExternalLink, Lock, Map as MapIcon } from 'lucide-react';
 import Discussion from '@/components/community/Discussion';
 import OnTheSpot from '@/components/community/OnTheSpot';
+import FollowButton from '@/components/community/FollowButton';
 import Header from '@/components/Header';
 import ShareButton from '@/components/ShareButton';
 import ShareCardButton from '@/components/ShareCardButton';
@@ -165,6 +166,8 @@ const Handelse = () => {
                   <Link to={`/karta?incident=${encodeURIComponent(incident.id)}`} className={primaryButton}>
                     <MapIcon className="h-4 w-4" /> Visa på kartan
                   </Link>
+                  {/* A notification when someone writes in the comments (Följ händelse) */}
+                  <FollowButton incidentId={incident.id} className={secondaryButton} />
                   <ShareButton event={incident} className={secondaryButton} />
                   <ShareCardButton
                     make={() => drawEventCard({ id: incident.id, kind: title.split(',')[0].trim(), area: incident.area, when: cardTime(parseIncidentTime(incident.time)?.getTime() ?? Date.now()), active: incident.status === 'active', color: config.color })}
@@ -210,6 +213,7 @@ const Handelse = () => {
                 title="Kommentarer"
                 intro="Vet du mer, eller hörde du något? Skriv vad du såg. Inga namn på misstänkta."
                 focus={wantsChat}
+                follow
                 more={kommun ? { to: `${kommunPath(kommun)}?chatt=1`, label: <>Prata om {kommun} i kommunens diskussion</> } : undefined}
               />
             </>

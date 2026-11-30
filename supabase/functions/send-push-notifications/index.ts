@@ -22,7 +22,7 @@ import {
   type WatchPlaceRow,
 } from '../_shared/notifications.ts';
 import { parseApnsEndpoint, reusableApnsJwt, sendApns, type ApnsKey, type ApnsTokenStore, type PushResult } from '../_shared/apns.ts';
-import { KOMMUN_THREAD, mentionedUsers, replyMessage, replyRecipients, threadPath, threadPlace, type ThreadComment } from '../_shared/replies.ts';
+import { followLogKey, followMessage, followRecipients, KOMMUN_THREAD, mentionedUsers, replyMessage, replyRecipients, threadPath, threadPlace, type ThreadComment } from '../_shared/replies.ts';
 import { isSummaryPart } from '../_shared/summaryEvents.ts';
 import { findLiveHappenings, happeningOf, LIVE_WINDOW_MS, liveLogKey, liveMessage, type LiveHappening } from '../_shared/liveNow.ts';
 import { chatLogKey, chatMessage, extrasFromRow, reportMessage, reportPath, type ExtrasRow, type NotifyExtras } from '../_shared/notifyExtras.ts';
@@ -696,7 +696,10 @@ async function sendReplyNotifications(supabase: ServiceClient & AdminClient, aut
     ? await sendKommunChat(supabase, comment, names[authorId] ?? '', new Set([authorId, ...blocked, ...recipients]), vapidPublicKey, vapidPrivateKey)
       .catch((e) => { console.warn('Kommun chat notifications failed', e instanceof Error ? e.message : e); return 0; })
     : 0;
-  if (!recipients.length) return { sent: 0, chat, reason: 'no_recipients' };
+  // Those who follow the thread (Följ händelse) without being answered here
+  const followed = await sendFollowers(supabase, comment, names[authorId] ?? '', new Set([authorId, ...blocked, ...recipients]), vapidPublicKey, vapidPrivateKey)
+    .catch((e) => { console.warn('Follow notifications failed', e instanceof Error ? e.message : e); return 0; });
+  if (!recipients.length) return { sent: 0, chat, followed, reason: 'no_recipients' };
 
   const [{ data: event }, { data: subscriptions }] = await Promise.all([
     comment.incident_id.startsWith('kommun:')
@@ -726,7 +729,43 @@ async function sendReplyNotifications(supabase: ServiceClient & AdminClient, aut
     if (result.expired) expired.push(sub.endpoint);
   }
   if (expired.length) await supabase.from('push_subscriptions').delete().in('endpoint', expired);
-  return { sent, chat, recipients: recipients.length };
+  return { sent, chat, followed, recipients: recipients.length };
+}
+
+/**
+ * A new comment, to those who follow the thread (event_follows) and aren't told otherwise. At most
+ * once per quarter of an hour per person and thread (FOLLOW_GAP_MS), so a busy thread doesn't
+ * buzz their phone for every message.
+ */
+async function sendFollowers(
+  supabase: ServiceClient & AdminClient,
+  comment: { id: string; incident_id: string; user_id: string; text: string },
+  author: string,
+  skip: Set<string>,
+  vapidPublicKey: string,
+  vapidPrivateKey: string,
+) {
+  const { data: follows, error } = await supabase.from('event_follows').select('user_id').eq('incident_id', comment.incident_id).limit(2000);
+  // Before the migration has run there are no follows to find
+  if (error || !follows?.length) return 0;
+  const wanting = followRecipients((follows as { user_id: string }[]).map((f) => f.user_id), comment.user_id, skip);
+  if (!wanting.length) return 0;
+  const key = followLogKey(comment.incident_id, Date.now());
+  const { data: told } = await supabase.from('sent_push_log').select('user_id').eq('event_id', key).in('user_id', wanting);
+  const toldSet = new Set((told ?? []).map((r: { user_id: string }) => r.user_id));
+  const fresh = wanting.filter((id) => !toldSet.has(id));
+  if (!fresh.length) return 0;
+  const { data: event } = comment.incident_id.startsWith(KOMMUN_THREAD)
+    ? { data: null }
+    : await supabase.from('police_events_archive').select('title').eq('id', comment.incident_id).maybeSingle();
+  const { title, body } = followMessage({ author, text: comment.text, place: threadPlace(comment.incident_id, event?.title ?? null) });
+  const reached = await pushToUsers(supabase, fresh, JSON.stringify({
+    title, body, icon: '/pwa-192x192.png', badge: '/pwa-192x192.png',
+    tag: `follow-${comment.incident_id}`,
+    data: { url: safeAppPath(threadPath(comment.incident_id)) },
+  }), vapidPublicKey, vapidPrivateKey);
+  if (reached.size) await supabase.from('sent_push_log').insert([...reached].map((user_id) => ({ event_id: key, user_id })));
+  return reached.size;
 }
 
 async function getRequestBody(req: Request) {
