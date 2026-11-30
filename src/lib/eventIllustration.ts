@@ -75,7 +75,15 @@ export function illustrationKeys(event: IllustrationEvent): string[] {
   }
   if (/rattfylleri|drograttfylleri/.test(kind)) return ['rattfylleri', 'trafikkontroll', 'polisinsats'];
   if (/trafikkontroll|trafikbrott|olovlig körning|^kontroll/.test(kind)) return ['trafikkontroll', 'polisinsats'];
-  if (/trafikhinder/.test(kind) || type === 'trafikverket') return ['trafikhinder', 'vagarbete'];
+  if (/trafikhinder|vägarbete/.test(kind) || type === 'trafikverket') {
+    // Trafikverket's kind of disruption: road works, a crash, a burning vehicle, an animal, else a queue
+    const what = `${kind} ${text}`;
+    if (/vägarbete|beläggning|vägunderhåll|underhållsarbete/.test(what)) return ['vagarbete', 'trafikhinder'];
+    if (/olycka|kollision|krock/.test(what)) return ['trafik-motorvag', 'trafikolycka', 'trafikhinder'];
+    if (/fordonsbrand|bilbrand/.test(what)) return ['brand-bil', 'trafikhinder'];
+    if (/djur på vägen|\bälg|\bren\b|rådjur|vilt/.test(what)) return ['djur', 'trafik-vilt', 'trafikhinder'];
+    return ['trafikhinder', 'vagarbete'];
+  }
   if (/inbrott/.test(kind)) {
     if (has(text, BUILDING_HOUSE)) return ['inbrott-villa', 'inbrott'];
     if (has(text, /lägenhet|källar|förråd|trapphus|vind/)) return ['inbrott-lagenhet', 'inbrott'];
@@ -98,6 +106,7 @@ export function illustrationKeys(event: IllustrationEvent): string[] {
   if (/arbetsplatsolycka/.test(kind)) return ['arbetsplatsolycka', 'ambulans'];
   if (/drunkning|sjöräddning/.test(kind) || has(text, /drunkn|genom isen|sjönk|båt/)) return ['vatten'];
   if (/djur/.test(kind)) return ['djur', 'polisinsats'];
+  if (/övrigt/.test(kind)) return ['ovrigt', 'polisinsats'];
   return ['polisinsats'];
 }
 
