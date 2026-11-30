@@ -26,8 +26,9 @@ import { SWEDISH_KOMMUNER } from '@/data/kommuner';
 import { areaFilter } from '@/lib/areaFilter';
 import { bySource, isReport, SOURCE_OPTIONS, useReportEvents, type SourceFilter } from '@/lib/reportEvents';
 import { areaCounts, categoryOf, deepInsights, weekHourGrid } from '@/lib/deepInsights';
+import { perCapita, textFacts } from '@/lib/deepCompare';
 import { areaNames } from '@/lib/placeEvents';
-import { AreasCard, InsightsCard, WeekHeatmap } from '@/components/analysis/DeepCards';
+import { AreasCard, CompareCard, FocusChips, InsightsCard, TextFactsCard, WeekHeatmap } from '@/components/analysis/DeepCards';
 
 /**
  * On the website, above the full analysis: the app's statistics, trends where you live and
@@ -284,8 +285,10 @@ const Analysis = ({ deep = false }: { deep?: boolean }) => {
     }
   }, [dataVersion, incidents.length, timeRange, liveUpdatedAt]);
 
-  // Filter incidents based on selected area (time filtering already done by data source)
-  const filteredIncidents = useMemo(() => {
+  // The period's events in all of Sverige (time filtering already done by the data source), for
+  // comparing a kommun with the rest; then the chosen area's; then, with a kind of crime in focus,
+  // only that kind, which every card below then shows
+  const periodIncidents = useMemo(() => {
     const isSummary = (i: Incident) =>
       (i.originalType || '').toLowerCase().includes('sammanfattning');
 
@@ -296,17 +299,26 @@ const Analysis = ({ deep = false }: { deep?: boolean }) => {
       const cutoff = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
       return incidents.filter((i) => {
         try {
-          const inTimeRange = parseTime(i.time) >= cutoff;
-          const inArea = inSelectedArea(i);
-          return inTimeRange && inArea && !isSummary(i) && !parents.has(i.id);
+          return parseTime(i.time) >= cutoff && !isSummary(i) && !parents.has(i.id);
         } catch {return false;}
       });
     }
-    return incidents.filter((i) => {
-      const inArea = inSelectedArea(i);
-      return inArea && !isSummary(i) && !parents.has(i.id);
-    });
-  }, [incidents, timeRange, inSelectedArea]);
+    return incidents.filter((i) => !isSummary(i) && !parents.has(i.id));
+  }, [incidents, timeRange]);
+  const areaIncidents = useMemo(() => periodIncidents.filter(inSelectedArea), [periodIncidents, inSelectedArea]);
+
+  // "Fokus": one kind of crime (Polisen's own kinds) at a time, the most common first
+  const [focus, setFocus] = useState<string | null>(null);
+  const focusOptions = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const i of areaIncidents) { const c = categoryOf(i.originalType); if (c) counts.set(c, (counts.get(c) ?? 0) + 1); }
+    return [...counts].filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'sv')).slice(0, 8).map(([name, count]) => ({ name, count }));
+  }, [areaIncidents]);
+  useEffect(() => { if (focus && !focusOptions.some((o) => o.name === focus)) setFocus(null); }, [focus, focusOptions]);
+  const filteredIncidents = useMemo(
+    () => (focus ? areaIncidents.filter((i) => categoryOf(i.originalType) === focus) : areaIncidents),
+    [areaIncidents, focus],
+  );
 
   const stats = useMemo(() => {
     if (!filteredIncidents.length) return null;
@@ -445,6 +457,23 @@ const Analysis = ({ deep = false }: { deep?: boolean }) => {
     return deepInsights({ events: insightEvents, days: RANGE_DAYS[timeRange], topArea: top ? { name: top.name, count: top.count, known } : null });
   }, [insightEvents, timeRange, areas]);
 
+  // Against Sverige per inhabitant (a kommun), and what the descriptions say (lib/deepCompare)
+  const compareEvents = useMemo(
+    () => periodIncidents.map((i) => ({ area: i.area, category: categoryOf(i.originalType), description: i.description })),
+    [periodIncidents],
+  );
+  const comparison = useMemo(() => (areaKommun ? perCapita(compareEvents, areaKommun, focus) : null), [compareEvents, areaKommun, focus]);
+  const kindComparisons = useMemo(
+    () => (areaKommun && !focus
+      ? focusOptions.slice(0, 4).map((o) => ({ name: o.name, value: perCapita(compareEvents, areaKommun, o.name) })).filter((c): c is { name: string; value: NonNullable<ReturnType<typeof perCapita>> } => !!c.value)
+      : []),
+    [compareEvents, areaKommun, focus, focusOptions],
+  );
+  const facts = useMemo(() => textFacts(
+    filteredIncidents.map((i) => i.description ?? ''),
+    selectedArea ? compareEvents.filter((e) => !focus || e.category === focus).map((e) => e.description ?? '') : null,
+  ), [filteredIncidents, compareEvents, selectedArea, focus]);
+
   const place = selectedArea ?? 'Hela Sverige';
   const periodWord = timeRange === '24h' ? 'idag' : `${RANGE_DAYS[timeRange]} dagar`;
 
@@ -481,6 +510,7 @@ const Analysis = ({ deep = false }: { deep?: boolean }) => {
             <Segmented<TimeRange> options={TIME_RANGE_OPTIONS} value={timeRange} onChange={setTimeRange} />
             <div className="mt-2"><Segmented<SourceFilter> options={SOURCE_OPTIONS} value={source} onChange={setSource} /></div>
           </div>
+          {focusOptions.length > 1 && <FocusChips options={focusOptions} value={focus} onChange={setFocus} />}
 
           {loading && !incidents.length ? (
             <div className="mx-4 mt-6 space-y-4" aria-label="Hämtar händelser">
@@ -491,7 +521,7 @@ const Analysis = ({ deep = false }: { deep?: boolean }) => {
           ) : (
             <div className="lg:grid lg:grid-cols-2 lg:gap-x-2">
               <div className="lg:col-span-2">
-                <InsightsCard insights={insights} place={place} />
+                <InsightsCard insights={insights} place={focus ? `${focus} · ${place}` : place} />
               </div>
               <div>
                 <Card title={`${place} · ${periodWord}`}>
@@ -524,6 +554,8 @@ const Analysis = ({ deep = false }: { deep?: boolean }) => {
                   </ul>
                 </Card>
 
+                <TextFactsCard facts={facts} place={place} kind={focus} />
+
                 <Card title="När på dygnet" footer={`Flest händelser kl ${String(stats.peakHour).padStart(2, '0')}. Peka på en stapel för antalet.`}>
                   <Bars values={stats.hourlyData.map((h) => h.antal)} labels={stats.hourlyData.map((h) => h.timme)} every={6} unit="händelser" />
                 </Card>
@@ -538,6 +570,8 @@ const Analysis = ({ deep = false }: { deep?: boolean }) => {
               </div>
 
               <div>
+                {areaKommun && comparison && <CompareCard kommun={areaKommun} kind={focus} main={comparison} kinds={kindComparisons} onPick={setFocus} />}
+
                 <DangerRanking
                   incidents={filteredIncidents}
                   periodLabel={`${periodWord}${selectedArea ? ` i ${selectedArea}` : ''}`}
