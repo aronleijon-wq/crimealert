@@ -54,7 +54,11 @@ describe('event page', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Brand, Malmö' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Malmö' })).toHaveAttribute('href', '/kommun/malmo');
     expect(screen.getByRole('link', { name: /Visa på kartan/ })).toHaveAttribute('href', '/karta?incident=e1');
-    expect(screen.getByRole('link', { name: 'Rån, Malmö 3 tim sedan' })).toHaveAttribute('href', '/handelse/e2');
+    // The kommun at a glance, not a list of its other events: on to its page and to Brottsatlas
+    expect(screen.getByRole('heading', { level: 2, name: 'Malmö' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Läget i Malmö/ })).toHaveAttribute('href', '/kommun/malmo');
+    expect(screen.getByRole('link', { name: /Brottsatlas/ })).toHaveAttribute('href', '/brottsatlas?kommun=Malm%C3%B6');
+    expect(screen.queryByRole('link', { name: /Rån, Malmö/ })).toBeNull();
     expect(screen.queryByText('Brand, Lund')).toBeNull();
 
     // Without a share sheet (as in this browser), our own menu opens

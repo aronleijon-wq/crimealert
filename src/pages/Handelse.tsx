@@ -4,6 +4,7 @@ import { ChevronRight, ExternalLink, Lock, Map as MapIcon } from 'lucide-react';
 import Discussion from '@/components/community/Discussion';
 import OnTheSpot from '@/components/community/OnTheSpot';
 import FollowButton from '@/components/community/FollowButton';
+import KommunGlance from '@/components/community/KommunGlance';
 import Header from '@/components/Header';
 import ShareButton from '@/components/ShareButton';
 import ShareCardButton from '@/components/ShareCardButton';
@@ -44,10 +45,8 @@ const Handelse = () => {
   const incident = useMemo(() => (isTraffic ? traffic : incidents).find((i) => i.id === id) ?? null, [isTraffic, traffic, incidents, id]);
   const kommun = incident ? watchedKommunFor(incident.area, SWEDISH_KOMMUNER) : null;
   const title = incident ? cleanPoliceTitle(incident.title) : '';
-  const more = useMemo(
-    () => (incident && kommun ? kommunStats(incidents, kommun).events.filter((i) => i.id !== incident.id).slice(0, 5) : []),
-    [incidents, incident, kommun],
-  );
+  // The kommun at a glance under the event (components/community/KommunGlance)
+  const stats = useMemo(() => (kommun ? kommunStats(incidents, kommun) : null), [incidents, kommun]);
 
   useSEO({
     title: incident ? `${title} | CrimeAlert` : 'Händelse | CrimeAlert',
@@ -188,25 +187,7 @@ const Handelse = () => {
               {/* What people on the spot saw, and "Är du på plats?" (not for a night's summary) */}
               {!isSummary && !isTraffic && <OnTheSpot event={incident} />}
 
-              {kommun && more.length > 0 && (
-                <section className="mt-10" aria-labelledby="mer">
-                  <h2 id="mer" className="font-['Archivo',Inter,sans-serif] text-lg font-extrabold text-foreground">Mer från {kommun}</h2>
-                  <ul className="mt-2 divide-y divide-[hsl(var(--ca-line))] rounded-2xl border border-[hsl(var(--ca-line-strong))] bg-card">
-                    {more.map((other) => (
-                      <li key={other.id}>
-                        <Link to={eventPath(other.id)} className="flex items-center gap-3 px-4 py-3 transition hover:bg-[hsl(var(--ca-panel-2))]">
-                          <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: (incidentTypeConfig[other.type] ?? incidentTypeConfig.other).color }} aria-hidden />
-                          <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">{cleanPoliceTitle(other.title)}</span>
-                          <span className="ca-meta shrink-0 !text-[10px]">{formatTimeAgo(other.time)}</span>
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                  <Link to={kommunPath(kommun)} className="mt-3 inline-flex text-sm font-medium text-primary hover:underline">
-                    Allt från {kommun}
-                  </Link>
-                </section>
-              )}
+              {kommun && stats && <KommunGlance kommun={kommun} stats={stats} />}
 
               <Discussion
                 threadId={incident.id}

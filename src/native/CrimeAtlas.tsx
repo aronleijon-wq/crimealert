@@ -2,12 +2,12 @@
 // kind of crime and see where in Sweden it is most common per inhabitant. In the app under
 // Statistik → Atlas and on the website (/brottsatlas, Analys). From lib/crimeAtlas.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowDownRight, ArrowUpRight, ChevronRight, MessagesSquare, Search, X } from 'lucide-react';
 import SituationCard from '@/components/SituationCard';
 import ShareCardButton from '@/components/ShareCardButton';
 import { fitSweden, SWEDEN_SHAPES } from '@/components/landing/swedenGeo';
-import { KOMMUN_COORDINATES, searchKommuner } from '@/data/kommuner';
+import { KOMMUN_COORDINATES, SWEDISH_KOMMUNER, searchKommuner } from '@/data/kommuner';
 import { POPULATION_YEAR } from '@/data/kommunPopulation';
 import { useCrimeAtlas } from '@/hooks/useCrimeAtlas';
 import { useNotificationPreferences } from '@/hooks/useNotificationPreferences';
@@ -328,7 +328,12 @@ const CrimeAtlas = () => {
     setLocked(false);
     setChosen(next);
   };
-  const [picked, setPicked] = useState<string | null>(null);
+  // A link may name the kommun to open on (/brottsatlas?kommun=Kristianstad, from an event's page)
+  const [params] = useSearchParams();
+  const [picked, setPicked] = useState<string | null>(() => {
+    const asked = params.get('kommun')?.trim().toLowerCase();
+    return asked ? SWEDISH_KOMMUNER.find((k) => k.toLowerCase() === asked) ?? null : null;
+  });
   const [themeId, setThemeId] = useState('inbrott');
   const kommun = picked ?? kommuner[0] ?? 'Stockholm';
   const period = useMemo(() => periodOf(days), [days]);
