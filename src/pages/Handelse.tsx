@@ -210,12 +210,8 @@ const Handelse = () => {
                 title="Kommentarer"
                 intro="Vet du mer, eller hörde du något? Skriv vad du såg. Inga namn på misstänkta."
                 focus={wantsChat}
+                more={kommun ? { to: `${kommunPath(kommun)}?chatt=1`, label: <>Prata om {kommun} i kommunens diskussion</> } : undefined}
               />
-              {kommun && (
-                <Link to={`${kommunPath(kommun)}?chatt=1`} className="mt-3 inline-flex text-sm font-medium text-primary hover:underline">
-                  Prata om {kommun} i kommunens diskussion
-                </Link>
-              )}
             </>
           )}
         </div>
