@@ -130,3 +130,17 @@ describe('the offer name', () => {
     expect(offerName(Date.parse('2026-12-01T00:00:00+01:00'))).toBe('Black Week');
   });
 });
+
+describe('the ask for a rating', () => {
+  it('ends the welcome to Pro and the day 3 e-mail with a link that opens the review in the App Store, not the day 7 offer', async () => {
+    const { lifecycleEmail, APP_REVIEW_URL } = await import('../../supabase/functions/_shared/lifecycleEmails');
+    const ctx = { now: Date.parse('2026-12-05T12:00:00Z'), week: null, unsubscribeUrl: 'https://x.test/u' };
+    expect(APP_REVIEW_URL).toMatch(/id6826326029\?action=write-review$/);
+    for (const kind of ['pro_welcome', 'day3'] as const) {
+      const mail = lifecycleEmail(kind, ctx);
+      expect(mail.html).toContain(`href="${APP_REVIEW_URL}"`);
+      expect(mail.text).toContain(`Ge ett betyg ⭐ (${APP_REVIEW_URL})`);
+    }
+    expect(lifecycleEmail('day7', ctx).html).not.toContain('write-review');
+  });
+});

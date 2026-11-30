@@ -13,11 +13,19 @@ describe('asking for a rating', () => {
   });
 
   it('asks only those who come back, and then rarely', () => {
-    const regular: ReviewState = { days: ['2026-11-01', '2026-11-03', '2026-11-07'], moments: 3, askedAt: null };
+    const regular: ReviewState = { days: ['2026-11-03', '2026-11-07'], moments: 3, askedAt: null };
     expect(shouldAsk(regular, NOW)).toBe(true);
     expect(shouldAsk({ ...regular, days: regular.days.slice(1) }, NOW)).toBe(false);
     expect(shouldAsk({ ...regular, moments: 2 }, NOW)).toBe(false);
     expect(shouldAsk({ ...regular, askedAt: NOW - 30 * DAY }, NOW)).toBe(false);
     expect(shouldAsk({ ...regular, askedAt: NOW - ASK_EVERY_MS }, NOW)).toBe(true);
+  });
+
+  it('asks at once when Pro starts, and on a notification from the second day', () => {
+    const first: ReviewState = { days: ['2026-11-07'], moments: 0, askedAt: null };
+    expect(shouldAsk(first, NOW, 'pro')).toBe(true);
+    expect(shouldAsk(first, NOW, 'push')).toBe(false);
+    expect(shouldAsk({ ...first, days: ['2026-11-06', '2026-11-07'] }, NOW, 'push')).toBe(true);
+    expect(shouldAsk({ ...first, askedAt: NOW - 30 * DAY }, NOW, 'pro')).toBe(false);
   });
 });
