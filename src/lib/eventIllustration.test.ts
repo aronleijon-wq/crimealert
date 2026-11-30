@@ -78,7 +78,7 @@ describe('illustrationFor', () => {
   });
 
   it('finds the pictures in src/assets/illustrationer', () => {
-    expect(Object.keys(ILLUSTRATIONS)).toEqual(expect.arrayContaining(['brand-lagenhet', 'trafik-stad', 'inbrott-villa', 'trafik-lastbil', 'skottlossning', 'vatten', 'trafik-motorvag', 'inbrott-butik', 'sprangning', 'brand-container', 'brand-skog', 'inbrott-lagenhet', 'natt', 'trafikkontroll', 'misshandel', 'trafik-vilt', 'brand-bil', 'narkotika', 'hot', 'skadegorelse', 'rattfylleri', 'fylleri', 'forsvunnen', 'stold-fordon', 'stold', 'brand-lagenhet-dag', 'inbrott-villa-dag', 'brand-villa', 'brand-industri', 'ran', 'inbrott-butik-dag', 'narkotika-dag', 'trafik-vilt-dag', 'trafik-singel', 'arbetsplatsolycka', 'trafik-stad-dag', 'trafik-motorvag-dag', 'trafikkontroll-dag', 'stold-dag', 'bedrageri-dag', 'misshandel-dag', 'polisinsats', 'trafikhinder', 'vagarbete', 'vma', 'djur', 'farligt-foremal', 'ovrigt', 'brand', 'inbrott', 'ambulans']));
+    expect(Object.keys(ILLUSTRATIONS)).toEqual(expect.arrayContaining(['brand-lagenhet', 'trafik-stad', 'inbrott-villa', 'trafik-lastbil', 'skottlossning', 'vatten', 'trafik-motorvag', 'inbrott-butik', 'sprangning', 'brand-container', 'brand-skog', 'inbrott-lagenhet', 'natt', 'trafikkontroll', 'misshandel', 'trafik-vilt', 'brand-bil', 'narkotika', 'hot', 'skadegorelse', 'rattfylleri', 'fylleri', 'forsvunnen', 'stold-fordon', 'stold', 'brand-lagenhet-dag', 'inbrott-villa-dag', 'brand-villa', 'brand-industri', 'ran', 'inbrott-butik-dag', 'narkotika-dag', 'trafik-vilt-dag', 'trafik-singel', 'arbetsplatsolycka', 'trafik-stad-dag', 'trafik-motorvag-dag', 'trafikkontroll-dag', 'stold-dag', 'bedrageri-dag', 'misshandel-dag', 'polisinsats', 'trafikhinder', 'vagarbete', 'vma', 'djur', 'farligt-foremal', 'ovrigt', 'brand', 'inbrott', 'ambulans', 'trafik-singel-dag', 'brand-bil-dag', 'ran-dag', 'vatten-dag', 'arbetsplatsolycka-dag']));
   });
 });
 
@@ -111,5 +111,18 @@ describe('the police car on a quiet street', () => {
     const night = '2026-11-30T23:00:00+01:00';
     expect(illustrationFor({ type: 'police', originalType: 'Inbrott', title: 'Inbrott, Uppsala', description: 'En person har tagit sig in.', time: night })).toBe(ILLUSTRATIONS.inbrott);
     expect(illustrationFor({ type: 'ambulance', originalType: 'Ambulans', title: 'Ambulans, Lund', time: night })).toBe(ILLUSTRATIONS.ambulans);
+  });
+
+  it('shows the daylight pictures by day and the dark ones at night', () => {
+    const day = '2026-06-15T13:00:00+02:00';
+    const night = '2026-06-16T02:00:00+02:00';
+    const at = (time: string, originalType: string, description = '') => illustrationFor({ type: 'police', originalType, title: `${originalType}, Växjö`, description, time });
+    expect(at(day, 'Trafikolycka, singel', 'En bil har kört in i ett träd.')).toBe(ILLUSTRATIONS['trafik-singel-dag']);
+    expect(at(day, 'Brand', 'En bil brinner på parkeringen.')).toBe(ILLUSTRATIONS['brand-bil-dag']);
+    expect(at(day, 'Rån', 'Rån mot en kiosk.')).toBe(ILLUSTRATIONS['ran-dag']);
+    expect(at(day, 'Drunkning, befarad', 'En person har dragits upp ur vattnet.')).toBe(ILLUSTRATIONS['vatten-dag']);
+    expect(at(day, 'Arbetsplatsolycka')).toBe(ILLUSTRATIONS['arbetsplatsolycka-dag']);
+    expect(at(night, 'Rån', 'Rån mot en kiosk.')).toBe(ILLUSTRATIONS.ran);
+    expect(at(night, 'Arbetsplatsolycka')).toBe(ILLUSTRATIONS.arbetsplatsolycka);
   });
 });
