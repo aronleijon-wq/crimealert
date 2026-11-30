@@ -69,3 +69,21 @@ export function replyMessage({ author, text, place }: { author: string; text: st
     body: clean.length > 140 ? `${clean.slice(0, 139)}…` : clean,
   };
 }
+
+/** Followers (Följ händelse) hear of a thread at most once per this long, however busy it is */
+export const FOLLOW_GAP_MS = 15 * 60 * 1000;
+export const followLogKey = (threadId: string, now: number) => `follow:${threadId}:${Math.floor(now / FOLLOW_GAP_MS)}`;
+
+/** Who follows the thread and is still to hear of this comment: not its author, not those already told, not those who blocked the author */
+export function followRecipients(followers: string[], authorId: string, skip: Set<string>, max = 500): string[] {
+  return [...new Set(followers)].filter((id) => id !== authorId && !skip.has(id)).slice(0, max);
+}
+
+/** "Ny kommentar i tråden om Inbrott, Malmö" · "Anna: Jag hörde också smällen" */
+export function followMessage({ author, text, place }: { author: string; text: string; place: string }) {
+  const clean = text.replace(/\s+/g, ' ').trim();
+  return {
+    title: `Ny kommentar i ${place}`,
+    body: `${author || 'Någon'}: ${clean.length > 120 ? `${clean.slice(0, 119)}…` : clean}`,
+  };
+}

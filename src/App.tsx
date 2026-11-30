@@ -67,6 +67,12 @@ preloadPages(isNativeApp()
   ? [NativeFeed, Index, NativeAlerts, NativeProfile, Handelse, NativeStats, AppPro, NativeChats, Kommun, Fraga]
   : [Index, Feed, Handelse, Analysis, Alerts, Prisplan, Auth, Kommun, Statistik, Brottsatlas, Fraga, Installningar]);
 
+/** The app's atlas is Statistik → Atlas; a kommun named in the link (?kommun=) goes along */
+const AtlasInApp = () => {
+  const kommun = new URLSearchParams(useLocation().search).get('kommun');
+  return <Navigate to={`/analysis?vy=atlas${kommun ? `&kommun=${encodeURIComponent(kommun)}` : ''}`} replace />;
+};
+
 /** The iPhone app shows the pages in its own frame, with tabs; the website shows them as they are */
 const InApp = ({ children }: { children: ReactNode }) => (isNativeApp() ? <AppShell>{children}</AppShell> : <>{children}</>);
 
@@ -124,7 +130,7 @@ const App = () => (
           <Route path="/app-login" element={<AppLogin />} />
           <Route path="/inbjudan/:code" element={<Inbjudan />} />
           <Route path="/chatt/:slug" element={isNativeApp() ? <NativeChatRoom /> : <WebChatRoom />} />
-          <Route path="/brottsatlas" element={isNativeApp() ? <Navigate to="/analysis?vy=atlas" replace /> : <Brottsatlas />} />
+          <Route path="/brottsatlas" element={isNativeApp() ? <AtlasInApp /> : <Brottsatlas />} />
           <Route path="/chattar" element={isNativeApp() ? <NativeChats /> : <WebChatList />} />
           <Route path="/rapportera" element={isNativeApp() ? <NativeReport /> : <Rapportera />} />
           <Route path="/fraga" element={<Fraga />} />

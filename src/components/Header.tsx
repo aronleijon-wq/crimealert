@@ -41,9 +41,9 @@ const isCurrent = (to: string, pathname: string) =>
   || (to === '/chattar' && pathname.startsWith('/chatt/'))
   || (to !== '/' && pathname.startsWith(`${to}/`));
 
-const linkText = 'text-[13px] text-[hsl(var(--ca-text-2))] hover:text-[hsl(var(--ca-text))] transition-colors';
+const linkText = 'whitespace-nowrap text-[13px] text-[hsl(var(--ca-text-2))] hover:text-[hsl(var(--ca-text))] transition-colors';
 // The current page: white text and a thin red line along the bar's lower edge
-const currentText = 'relative text-[13px] text-[hsl(var(--ca-text))] after:absolute after:inset-x-3.5 after:-bottom-[14px] after:h-[2px] after:rounded-full after:bg-[hsl(var(--ca-red))]';
+const currentText = 'relative whitespace-nowrap text-[13px] text-[hsl(var(--ca-text))] after:absolute after:inset-x-2.5 xl:after:inset-x-3.5 after:-bottom-[14px] after:h-[2px] after:rounded-full after:bg-[hsl(var(--ca-red))]';
 
 /** "Mer": the pages that don't need a place in the bar */
 const MoreMenu = ({ pathname }: { pathname: string }) => {
@@ -68,7 +68,7 @@ const MoreMenu = ({ pathname }: { pathname: string }) => {
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-haspopup="menu"
-        className={`flex items-center gap-1 px-3.5 py-2 ${current || open ? currentText : linkText}`}
+        className={`flex items-center gap-1 px-2.5 py-2 xl:px-3.5 ${current || open ? currentText : linkText}`}
       >
         Mer
         <ChevronDown className={`h-3.5 w-3.5 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden />
@@ -123,7 +123,7 @@ const Header = () => {
       className="ca-dark relative z-50 shrink-0 border-b border-[hsl(var(--ca-line))] bg-[hsl(var(--ca-base))]/85 backdrop-blur-xl"
       style={invite.visible || blackWeek.visible ? undefined : { paddingTop: 'env(safe-area-inset-top, 0px)' }}
     >
-      <div className="mx-auto flex h-14 max-w-[1400px] items-center justify-between px-4 md:h-16 md:px-10">
+      <div className="mx-auto flex h-14 max-w-[1400px] items-center justify-between gap-3 px-4 md:h-16 md:px-6 xl:px-10">
         <Link to="/" className="flex shrink-0 items-center gap-2.5">
           <img
             src="/lovable-uploads/c2e577a8-2adc-46ca-b331-79142ec40f70.png"
@@ -141,7 +141,7 @@ const Header = () => {
           {navItems.map(({ to, label }) => {
             const active = isCurrent(to, pathname);
             return (
-              <Link key={to} to={to} aria-current={active ? 'page' : undefined} className={`px-3.5 py-2 ${active ? currentText : linkText}`}>
+              <Link key={to} to={to} aria-current={active ? 'page' : undefined} className={`px-2.5 py-2 xl:px-3.5 ${active ? currentText : linkText}`}>
                 {label}
               </Link>
             );
@@ -149,7 +149,7 @@ const Header = () => {
           <MoreMenu pathname={pathname} />
         </nav>
 
-        <div className="flex items-center gap-2 md:gap-3">
+        <div className="flex shrink-0 items-center gap-2 xl:gap-3">
           <Link
             to="/kommun"
             aria-label="Sök kommun"
@@ -170,7 +170,7 @@ const Header = () => {
             <Link
               to="/prisplan"
               aria-current={isCurrent('/prisplan', pathname) ? 'page' : undefined}
-              className={`hidden px-3.5 py-2 md:inline-flex ${isCurrent('/prisplan', pathname) ? currentText : linkText}`}
+              className={`hidden px-2.5 py-2 md:inline-flex xl:px-3.5 ${isCurrent('/prisplan', pathname) ? currentText : linkText}`}
             >
               Prisplan
             </Link>
@@ -179,10 +179,10 @@ const Header = () => {
             <ProfileButton className="h-9 w-9" />
           ) : (
             <>
-              <Link to="/auth" className={`hidden px-3.5 py-2 md:inline-flex ${linkText}`}>Logga in</Link>
+              <Link to="/auth" className={`hidden px-2.5 py-2 md:inline-flex xl:px-3.5 ${linkText}`}>Logga in</Link>
               <Link
                 to="/auth?mode=signup"
-                className="hidden items-center rounded-md bg-[hsl(var(--ca-red))] px-4 py-2 text-[13px] font-medium text-white transition hover:brightness-110 md:inline-flex"
+                className="hidden items-center whitespace-nowrap rounded-md bg-[hsl(var(--ca-red))] px-4 py-2 text-[13px] font-medium text-white transition hover:brightness-110 md:inline-flex"
               >
                 Skapa konto
               </Link>

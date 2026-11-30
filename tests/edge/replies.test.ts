@@ -46,3 +46,20 @@ describe('reply notifications', () => {
     expect(replyMessage({ author: '', text: 'x'.repeat(200), place: 'tråden' }).body).toHaveLength(140);
   });
 });
+
+describe('following a thread (Följ händelse)', () => {
+  it('tells followers but not the author, those already told or those who blocked the author', async () => {
+    const { followRecipients } = await import('../../supabase/functions/_shared/replies');
+    expect(followRecipients(['a', 'b', 'b', 'c', 'author'], 'author', new Set(['c']))).toEqual(['a', 'b']);
+  });
+
+  it('says what was written where, and tells each follower at most once a quarter of an hour', async () => {
+    const { followLogKey, followMessage, FOLLOW_GAP_MS } = await import('../../supabase/functions/_shared/replies');
+    expect(followMessage({ author: 'Anna', text: 'Jag  hörde\nockså smällen', place: 'tråden om Inbrott, Malmö' }))
+      .toEqual({ title: 'Ny kommentar i tråden om Inbrott, Malmö', body: 'Anna: Jag hörde också smällen' });
+    expect(followMessage({ author: '', text: 'x'.repeat(200), place: 'p' }).body).toHaveLength('Någon: '.length + 120);
+    const t = 1_000 * FOLLOW_GAP_MS;
+    expect(followLogKey('pol-1', t)).toBe(followLogKey('pol-1', t + FOLLOW_GAP_MS - 1));
+    expect(followLogKey('pol-1', t)).not.toBe(followLogKey('pol-1', t + FOLLOW_GAP_MS));
+  });
+});

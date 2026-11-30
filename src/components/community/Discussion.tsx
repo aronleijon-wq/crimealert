@@ -4,6 +4,7 @@ import { ChevronRight, MessagesSquare } from 'lucide-react';
 import CommentThread from '@/components/feed/CommentThread';
 import { useAuth } from '@/hooks/useAuth';
 import { signinUrl, signupUrl } from '@/lib/afterSignIn';
+import FollowButton from '@/components/community/FollowButton';
 
 interface DiscussionProps {
   /** The thread: an event's id, or "kommun:nacka" (kommunThreadId) for a kommun's discussion */
@@ -14,6 +15,8 @@ interface DiscussionProps {
   focus?: boolean;
   /** A way on, last in the card: the kommun's own discussion */
   more?: { to: string; label: ReactNode };
+  /** Show "Följ" in the header (an event's comments) */
+  follow?: boolean;
 }
 
 /** What a conversation looks like, for those not signed in: shapes, no one's words */
@@ -28,7 +31,7 @@ const PREVIEW = [
  * notifications as in the feed; reading them needs an account, so those signed out see the shape
  * of a conversation and the way in (back to this spot after signing in).
  */
-const Discussion = ({ threadId, title, intro, focus = false, more }: DiscussionProps) => {
+const Discussion = ({ threadId, title, intro, focus = false, more, follow = false }: DiscussionProps) => {
   const { user } = useAuth();
   const { pathname, search } = useLocation();
   const ref = useRef<HTMLElement>(null);
@@ -57,6 +60,14 @@ const Discussion = ({ threadId, title, intro, focus = false, more }: DiscussionP
           </h2>
           <p className="mt-0.5 text-[13px] leading-snug text-muted-foreground">{intro}</p>
         </div>
+        {follow && (
+          <div className="flex shrink-0 flex-wrap justify-end">
+            <FollowButton
+              incidentId={threadId}
+              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[hsl(var(--ca-line-strong))] px-3.5 text-[13px] font-semibold text-foreground transition hover:border-primary/50"
+            />
+          </div>
+        )}
       </div>
 
       <div className="px-4 pb-4">

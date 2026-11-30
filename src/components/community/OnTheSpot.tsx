@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Megaphone } from 'lucide-react';
+import { ChevronRight, Megaphone } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { useCommunityReports } from '@/hooks/useCommunityReports';
 import { parseIncidentTime } from '@/lib/incidentTime';
@@ -27,10 +27,11 @@ const OnTheSpot = ({ event, now = Date.now() }: Props) => {
   if (!recent && here.length === 0) return null;
 
   return (
-    <section className="mt-8" aria-labelledby="fran-platsen">
-      <h2 id="fran-platsen" className="font-['Archivo',Inter,sans-serif] text-lg font-extrabold text-foreground">Från platsen</h2>
+    <section className="mt-10" aria-labelledby="fran-platsen">
+      <p className="ca-meta !text-[10px]">Medborgarrapporter</p>
+      <h2 id="fran-platsen" className="mt-1 font-['Archivo',Inter,sans-serif] text-lg font-extrabold text-foreground">Från platsen</h2>
       {here.length > 0 && (
-        <ul className="mt-2 divide-y divide-[hsl(var(--ca-line))] rounded-2xl border border-[hsl(var(--ca-line-strong))] bg-card">
+        <ul className="mt-3 divide-y divide-[hsl(var(--ca-line))] rounded-2xl border border-[hsl(var(--ca-line-strong))] bg-card">
           {here.map((r) => (
             <li key={r.id} className="px-4 py-3">
               <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
@@ -47,15 +48,18 @@ const OnTheSpot = ({ event, now = Date.now() }: Props) => {
       {recent && (
         <Link
           to={reportFromEventUrl(event)}
-          className="mt-3 flex items-center gap-3 rounded-2xl border border-dashed border-[hsl(var(--ca-line-strong))] px-4 py-3 transition hover:border-primary/50"
+          className="mt-3 flex items-center gap-3 rounded-2xl border border-[hsl(var(--ca-line-strong))] bg-card px-4 py-3.5 transition hover:bg-[hsl(var(--ca-panel-2))]"
         >
-          <Megaphone className="h-5 w-5 shrink-0 text-primary" aria-hidden />
-          <span className="min-w-0">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-primary">
+            <Megaphone className="h-[18px] w-[18px]" aria-hidden />
+          </span>
+          <span className="min-w-0 flex-1">
             <span className="block text-sm font-semibold text-foreground">Är du på plats? Berätta vad du ser</span>
             <span className="block text-xs text-[hsl(var(--ca-text-2))]">
               {user ? 'Polis, rök, avspärrning: det syns här och på kartan för alla i närheten.' : 'Gratis med ett konto. Det syns här och på kartan.'}
             </span>
           </span>
+          <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
         </Link>
       )}
     </section>
