@@ -78,7 +78,7 @@ describe('illustrationFor', () => {
   });
 
   it('finds the pictures in src/assets/illustrationer', () => {
-    expect(Object.keys(ILLUSTRATIONS)).toEqual(expect.arrayContaining(['brand-lagenhet', 'trafik-stad', 'inbrott-villa', 'trafik-lastbil', 'skottlossning', 'vatten', 'trafik-motorvag', 'inbrott-butik', 'sprangning', 'brand-container', 'brand-skog', 'inbrott-lagenhet', 'natt', 'trafikkontroll', 'misshandel', 'trafik-vilt', 'brand-bil', 'narkotika', 'hot', 'skadegorelse', 'rattfylleri', 'fylleri', 'forsvunnen', 'stold-fordon', 'stold', 'brand-lagenhet-dag', 'inbrott-villa-dag', 'brand-villa', 'brand-industri', 'ran', 'inbrott-butik-dag', 'narkotika-dag', 'trafik-vilt-dag', 'trafik-singel', 'arbetsplatsolycka', 'trafik-stad-dag', 'trafik-motorvag-dag', 'trafikkontroll-dag', 'stold-dag', 'bedrageri-dag', 'misshandel-dag', 'polisinsats']));
+    expect(Object.keys(ILLUSTRATIONS)).toEqual(expect.arrayContaining(['brand-lagenhet', 'trafik-stad', 'inbrott-villa', 'trafik-lastbil', 'skottlossning', 'vatten', 'trafik-motorvag', 'inbrott-butik', 'sprangning', 'brand-container', 'brand-skog', 'inbrott-lagenhet', 'natt', 'trafikkontroll', 'misshandel', 'trafik-vilt', 'brand-bil', 'narkotika', 'hot', 'skadegorelse', 'rattfylleri', 'fylleri', 'forsvunnen', 'stold-fordon', 'stold', 'brand-lagenhet-dag', 'inbrott-villa-dag', 'brand-villa', 'brand-industri', 'ran', 'inbrott-butik-dag', 'narkotika-dag', 'trafik-vilt-dag', 'trafik-singel', 'arbetsplatsolycka', 'trafik-stad-dag', 'trafik-motorvag-dag', 'trafikkontroll-dag', 'stold-dag', 'bedrageri-dag', 'misshandel-dag', 'polisinsats', 'vagarbete']));
   });
 });
 
@@ -87,5 +87,11 @@ describe('the police car on a quiet street', () => {
     const night = '2026-11-30T23:00:00+01:00';
     expect(illustrationFor({ type: 'other', originalType: 'Övrigt', title: 'Övrigt, Malmö', time: night })).toBe(ILLUSTRATIONS.polisinsats);
     expect(illustrationFor({ type: 'other', originalType: 'Brottsplatsundersökning', title: 'Brottsplatsundersökning, Lund', time: night })).toBe(ILLUSTRATIONS.polisinsats);
+  });
+
+  it('shows the road works for Trafikverket and Polisen\'s traffic disruptions', () => {
+    const night = '2026-11-30T23:00:00+01:00';
+    expect(illustrationFor({ type: 'trafikverket', originalType: 'Vägarbete', title: 'E4 vid Gävle', time: night })).toBe(ILLUSTRATIONS.vagarbete);
+    expect(illustrationFor({ type: 'traffic', originalType: 'Trafikhinder', title: 'Trafikhinder, Umeå', time: night })).toBe(ILLUSTRATIONS.vagarbete);
   });
 });
