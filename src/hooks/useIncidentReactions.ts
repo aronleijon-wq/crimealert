@@ -15,11 +15,27 @@ export interface ReactionCount {
   userReacted: boolean;
 }
 
+const none = (): ReactionCount[] => REACTION_TYPES.map(r => ({ type: r.type, count: 0, userReacted: false }));
+
+// The reactions last seen on each item, for this visit: shown at once when it opens again
+const seen = new Map<string, ReactionCount[]>();
+const cacheKey = (incidentId: string | null, userId: string | undefined) => (incidentId ? `${incidentId}|${userId ?? ''}` : '');
+
+/** For tests: forgets every item's reactions */
+export const forgetReactions = () => seen.clear();
+
 export function useIncidentReactions(incidentId: string | null, enabled = true) {
   const { user } = useAuth();
-  const [reactions, setReactions] = useState<ReactionCount[]>(
-    REACTION_TYPES.map(r => ({ type: r.type, count: 0, userReacted: false }))
-  );
+  const key = cacheKey(incidentId, user?.id);
+  const [reactions, setReactionsState] = useState<ReactionCount[]>(() => seen.get(key) ?? none());
+  const setReactions = useCallback((next: ReactionCount[] | ((prev: ReactionCount[]) => ReactionCount[])) => {
+    setReactionsState((prev) => {
+      const value = typeof next === 'function' ? next(prev) : next;
+      if (key) seen.set(key, value);
+      return value;
+    });
+  }, [key]);
+  useEffect(() => { setReactionsState(seen.get(key) ?? none()); }, [key]);
 
   const fetchReactions = useCallback(async () => {
     if (!incidentId || !enabled) return;
@@ -43,7 +59,7 @@ export function useIncidentReactions(incidentId: string | null, enabled = true) 
       count: counts.get(r.type)?.count || 0,
       userReacted: counts.get(r.type)?.userReacted || false,
     })));
-  }, [incidentId, user, enabled]);
+  }, [incidentId, user, enabled, setReactions]);
 
   useEffect(() => { if (enabled) fetchReactions(); }, [fetchReactions, enabled]);
 
@@ -65,7 +81,7 @@ export function useIncidentReactions(incidentId: string | null, enabled = true) 
         reaction_type: reactionType,
       });
     }
-  }, [user, incidentId, reactions]);
+  }, [user, incidentId, reactions, setReactions]);
 
   return { reactions, toggleReaction };
 }

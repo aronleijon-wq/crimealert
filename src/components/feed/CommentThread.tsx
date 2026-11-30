@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowUp, Heart, X } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
-import { fetchDisplayNames } from '@/lib/displayNames';
+import { useDisplayNames } from '@/lib/displayNames';
 import { useAuth } from '@/hooks/useAuth';
 import { useIncidentComments } from '@/hooks/useIncidentComments';
 import ModerationMenu from '@/components/ModerationMenu';
@@ -43,11 +43,12 @@ const shortAgo = (iso: string) => formatTimeAgo(iso).replace(/ sedan$/, '');
 const CommentThread = ({ itemId, onCountChange }: CommentThreadProps) => {
   const { user } = useAuth();
   const { comments, loading, addComment, toggleLike, deleteComment, reportComment, blockAuthor } = useIncidentComments(itemId, true);
+  // Known for the whole visit, and loaded with the comments, so they show at once
+  const displayNames = useDisplayNames([...comments.map((c) => c.user_id), ...(user ? [user.id] : [])]);
   const [text, setText] = useState('');
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [displayNames, setDisplayNames] = useState<Record<string, string>>({});
   const [popped, setPopped] = useState<string | null>(null);
   const loadedOnce = useRef(false);
   const openedAt = useRef(Date.now());
@@ -88,18 +89,6 @@ const CommentThread = ({ itemId, onCountChange }: CommentThreadProps) => {
     else if (loadedOnce.current) onCountChange(comments.length);
   }, [loading, comments.length, onCountChange]);
 
-  useEffect(() => {
-    const missing = [...new Set(comments.map((c) => c.user_id))].filter((id) => !(id in displayNames));
-    if (missing.length === 0) return;
-    fetchDisplayNames(missing).then(({ data }) => {
-      setDisplayNames((prev) => {
-        const next = { ...prev };
-        missing.forEach((id) => { next[id] = ''; });
-        (data ?? []).forEach((p) => { next[p.id] = p.display_name ?? ''; });
-        return next;
-      });
-    });
-  }, [comments, displayNames]);
 
   // The newest comment in view when one is added
   useEffect(() => {

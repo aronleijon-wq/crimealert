@@ -5,7 +5,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
 import { getErrorMessage } from '@/lib/errors';
 import { createSnapshotCache } from '@/lib/snapshotCache';
-import { loadDistricts, placeFromText } from '@/lib/textPlace';
+import { placeEvents, warmPlaceEvents } from '@/lib/placeEvents';
 
 // Shape of one event as returned by the police-events edge function
 interface PoliceEventDto {
@@ -68,8 +68,8 @@ const ANON_KEY = 'anon';
 const policeEventsCache = createSnapshotCache<Incident[]>();
 
 async function requestPoliceEvents(accessToken?: string): Promise<Incident[]> {
-  // The named places, loading while the events do (lib/textPlace)
-  const districts = loadDistricts().catch(() => null);
+  // The named places, read in their worker while the events load (lib/placeEvents)
+  warmPlaceEvents();
   // Session token lets the server do its own premium check
   const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/police-events`, {
     headers: { Authorization: `Bearer ${accessToken || import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}` },
@@ -103,11 +103,14 @@ async function requestPoliceEvents(accessToken?: string): Promise<Incident[]> {
     spread: e.spread === true || undefined,
   }));
   // An event whose text names a place it isn't in ("på Östermalm", left at Stockholm's centre in
-  // Gamla stan) is moved there, and spread around it by the maps
-  const places = await districts;
+  // Gamla stan) is moved there, and spread around it by the maps. Worked out in a worker
+  // (lib/placeEvents), so the page stays smooth meanwhile
+  const places = await placeEvents(mapped.filter((m) => m.source !== 'Medborgarrapport'));
   if (places) {
+    let j = 0;
     for (let i = 0; i < mapped.length; i++) {
-      const moved = mapped[i].source === 'Medborgarrapport' ? null : placeFromText(mapped[i], places);
+      if (mapped[i].source === 'Medborgarrapport') continue;
+      const moved = places[j++];
       if (moved) mapped[i] = { ...mapped[i], ...moved, spread: undefined, approximate: true };
     }
   }

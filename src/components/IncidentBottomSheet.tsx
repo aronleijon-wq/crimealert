@@ -179,7 +179,7 @@ const IncidentBottomSheet = ({ incident, onClose }: Props) => {
 
         {/* Comments section */}
         <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-3 space-y-3 min-h-0">
-          {loading ? (
+          {loading && !comments.length ? (
             <div className="flex items-center justify-center py-8">
               <div className="w-5 h-5 border-2 border-muted-foreground/30 border-t-primary rounded-full animate-spin" />
             </div>

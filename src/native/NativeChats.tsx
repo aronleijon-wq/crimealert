@@ -6,7 +6,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useNotificationPreferences } from '@/hooks/useNotificationPreferences';
 import { useSEO } from '@/hooks/useSEO';
 import { supabase } from '@/integrations/supabase/client';
-import { fetchDisplayNames } from '@/lib/displayNames';
+import { loadDisplayNames, useDisplayNames } from '@/lib/displayNames';
 import { chatOverview, chatPath, chatsSeen, isUnread, type ChatSummary, type ThreadRow } from './chats';
 import { Screen } from './ui';
 
@@ -54,13 +54,15 @@ const ChatRow = ({ s, names, me, unread }: { s: ChatSummary; names: Record<strin
   </Link>
 );
 
+/** The list as last loaded, for this visit: shown at once when Chattar opens again, then refreshed */
+let lastRows: ThreadRow[] | null = null;
+
 /** Chattar: every kommun's discussion in one place, as the Messages list: yours first, then the liveliest */
 const NativeChats = () => {
   useSEO({ title: 'Chattar | CrimeAlert', description: 'Prata med grannarna i din kommun.', noindex: true });
   const { user } = useAuth();
   const { kommuner, loading: prefsLoading } = useNotificationPreferences();
-  const [rows, setRows] = useState<ThreadRow[] | null>(null);
-  const [names, setNames] = useState<Record<string, string>>({});
+  const [rows, setRows] = useState<ThreadRow[] | null>(() => lastRows);
   const [query, setQuery] = useState('');
   const [seen] = useState(chatsSeen);
 
@@ -76,15 +78,15 @@ const NativeChats = () => {
       .then(async ({ data }) => {
         if (!live) return;
         const found = (data ?? []) as ThreadRow[];
-        setRows(found);
-        const ids = [...new Set(found.map((r) => r.user_id))];
-        if (!ids.length) return;
-        const { data: profiles } = await fetchDisplayNames(ids);
-        if (live) setNames(Object.fromEntries((profiles ?? []).map((p) => [p.id, p.display_name ?? ''])));
+        // The names with the list, so the last messages never show "Anonym" first
+        await loadDisplayNames(found.map((r) => r.user_id));
+        lastRows = found;
+        if (live) setRows(found);
       });
     return () => { live = false; };
   }, [user]);
 
+  const names = useDisplayNames((rows ?? []).map((r) => r.user_id));
   const { mine, active } = useMemo(() => chatOverview(rows ?? [], kommuner), [rows, kommuner]);
   const matches = useMemo(() => {
     const q = query.trim().toLocaleLowerCase('sv-SE');

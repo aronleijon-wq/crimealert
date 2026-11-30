@@ -21,11 +21,12 @@ const TONES = {
     chip: 'border-border bg-background hover:border-primary/40 hover:text-primary',
     danger: 'bg-destructive text-destructive-foreground',
   },
+  // In the map popup (PopupEngagement): its colours, dark or light with the popup
   popup: {
-    trigger: 'text-[#aaa] hover:text-[#555]',
-    panel: 'border-[#e5e7eb] bg-[#f8f8f8] text-[#333]',
-    muted: 'text-[#888]',
-    chip: 'border-[#e5e7eb] bg-white hover:border-[#3b82f6] hover:text-[#3b82f6]',
+    trigger: 'text-[var(--pe-faint)] hover:text-[var(--pe-text)]',
+    panel: 'border-[var(--pe-chip-line)] bg-[var(--pe-chip)] text-[var(--pe-text)]',
+    muted: 'text-[var(--pe-dim)]',
+    chip: 'border-[var(--pe-chip-line)] bg-[var(--pe-field)] text-[var(--pe-text)] hover:border-[#0a84ff] hover:text-[#0a84ff]',
     danger: 'bg-[#ef4444] text-white',
   },
 };
