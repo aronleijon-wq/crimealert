@@ -10,6 +10,7 @@ import { APPLE_PRO_PRODUCTS, buyPro, nativeStore, periodLabel, restorePro, type 
 import { offerCode, offerCodeUrl } from '@/lib/appStoreLink';
 import { haptics } from './haptics';
 import ProCelebration from './ProCelebration';
+import { recordMoment } from './review';
 import ProHero from './ProHero';
 import './pro.css';
 import { offerName } from '../../supabase/functions/_shared/planFacts';
@@ -259,7 +260,11 @@ const AppPro = () => {
         <ProCelebration
           title={welcome === 'restored' ? 'Pro är tillbaka' : undefined}
           text={welcome === 'restored' ? 'Dina köp är återställda och allt är upplåst.' : undefined}
-          onDone={() => setWelcome(null)}
+          onDone={() => {
+            // Just got Pro: the happiest moment to ask for a rating (review.ts)
+            if (welcome === 'bought') recordMoment(Date.now(), 'pro');
+            setWelcome(null);
+          }}
         />
       )}
     </div>

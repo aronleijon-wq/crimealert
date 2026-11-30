@@ -4,7 +4,7 @@
 // said no (email_optouts). Pro members get neither the Pro offer nor the "you missed" nudge. Every e-mail has a link
 // that stops them all. Prices, the trial and what Pro gives come from planFacts, so the e-mails
 // change with the plans.
-import { MONTHLY_KR, PRO_FEATURE_TEXTS, trialDays, YEARLY_KR } from './planFacts.ts';
+import { BLACK_WEEK_TRIAL_DAYS, CYBER_MONDAY_STARTS, INVITE_DAYS, INVITE_MAX_FRIENDS, isBlackWeek, MONTHLY_KR, offerName, PRO_FEATURE_TEXTS, trialDays, YEARLY_KR } from './planFacts.ts';
 
 export { trialDays };
 /** 'pro_welcome' goes to everyone who starts Pro, once, whenever their account was made */
@@ -15,6 +15,8 @@ const DAY = 24 * HOUR;
 
 export const SITE = 'https://crimealert.se';
 export const APP_STORE_URL = 'https://apps.apple.com/se/app/crimealert-brottsplatskarta/id6826326029';
+/** Opens the App Store straight on writing a review of the app */
+export const APP_REVIEW_URL = `${APP_STORE_URL}?action=write-review`;
 
 export interface Candidate {
   createdAt: number;
@@ -132,6 +134,8 @@ interface Content {
 }
 
 const RED = '#E5302A';
+/** The ask for a rating, last in the e-mails to those who have come to know the app */
+const reviewAsk = (): Block => ({ small: `Använder du iPhone-appen? Ett betyg i App Store hjälper fler att hitta CrimeAlert. <a href="${APP_REVIEW_URL}" style="color:${RED};font-weight:600">Ge ett betyg ⭐</a>` });
 const INK = '#0B0B0C';
 const TEXT = '#2B2B30';
 const MUTED = '#6B6B73';
@@ -161,7 +165,8 @@ ${b.stat.note ? `<div style="margin-top:10px;font:14px/1.5 ${FONT};color:#C9C9D1
 }
 
 function blockText(b: Block): string {
-  const strip = (s: string) => s.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&nbsp;/g, ' ');
+  // A link keeps its address in the plain text: "Ge ett betyg ⭐ (https://…)"
+  const strip = (s: string) => s.replace(/<a href="([^"]+)"[^>]*>(.*?)<\/a>/g, '$2 ($1)').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&nbsp;/g, ' ');
   if ('p' in b) return strip(b.p);
   if ('small' in b) return strip(b.small);
   if ('stat' in b) return `${b.stat.label}: ${b.stat.value}${b.stat.note ? `\n${strip(b.stat.note)}` : ''}`;
@@ -235,11 +240,15 @@ function content(kind: LifecycleKind, ctx: EmailContext): Content {
         { p: 'Tips: slå på notiser för dina kommuner, så får du veta direkt när något händer.' },
       ],
       cta: { label: 'Öppna CrimeAlert', href: url('/karta', kind) },
-      after: [{ small: 'Du hanterar ditt abonnemang under Profil i appen eller på crimealert.se.' }],
+      after: [{ small: 'Du hanterar ditt abonnemang under Profil i appen eller på crimealert.se.' }, reviewAsk()],
     };
   }
   const w = ctx.week;
   if (kind === 'welcome') {
+    // The offer while it lasts (Black Week, Cyber Monday), after it Pro for inviting friends
+    const extra: Block = isBlackWeek(ctx.now)
+      ? { p: `<strong>${esc(offerName(ctx.now))}:</strong> ${ctx.now >= CYBER_MONDAY_STARTS ? 'bara idag, till midnatt,' : 'bara till och med 30 november'} får du <strong>${BLACK_WEEK_TRIAL_DAYS} dagar Pro gratis</strong>. <a href="${url('/prisplan', kind)}" style="color:${RED};font-weight:600">Prova Pro gratis</a>` }
+      : { p: `<strong>Bjud in dina vänner:</strong> för varje vän som skapar ett konto med din länk får du <strong>${INVITE_DAYS} dagar Pro gratis</strong>, för upp till ${INVITE_MAX_FRIENDS} vänner. <a href="${url('/bjud-in', kind)}" style="color:${RED};font-weight:600">Hämta din länk</a>` };
     return {
       subject: 'Välkommen till CrimeAlert',
       preheader: 'Tre saker som gör CrimeAlert till ditt eget, på två minuter.',
@@ -252,6 +261,7 @@ function content(kind: LifecycleKind, ctx: EmailContext): Content {
           { title: 'Slå på notiser', text: 'Få veta när något händer nära dig, med en kort beskrivning direkt på låsskärmen.' },
           { title: 'Hämta appen', text: `Allt finns också i <a href="${APP_STORE_URL}" style="color:${RED};font-weight:600">CrimeAlert för iPhone</a>, med widgets på hemskärmen.` },
         ] },
+        extra,
       ],
       cta: { label: 'Välj din kommun', href: url('/alerts', kind) },
       after: [{ small: 'Har du frågor eller idéer? Svara på det här mejlet eller skriv till kontakt@crimealert.se. Vi läser allt.' }],
@@ -274,7 +284,7 @@ function content(kind: LifecycleKind, ctx: EmailContext): Content {
           { p: `På kommunsidan ser du varje händelse på kartan, vad som är vanligast i ${esc(w.kommun)} jämfört med resten av Sverige, och hur det har förändrats.` },
         ],
         cta: { label: `Se allt i ${w.kommun}`, href: url(`/kommun/${w.slug}`, kind) },
-        after: [{ small: `Siffrorna är Polisens publicerade händelser, inte alla anmälda brott. I <a href="${url('/brottsatlas', kind)}" style="color:${MUTED}">Brottsatlasen</a> kan du jämföra alla 290 kommuner.` }],
+        after: [{ small: `Siffrorna är Polisens publicerade händelser, inte alla anmälda brott. I <a href="${url('/brottsatlas', kind)}" style="color:${MUTED}">Brottsatlasen</a> kan du jämföra alla 290 kommuner.` }, reviewAsk()],
       };
     }
     return {
@@ -287,6 +297,7 @@ function content(kind: LifecycleKind, ctx: EmailContext): Content {
         { checks: ['Veckans händelser i din kommun', 'Jämförelse med resten av Sverige', 'Notiser när något händer nära dig'] },
       ],
       cta: { label: 'Välj din kommun', href: url('/alerts', kind) },
+      after: [reviewAsk()],
     };
   }
   if (kind === 'day7') {

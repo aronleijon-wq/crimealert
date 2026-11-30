@@ -130,3 +130,33 @@ describe('the offer name', () => {
     expect(offerName(Date.parse('2026-12-01T00:00:00+01:00'))).toBe('Black Week');
   });
 });
+
+describe('the ask for a rating', () => {
+  it('ends the welcome to Pro and the day 3 e-mail with a link that opens the review in the App Store, not the day 7 offer', async () => {
+    const { lifecycleEmail, APP_REVIEW_URL } = await import('../../supabase/functions/_shared/lifecycleEmails');
+    const ctx = { now: Date.parse('2026-12-05T12:00:00Z'), week: null, unsubscribeUrl: 'https://x.test/u' };
+    expect(APP_REVIEW_URL).toMatch(/id6826326029\?action=write-review$/);
+    for (const kind of ['pro_welcome', 'day3'] as const) {
+      const mail = lifecycleEmail(kind, ctx);
+      expect(mail.html).toContain(`href="${APP_REVIEW_URL}"`);
+      expect(mail.text).toContain(`Ge ett betyg ⭐ (${APP_REVIEW_URL})`);
+    }
+    expect(lifecycleEmail('day7', ctx).html).not.toContain('write-review');
+  });
+});
+
+describe('the welcome e-mail', () => {
+  it('tells of the offer while it lasts, then of Pro for inviting friends', async () => {
+    const { lifecycleEmail } = await import('../../supabase/functions/_shared/lifecycleEmails');
+    const facts = await import('../../supabase/functions/_shared/planFacts');
+    const mail = (now: number) => lifecycleEmail('welcome', { now, week: null, unsubscribeUrl: 'https://x.test/u' });
+    const monday = mail(Date.parse('2026-11-30T15:00:00+01:00'));
+    expect(monday.text).toContain(`${facts.offerName(Date.parse('2026-11-30T15:00:00+01:00'))}: bara idag, till midnatt, får du ${facts.BLACK_WEEK_TRIAL_DAYS} dagar Pro gratis`);
+    expect(monday.html).toContain('/prisplan?utm_source=mejl');
+    expect(monday.text).not.toContain('Bjud in');
+    const after = mail(Date.parse('2026-12-01T00:00:00+01:00'));
+    expect(after.text).toContain(`för varje vän som skapar ett konto med din länk får du ${facts.INVITE_DAYS} dagar Pro gratis, för upp till ${facts.INVITE_MAX_FRIENDS} vänner`);
+    expect(after.html).toContain('/bjud-in?utm_source=mejl');
+    expect(after.text).not.toMatch(/Cyber Monday|CYBER MONDAY/);
+  });
+});

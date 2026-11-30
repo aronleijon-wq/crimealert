@@ -4,8 +4,9 @@
 // site's side: the link, remembering a code until the friend has an account, and the words.
 import { supabase } from '@/integrations/supabase/client';
 
-export const INVITE_DAYS = 7;
-export const INVITE_MAX_FRIENDS = 8;
+import { INVITE_DAYS, INVITE_MAX_FRIENDS } from '../../supabase/functions/_shared/planFacts';
+
+export { INVITE_DAYS, INVITE_MAX_FRIENDS };
 
 const CODE = /^[A-HJ-NP-Z2-9]{8}$/;
 const PENDING_KEY = 'ca-invite';

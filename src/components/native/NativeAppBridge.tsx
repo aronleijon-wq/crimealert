@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { nativeStore, syncApplePurchases } from '@/lib/appStore';
 import { nativePush, nativePushTurnedOff, saveDeviceToken } from '@/lib/nativeApp';
+import { recordMoment } from '@/native/review';
 
 /**
  * In the iPhone app: opens the page a tapped notification is about, keeps this phone's device
@@ -52,6 +53,8 @@ const NativeAppBridge = () => {
     let remove: (() => void) | undefined;
     nativePush()
       .then((push) => push?.addListener('opened', ({ url }) => {
+        // A notification that was worth a tap: a good moment to ask for a rating (review.ts)
+        recordMoment(Date.now(), 'push');
         if (url?.startsWith('/') && !url.startsWith('//')) navigate(url);
       }))
       .then((handle) => {
