@@ -13,6 +13,7 @@ import ErrorBoundary from "@/components/ErrorBoundary";
 import { trackPageView } from "@/lib/monitoring";
 import { isNativeApp } from "@/lib/native";
 import { lazyPage } from "@/lib/staleBuild";
+import { preloadPages } from "@/lib/preloadPages";
 import Landing from "./pages/Landing";
 import NativeAppBridge from "@/components/native/NativeAppBridge";
 import InviteRedeemer from "@/components/InviteRedeemer";
@@ -61,6 +62,11 @@ const WebChatRoom = lazyPage(() => import("@/pages/WebChats").then((m) => ({ def
 const Rapportera = lazyPage(() => import("./pages/Rapportera"));
 const Fraga = lazyPage(() => import("./pages/Fraga"));
 
+// The pages most visits go on to, fetched in the background once the first page is up
+preloadPages(isNativeApp()
+  ? [NativeFeed, Index, NativeAlerts, NativeProfile, Handelse, NativeStats, AppPro, NativeChats, Kommun, Fraga]
+  : [Index, Feed, Handelse, Analysis, Alerts, Prisplan, Auth, Kommun, Statistik, Brottsatlas, Fraga, Installningar]);
+
 /** The iPhone app shows the pages in its own frame, with tabs; the website shows them as they are */
 const InApp = ({ children }: { children: ReactNode }) => (isNativeApp() ? <AppShell>{children}</AppShell> : <>{children}</>);
 
@@ -86,7 +92,8 @@ const App = () => (
     <TooltipProvider>
       <Toaster />
       <Sonner />
-      <BrowserRouter>
+      {/* Moving to another page keeps this one on screen until the next is ready, instead of a spinner */}
+      <BrowserRouter future={{ v7_startTransition: true }}>
         <PageViews />
         <InviteRedeemer />
         <ReturnAfterSignIn />

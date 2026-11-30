@@ -75,7 +75,7 @@ export default defineConfig(({ mode }) => ({
         // they are used instead (runtimeCaching below).
         globIgnores: [
           "**/pwa-512x512.png", "**/lovable-uploads/442645a7-*.png", "**/lovable-uploads/f5451b06-*.png",
-          "**/assets/Admin-*.js", "**/assets/districts-*.js", "**/assets/leaflet-*.js", "**/assets/StickyStory-*.js",
+          "**/assets/Admin-*.js", "**/assets/districts-*.js", "**/assets/textPlace.worker-*.js", "**/assets/leaflet-*.js", "**/assets/StickyStory-*.js",
         ],
         importScripts: [`/sw-push.js?v=${BUILD_ID}`],
         skipWaiting: true,

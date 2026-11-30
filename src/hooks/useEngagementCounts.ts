@@ -10,6 +10,13 @@ export interface Engagement {
 
 const CHUNK_SIZE = 100;
 
+// What was last seen, per account, for this visit: going back to the feed shows the emojis and
+// counts at once, and they are brought up to date in the background
+const seen = new Map<string, Record<string, Engagement>>();
+
+/** For tests: forgets what was seen */
+export const forgetEngagement = () => seen.clear();
+
 const emptyReactions = (): ReactionCount[] => REACTION_TYPES.map((r) => ({ type: r.type, count: 0, userReacted: false }));
 
 /**
@@ -20,13 +27,19 @@ const emptyReactions = (): ReactionCount[] => REACTION_TYPES.map((r) => ({ type:
 export function useEngagementCounts(ids: string[]) {
   const { user } = useAuth();
   const userId = user?.id ?? null;
-  const [engagement, setEngagement] = useState<Record<string, Engagement>>({});
+  const [engagement, setEngagement] = useState<Record<string, Engagement>>(() => (userId && seen.get(userId)) || {});
   const requested = useRef(new Set<string>());
+  const first = useRef(true);
 
   useEffect(() => {
+    if (first.current) { first.current = false; return; }
     requested.current = new Set();
-    setEngagement({});
+    setEngagement((userId && seen.get(userId)) || {});
   }, [userId]);
+
+  useEffect(() => {
+    if (userId) seen.set(userId, engagement);
+  }, [engagement, userId]);
 
   useEffect(() => {
     if (!userId) return;

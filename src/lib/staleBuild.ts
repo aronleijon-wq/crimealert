@@ -81,9 +81,17 @@ export function loadPage<T>(load: () => Promise<T>): Promise<T> {
   });
 }
 
-/** React.lazy for a page, which loads the site fresh instead of failing when the page's file is gone. */
+/**
+ * React.lazy for a page, which loads the site fresh instead of failing when the page's file is gone.
+ * `preload()` fetches the page's files ahead of time (lib/preloadPages), so opening it is instant.
+ */
 export function lazyPage<T extends ComponentType<object>>(load: () => Promise<{ default: T }>) {
-  return lazy(() => loadPage(load));
+  let loading: Promise<{ default: T }> | null = null;
+  const get = () => {
+    loading ??= loadPage(load).catch((error) => { loading = null; throw error; });
+    return loading;
+  };
+  return Object.assign(lazy(get), { preload: () => { get().catch(() => {}); } });
 }
 
 /** Vite reports a failed preload of a page's files here. */

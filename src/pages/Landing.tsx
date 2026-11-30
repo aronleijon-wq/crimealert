@@ -18,6 +18,7 @@ import BlackWeekBanner, { BLACK_WEEK_BANNER_HEIGHT } from '@/components/BlackWee
 import { useBlackWeekBanner } from '@/hooks/useBlackWeekBanner';
 import { INVITE_BANNER_HEIGHT, useInviteBanner } from '@/hooks/useInviteBanner';
 import { useAuth } from '@/hooks/useAuth';
+import { useStagedCount } from '@/hooks/useStagedCount';
 
 // Below the fold and the only user of framer-motion, so keep it out of the initial bundle
 const StickyStory = lazy(() => import('@/components/landing/StickyStory'));
@@ -50,6 +51,21 @@ const Landing = () => {
   const blackWeek = useBlackWeekBanner();
   const bannerHeight = blackWeek.visible ? BLACK_WEEK_BANNER_HEIGHT : invite.visible ? INVITE_BANNER_HEIGHT : 0;
   const incident = new URLSearchParams(location.search).get('incident');
+  // The parts below the first screen are drawn one at a time once the top is up (smoother on
+  // phones); all at once when a link points into them (/#vanliga-fragor)
+  const below = [
+    // Phones get the story as a plain list, drawn with the rest; the computer's animated one
+    // loads on its own (below)
+    ...(touch ? [<StoryStatic key="story" />] : []),
+    <MapPreview key="map" live={live} />,
+    <Categories key="categories" />,
+    <LocalMonitoring key="local" />,
+    <CrimeTrends key="trends" />,
+    <PlatformGrid key="platform" />,
+    <FAQ key="faq" />,
+    <FinalCTA key="cta" />,
+  ];
+  const shown = useStagedCount(below.length + 1, location.hash ? below.length + 1 : 0);
 
   useEffect(() => {
     document.documentElement.style.scrollBehavior = 'smooth';
@@ -79,22 +95,14 @@ const Landing = () => {
       />
       <main>
         <Hero live={live} />
-        {touch ? (
-          <StoryStatic />
-        ) : (
+        {!touch && (
           <Suspense fallback={<StickyStoryPlaceholder />}>
             <StickyStory />
           </Suspense>
         )}
-        <MapPreview live={live} />
-        <Categories />
-        <LocalMonitoring />
-        <CrimeTrends />
-        <PlatformGrid />
-        <FAQ />
-        <FinalCTA />
+        {below.slice(0, shown)}
       </main>
-      <LandingFooter />
+      {shown > below.length && <LandingFooter />}
     </div>
   );
 };

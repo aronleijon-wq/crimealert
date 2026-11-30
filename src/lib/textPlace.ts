@@ -16,7 +16,7 @@ export const loadDistricts = (): Promise<Districts> => {
   return loading;
 };
 
-interface Placed { id: string; title: string; area: string; description: string; lat: number; lng: number; originalType?: string; locationPrecision?: string }
+export interface PlaceInput { id: string; title: string; area: string; description: string; lat: number; lng: number; originalType?: string; locationPrecision?: string }
 
 // How near the named place an event may already be and stay where it is (a street in the
 // district, the server's own spread around it): by the kind of place
@@ -33,7 +33,7 @@ function lookups(data: Districts) {
 }
 
 /** The place an event's text (or Polisen's place for it, when that is a district) names, or null */
-export function namedPlaceOf(inc: Placed, data: Districts): NamedPlace | null {
+export function namedPlaceOf(inc: PlaceInput, data: Districts): NamedPlace | null {
   const l = lookups(data);
   const label = (inc.title.split(',').pop() ?? '').trim() || inc.area;
   const kommun = l.kommuner.get(label.toLowerCase()) ?? l.kommuner.get(inc.area.toLowerCase()) ?? null;
@@ -53,7 +53,7 @@ export function namedPlaceOf(inc: Placed, data: Districts): NamedPlace | null {
 }
 
 /** Where an event goes when its text names a place it isn't in, else null (it stays) */
-export function placeFromText(inc: Placed, data: Districts): { lat: number; lng: number } | null {
+export function placeFromText(inc: PlaceInput, data: Districts): { lat: number; lng: number } | null {
   if (/sammanfattning/i.test(`${inc.originalType ?? ''} ${inc.title}`)) return null;
   const place = namedPlaceOf(inc, data);
   if (!place) return null;

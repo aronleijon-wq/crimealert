@@ -7,7 +7,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useIncidentComments, type IncidentComment } from '@/hooks/useIncidentComments';
 import { useSEO } from '@/hooks/useSEO';
 import { supabase } from '@/integrations/supabase/client';
-import { fetchDisplayNames } from '@/lib/displayNames';
+import { useDisplayNames } from '@/lib/displayNames';
 import { kommunFromSlug } from '@/lib/kommunPages';
 import { REPORT_REASONS, type ReportReason } from '@/lib/moderation';
 import { kommunThreadId } from '../../supabase/functions/_shared/replies';
@@ -155,7 +155,6 @@ const NativeChatRoom = () => {
   useSEO({ title: kommun ? `Chatt: ${kommun} | CrimeAlert` : 'Chatt | CrimeAlert', description: 'Prata med grannarna.', noindex: true });
   const { user } = useAuth();
   const { comments, loading, addComment, toggleLike, deleteComment, reportComment, blockAuthor, refetch } = useIncidentComments(threadId, !!user);
-  const [names, setNames] = useState<Record<string, string>>({});
   const [text, setText] = useState('');
   const [pending, setPending] = useState<string | null>(null);
   const [replyTo, setReplyTo] = useState<{ userId: string; name: string } | null>(null);
@@ -176,19 +175,8 @@ const NativeChatRoom = () => {
     return () => clearInterval(id);
   }, [user, threadId, refetch]);
 
-  // Everyone's names, once
-  useEffect(() => {
-    const missing = [...new Set(comments.map((c) => c.user_id))].filter((id) => !(id in names));
-    if (!missing.length) return;
-    fetchDisplayNames(missing).then(({ data }) => {
-      setNames((prev) => {
-        const next = { ...prev };
-        for (const id of missing) next[id] = '';
-        for (const p of data ?? []) next[p.id] = p.display_name ?? '';
-        return next;
-      });
-    });
-  }, [comments, names]);
+  // Everyone's names, known for the whole visit and loaded with the messages
+  const names = useDisplayNames(comments.map((c) => c.user_id));
 
   // Stays at the newest message, unless you have scrolled up to read: then a pill says how many came
   useLayoutEffect(() => {
