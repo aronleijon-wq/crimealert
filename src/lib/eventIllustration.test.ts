@@ -78,7 +78,7 @@ describe('illustrationFor', () => {
   });
 
   it('finds the pictures in src/assets/illustrationer', () => {
-    expect(Object.keys(ILLUSTRATIONS)).toEqual(expect.arrayContaining(['brand-lagenhet', 'trafik-stad', 'inbrott-villa', 'trafik-lastbil', 'skottlossning', 'vatten', 'trafik-motorvag', 'inbrott-butik', 'sprangning', 'brand-container', 'brand-skog', 'inbrott-lagenhet', 'natt', 'trafikkontroll', 'misshandel', 'trafik-vilt', 'brand-bil', 'narkotika', 'hot', 'skadegorelse', 'rattfylleri', 'fylleri', 'forsvunnen', 'stold-fordon', 'stold', 'brand-lagenhet-dag', 'inbrott-villa-dag', 'brand-villa', 'brand-industri', 'ran', 'inbrott-butik-dag', 'narkotika-dag', 'trafik-vilt-dag', 'trafik-singel', 'arbetsplatsolycka', 'trafik-stad-dag', 'trafik-motorvag-dag', 'trafikkontroll-dag', 'stold-dag', 'bedrageri-dag', 'misshandel-dag', 'polisinsats', 'trafikhinder', 'vagarbete', 'vma', 'djur', 'farligt-foremal', 'ovrigt', 'brand', 'inbrott', 'ambulans', 'trafik-singel-dag', 'brand-bil-dag', 'ran-dag', 'vatten-dag', 'arbetsplatsolycka-dag', 'brand-skog-dag', 'fylleri-dag', 'forsvunnen-dag', 'sprangning-dag', 'skottlossning-dag', 'stold-fordon-dag', 'skadegorelse-dag', 'hot-dag']));
+    expect(Object.keys(ILLUSTRATIONS)).toEqual(expect.arrayContaining(['brand-lagenhet', 'trafik-stad', 'inbrott-villa', 'trafik-lastbil', 'skottlossning', 'vatten', 'trafik-motorvag', 'inbrott-butik', 'sprangning', 'brand-container', 'brand-skog', 'inbrott-lagenhet', 'natt', 'trafikkontroll', 'misshandel', 'trafik-vilt', 'brand-bil', 'narkotika', 'hot', 'skadegorelse', 'rattfylleri', 'fylleri', 'forsvunnen', 'stold-fordon', 'stold', 'brand-lagenhet-dag', 'inbrott-villa-dag', 'brand-villa', 'brand-industri', 'ran', 'inbrott-butik-dag', 'narkotika-dag', 'trafik-vilt-dag', 'trafik-singel', 'arbetsplatsolycka', 'trafik-stad-dag', 'trafik-motorvag-dag', 'trafikkontroll-dag', 'stold-dag', 'bedrageri-dag', 'misshandel-dag', 'polisinsats', 'trafikhinder', 'vagarbete', 'vma', 'djur', 'farligt-foremal', 'ovrigt', 'brand', 'inbrott', 'ambulans', 'trafik-singel-dag', 'brand-bil-dag', 'ran-dag', 'vatten-dag', 'arbetsplatsolycka-dag', 'brand-skog-dag', 'fylleri-dag', 'forsvunnen-dag', 'sprangning-dag', 'skottlossning-dag', 'stold-fordon-dag', 'skadegorelse-dag', 'hot-dag', 'brand-container-dag', 'trafikolycka', 'brand-industri-dag', 'brand-villa-dag', 'trafik-lastbil-dag']));
   });
 });
 
@@ -130,6 +130,13 @@ describe('the police car on a quiet street', () => {
     expect(at(day, 'Stöld', 'En bil har stulits från en parkering.')).toBe(ILLUSTRATIONS['stold-fordon-dag']);
     expect(at(day, 'Skadegörelse', 'Glaset i en busskur är krossat.')).toBe(ILLUSTRATIONS['skadegorelse-dag']);
     expect(at(day, 'Olaga hot')).toBe(ILLUSTRATIONS['hot-dag']);
+    expect(at(day, 'Brand', 'Brand i en container.')).toBe(ILLUSTRATIONS['brand-container-dag']);
+    expect(at(day, 'Brand', 'Brand i en industrilokal.')).toBe(ILLUSTRATIONS['brand-industri-dag']);
+    expect(at(day, 'Brand', 'Brand i en villa.')).toBe(ILLUSTRATIONS['brand-villa-dag']);
+    expect(at(day, 'Trafikolycka', 'En lastbil har kolliderat med ett träd.')).toBe(ILLUSTRATIONS['trafik-lastbil-dag']);
+    // Two cars that collided, by day and by night, when the text says nothing more
+    expect(at(day, 'Trafikolycka', 'Två bilar har kolliderat.')).toBe(ILLUSTRATIONS.trafikolycka);
+    expect(at(night, 'Trafikolycka', 'Två bilar har kolliderat.')).toBe(ILLUSTRATIONS.trafikolycka);
     expect(at(night, 'Rån', 'Rån mot en kiosk.')).toBe(ILLUSTRATIONS.ran);
     expect(at(night, 'Arbetsplatsolycka')).toBe(ILLUSTRATIONS.arbetsplatsolycka);
   });
