@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { placeFromText, namedPlaceOf, type Districts } from './textPlace';
+import { areaOf, placeFromText, namedPlaceOf, type Districts } from './textPlace';
 
 const data: Districts = {
   Stockholm: [['Gamla stan', 59.325, 18.0706, 's'], ['Östermalm', 59.3402, 18.0837, 's'], ['Vasastan', 59.343, 18.048, 's'], ['Odenplan', 59.343, 18.0496, 'q'], ['Rinkeby', 59.3881, 17.9286, 's']],
@@ -47,3 +47,14 @@ describe('a place written in lower case', () => {
       expect(placeFromText(event(t), words)).toBeNull();
   });
 });
+
+describe('the area of a kommun an event is in (Djupanalys)', () => {
+  it('takes the place the text names, else the nearest district for an event on a street, else none', () => {
+    expect(areaOf(event('Lurad på pengar på Östermalm.'), 'Stockholm', data)).toBe('Östermalm');
+    expect(areaOf({ ...event('Bilbrand.'), lat: 59.3428, lng: 18.0482, locationPrecision: 'street' }, 'Stockholm', data)).toBe('Vasastan');
+    // Left at the kommun's centre, without a named place: not known closely enough
+    expect(areaOf(event('En kvinna har blivit lurad.'), 'Stockholm', data)).toBeNull();
+    expect(areaOf(event('Lurad på Östermalm.'), 'Okänd', data)).toBeNull();
+  });
+});
+

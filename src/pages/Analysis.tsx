@@ -25,6 +25,9 @@ import { TRENDS_GATE } from '@/lib/gateTexts';
 import { SWEDISH_KOMMUNER } from '@/data/kommuner';
 import { areaFilter } from '@/lib/areaFilter';
 import { bySource, isReport, SOURCE_OPTIONS, useReportEvents, type SourceFilter } from '@/lib/reportEvents';
+import { areaCounts, categoryOf, deepInsights, weekHourGrid } from '@/lib/deepInsights';
+import { areaNames } from '@/lib/placeEvents';
+import { AreasCard, InsightsCard, WeekHeatmap } from '@/components/analysis/DeepCards';
 
 /**
  * On the website, above the full analysis: the app's statistics, trends where you live and
@@ -419,6 +422,29 @@ const Analysis = ({ deep = false }: { deep?: boolean }) => {
     return { riskIndex, typeData, hourlyData, peakHour, trendData, areaComparison, highRisk, total: filteredIncidents.length, seasonalWarnings };
   }, [filteredIncidents, selectedArea]);
 
+  // Djupanalys' own reading of the events: sentences, the week as a grid, the areas of a kommun
+  const insightEvents = useMemo(
+    () => filteredIncidents.map((i) => ({ at: parseTime(i.time).getTime(), category: categoryOf(i.originalType) })).filter((e) => Number.isFinite(e.at)),
+    [filteredIncidents],
+  );
+  const weekGrid = useMemo(() => weekHourGrid(insightEvents), [insightEvents]);
+  const areaKommun = selectedArea && SWEDISH_KOMMUNER.includes(selectedArea) ? selectedArea : null;
+  const [areas, setAreas] = useState<ReturnType<typeof areaCounts> | null>(null);
+  useEffect(() => {
+    if (!areaKommun || !filteredIncidents.length) { setAreas(null); return; }
+    let live = true;
+    // In the worker that knows the districts (lib/placeEvents), so the page stays smooth
+    areaNames(filteredIncidents.map((i) => ({ ...i, description: i.description ?? '' })), areaKommun)
+      .then((names) => { if (live) setAreas(names ? areaCounts(names, filteredIncidents.map((i) => categoryOf(i.originalType))) : null); })
+      .catch(() => { if (live) setAreas(null); });
+    return () => { live = false; };
+  }, [filteredIncidents, areaKommun]);
+  const insights = useMemo(() => {
+    const top = areas?.areas[0];
+    const known = areas ? areas.areas.reduce((sum, a) => sum + a.count, 0) : 0;
+    return deepInsights({ events: insightEvents, days: RANGE_DAYS[timeRange], topArea: top ? { name: top.name, count: top.count, known } : null });
+  }, [insightEvents, timeRange, areas]);
+
   const place = selectedArea ?? 'Hela Sverige';
   const periodWord = timeRange === '24h' ? 'idag' : `${RANGE_DAYS[timeRange]} dagar`;
 
@@ -464,6 +490,9 @@ const Analysis = ({ deep = false }: { deep?: boolean }) => {
             <Card><p className={`text-[15px] ${MUTED}`}>Inga händelser {selectedArea ? `i ${selectedArea} ` : ''}{timeRange === '24h' ? 'idag än' : 'under perioden'}.</p></Card>
           ) : (
             <div className="lg:grid lg:grid-cols-2 lg:gap-x-2">
+              <div className="lg:col-span-2">
+                <InsightsCard insights={insights} place={place} />
+              </div>
               <div>
                 <Card title={`${place} · ${periodWord}`}>
                   <div className="grid grid-cols-2 gap-3">
@@ -499,6 +528,8 @@ const Analysis = ({ deep = false }: { deep?: boolean }) => {
                   <Bars values={stats.hourlyData.map((h) => h.antal)} labels={stats.hourlyData.map((h) => h.timme)} every={6} unit="händelser" />
                 </Card>
 
+                {timeRange !== '24h' && insightEvents.length >= 10 && <WeekHeatmap grid={weekGrid} />}
+
                 {timeRange !== '24h' && stats.trendData.length > 1 && (
                   <Card title="Dag för dag">
                     <Bars values={stats.trendData.map((d) => d.incidenter)} labels={stats.trendData.map((d) => d.dag)} every={Math.max(1, Math.ceil(stats.trendData.length / 5))} unit="händelser" />
@@ -511,6 +542,8 @@ const Analysis = ({ deep = false }: { deep?: boolean }) => {
                   incidents={filteredIncidents}
                   periodLabel={`${periodWord}${selectedArea ? ` i ${selectedArea}` : ''}`}
                 />
+
+                {areaKommun && areas && <AreasCard kommun={areaKommun} areas={areas.areas} unknown={areas.unknown} />}
 
                 {stats.seasonalWarnings.length > 0 && (
                   <Card title="Att tänka på">

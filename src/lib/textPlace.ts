@@ -72,3 +72,32 @@ export function placeFromText(inc: PlaceInput, data: Districts): { lat: number; 
   }
   return { lat: place.lat, lng: place.lng };
 }
+
+/** Kinds of place an area of a kommun is counted by: districts, villages and towns, not squares */
+const AREA_KINDS = new Set(['s', 'v', 'c']);
+const AREA_REACH_KM = 2.5;
+
+/**
+ * The district, village or town of a kommun an event happened in (Djupanalys, "Var i kommunen"):
+ * the place its text names there, else, for an event placed on a street or a point, the nearest
+ * one. Null when it isn't known closely enough (an event left at the kommun's centre).
+ */
+export function areaOf(inc: PlaceInput, kommun: string, data: Districts): string | null {
+  const places = data[kommun];
+  if (!places?.length) return null;
+  const named = namedPlaceOf(inc, data);
+  if (named) {
+    const here = places.find((p) => p[0] === named.name && distanceKm(p[1], p[2], named.lat, named.lng) < 0.5);
+    if (here) return here[0];
+  }
+  if (inc.locationPrecision !== 'street' && inc.locationPrecision !== 'exact') return null;
+  if (!Number.isFinite(inc.lat) || !Number.isFinite(inc.lng)) return null;
+  let best: { name: string; km: number } | null = null;
+  for (const [name, lat, lng, kind] of places) {
+    if (!AREA_KINDS.has(kind)) continue;
+    const km = distanceKm(inc.lat, inc.lng, lat, lng);
+    if (km <= AREA_REACH_KM && (!best || km < best.km)) best = { name, km };
+  }
+  return best?.name ?? null;
+}
+
