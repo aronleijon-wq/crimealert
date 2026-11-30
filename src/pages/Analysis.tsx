@@ -225,7 +225,23 @@ const MunicipalitySelector = ({ areas, selected, onSelect }: {areas: string[];se
 const SEVERITY_COLOR = { danger: '#ff453a', warning: '#ff9f0a', info: '#0a84ff' } as const;
 
 /** Events in the kommun's history shown before "Visa alla" */
-const HISTORY_SHOWN = 15;
+const HISTORY_SHOWN = 6;
+
+/** Events grouped by day for the latest list: "Idag", "Igår", "mån 24 nov" */
+function latestByDay(list: Incident[], now = new Date()): { day: string; items: Incident[] }[] {
+  const key = (d: Date) => d.toLocaleDateString('sv-SE');
+  const today = key(now);
+  const yesterday = key(new Date(now.getTime() - 86_400_000));
+  const groups: { day: string; items: Incident[] }[] = [];
+  for (const inc of list) {
+    const t = parseTime(inc.time);
+    const k = key(t);
+    const day = k === today ? 'Idag' : k === yesterday ? 'Igår' : t.toLocaleDateString('sv-SE', { weekday: 'short', day: 'numeric', month: 'short' });
+    const last = groups[groups.length - 1];
+    if (last && last.day === day) last.items.push(inc); else groups.push({ day, items: [inc] });
+  }
+  return groups;
+}
 
 /**
  * Analys on the website: the overview (trends, Sweden over time, links to Brottsatlas and
@@ -619,28 +635,37 @@ const Analysis = ({ deep = false }: { deep?: boolean }) => {
 
                 {selectedArea && filteredIncidents.length > 0 && (
                   <Card title={`Senaste i ${selectedArea}`} footer={`${filteredIncidents.length} händelser ${timeRange === '24h' ? 'idag' : `de senaste ${RANGE_DAYS[timeRange]} dagarna`}.`}>
-                    <ul className="-my-1">
-                      {(showAllHistory ? filteredIncidents : filteredIncidents.slice(0, HISTORY_SHOWN)).map((inc) => {
-                        const t = parseTime(inc.time);
-                        return (
-                          <li key={inc.id} className="border-b border-[rgba(84,84,88,0.65)] last:border-0">
-                            <Link to={isReport(inc) ? (inc.eventId ? eventPath(inc.eventId) : '/flode') : eventPath(inc.id)} className="flex items-center gap-3 py-2.5 active:opacity-60">
-                              <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: TYPE_COLORS[inc.type] || TYPE_COLORS.other }} aria-hidden />
-                              <span className="min-w-0 flex-1">
-                                <span className="block truncate text-[16px]">{isReport(inc) ? `${inc.originalType} · rapport från plats` : cleanPoliceTitle(inc.title)}</span>
-                                <span className={`block text-[13px] ${MUTED}`}>
-                                  {t.toLocaleDateString('sv-SE', { day: 'numeric', month: 'short' })} kl {t.toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' })}
-                                  {inc.risk === 'high' && <span className="text-[#ff453a]"> · Allvarlig</span>}
-                                </span>
-                              </span>
-                            </Link>
-                          </li>
-                        );
-                      })}
-                    </ul>
+                    {/* By day, newest first: the kind and the time; the kommun is already in the title */}
+                    <div className="-my-1 space-y-3">
+                      {latestByDay(showAllHistory ? filteredIncidents : filteredIncidents.slice(0, HISTORY_SHOWN)).map(({ day, items }) => (
+                        <div key={day}>
+                          <p className={`mb-0.5 text-[12px] font-semibold uppercase tracking-[0.04em] ${MUTED}`}>{day}</p>
+                          <ul>
+                            {items.map((inc) => {
+                              const t = parseTime(inc.time);
+                              const what = isReport(inc)
+                                ? `${inc.originalType} · rapport`
+                                : cleanPoliceTitle(inc.title).replace(new RegExp(`,\\s*${(selectedArea ?? '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i'), '');
+                              return (
+                                <li key={inc.id} className="border-b border-[rgba(84,84,88,0.65)] last:border-0">
+                                  <Link to={isReport(inc) ? (inc.eventId ? eventPath(inc.eventId) : '/flode') : eventPath(inc.id)} className="flex items-center gap-3 py-2 active:opacity-60">
+                                    <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: TYPE_COLORS[inc.type] || TYPE_COLORS.other }} aria-hidden />
+                                    <span className="min-w-0 flex-1 truncate text-[15px]">
+                                      {what}
+                                      {inc.risk === 'high' && <span className="text-[#ff453a]"> · Allvarlig</span>}
+                                    </span>
+                                    <span className={`shrink-0 text-[13px] tabular-nums ${MUTED}`}>{t.toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' })}</span>
+                                  </Link>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        </div>
+                      ))}
+                    </div>
                     {filteredIncidents.length > HISTORY_SHOWN && (
                       <button type="button" onClick={() => setShowAllHistory((v) => !v)} className="mt-2 h-11 w-full rounded-xl bg-[#2c2c2e] text-[16px] font-semibold text-[#0a84ff] active:opacity-60">
-                        {showAllHistory ? 'Visa färre' : `Visa alla ${filteredIncidents.length}`}
+                        {showAllHistory ? 'Visa färre' : `Visa alla ${filteredIncidents.length} händelser`}
                       </button>
                     )}
                   </Card>
