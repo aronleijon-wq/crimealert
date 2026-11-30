@@ -187,8 +187,6 @@ const Handelse = () => {
               {/* What people on the spot saw, and "Är du på plats?" (not for a night's summary) */}
               {!isSummary && !isTraffic && <OnTheSpot event={incident} />}
 
-              {kommun && stats && <KommunGlance kommun={kommun} stats={stats} />}
-
               <Discussion
                 threadId={incident.id}
                 title="Kommentarer"
@@ -197,6 +195,9 @@ const Handelse = () => {
                 follow
                 more={kommun ? { to: `${kommunPath(kommun)}?chatt=1`, label: <>Prata om {kommun} i kommunens diskussion</> } : undefined}
               />
+
+              {/* The kommun at a glance, after the comments */}
+              {kommun && stats && <KommunGlance kommun={kommun} stats={stats} />}
             </>
           )}
         </div>
