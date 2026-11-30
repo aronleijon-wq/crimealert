@@ -4,7 +4,7 @@
 // said no (email_optouts). Pro members get neither the Pro offer nor the "you missed" nudge. Every e-mail has a link
 // that stops them all. Prices, the trial and what Pro gives come from planFacts, so the e-mails
 // change with the plans.
-import { MONTHLY_KR, PRO_FEATURE_TEXTS, trialDays, YEARLY_KR } from './planFacts.ts';
+import { BLACK_WEEK_TRIAL_DAYS, CYBER_MONDAY_STARTS, INVITE_DAYS, INVITE_MAX_FRIENDS, isBlackWeek, MONTHLY_KR, offerName, PRO_FEATURE_TEXTS, trialDays, YEARLY_KR } from './planFacts.ts';
 
 export { trialDays };
 /** 'pro_welcome' goes to everyone who starts Pro, once, whenever their account was made */
@@ -245,6 +245,10 @@ function content(kind: LifecycleKind, ctx: EmailContext): Content {
   }
   const w = ctx.week;
   if (kind === 'welcome') {
+    // The offer while it lasts (Black Week, Cyber Monday), after it Pro for inviting friends
+    const extra: Block = isBlackWeek(ctx.now)
+      ? { p: `<strong>${esc(offerName(ctx.now))}:</strong> ${ctx.now >= CYBER_MONDAY_STARTS ? 'bara idag, till midnatt,' : 'bara till och med 30 november'} får du <strong>${BLACK_WEEK_TRIAL_DAYS} dagar Pro gratis</strong>. <a href="${url('/prisplan', kind)}" style="color:${RED};font-weight:600">Prova Pro gratis</a>` }
+      : { p: `<strong>Bjud in dina vänner:</strong> för varje vän som skapar ett konto med din länk får du <strong>${INVITE_DAYS} dagar Pro gratis</strong>, för upp till ${INVITE_MAX_FRIENDS} vänner. <a href="${url('/bjud-in', kind)}" style="color:${RED};font-weight:600">Hämta din länk</a>` };
     return {
       subject: 'Välkommen till CrimeAlert',
       preheader: 'Tre saker som gör CrimeAlert till ditt eget, på två minuter.',
@@ -257,6 +261,7 @@ function content(kind: LifecycleKind, ctx: EmailContext): Content {
           { title: 'Slå på notiser', text: 'Få veta när något händer nära dig, med en kort beskrivning direkt på låsskärmen.' },
           { title: 'Hämta appen', text: `Allt finns också i <a href="${APP_STORE_URL}" style="color:${RED};font-weight:600">CrimeAlert för iPhone</a>, med widgets på hemskärmen.` },
         ] },
+        extra,
       ],
       cta: { label: 'Välj din kommun', href: url('/alerts', kind) },
       after: [{ small: 'Har du frågor eller idéer? Svara på det här mejlet eller skriv till kontakt@crimealert.se. Vi läser allt.' }],

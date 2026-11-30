@@ -144,3 +144,19 @@ describe('the ask for a rating', () => {
     expect(lifecycleEmail('day7', ctx).html).not.toContain('write-review');
   });
 });
+
+describe('the welcome e-mail', () => {
+  it('tells of the offer while it lasts, then of Pro for inviting friends', async () => {
+    const { lifecycleEmail } = await import('../../supabase/functions/_shared/lifecycleEmails');
+    const facts = await import('../../supabase/functions/_shared/planFacts');
+    const mail = (now: number) => lifecycleEmail('welcome', { now, week: null, unsubscribeUrl: 'https://x.test/u' });
+    const monday = mail(Date.parse('2026-11-30T15:00:00+01:00'));
+    expect(monday.text).toContain(`${facts.offerName(Date.parse('2026-11-30T15:00:00+01:00'))}: bara idag, till midnatt, får du ${facts.BLACK_WEEK_TRIAL_DAYS} dagar Pro gratis`);
+    expect(monday.html).toContain('/prisplan?utm_source=mejl');
+    expect(monday.text).not.toContain('Bjud in');
+    const after = mail(Date.parse('2026-12-01T00:00:00+01:00'));
+    expect(after.text).toContain(`för varje vän som skapar ett konto med din länk får du ${facts.INVITE_DAYS} dagar Pro gratis, för upp till ${facts.INVITE_MAX_FRIENDS} vänner`);
+    expect(after.html).toContain('/bjud-in?utm_source=mejl');
+    expect(after.text).not.toMatch(/Cyber Monday|CYBER MONDAY/);
+  });
+});

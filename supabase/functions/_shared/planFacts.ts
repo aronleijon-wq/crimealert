@@ -19,6 +19,10 @@ export const PRO_QUESTIONS_PER_DAY = 100;
 /** Pro's first questions each day get the larger model (Sonnet); Premium (coming) is to get 5 */
 export const PRO_BETTER_PER_DAY = 3;
 
+/** Invite a friend (migration 20261107090000_invites.sql, kept by the database): days of Pro per friend, for up to this many friends */
+export const INVITE_DAYS = 7;
+export const INVITE_MAX_FRIENDS = 8;
+
 /** Days of Pro a first-time subscriber gets before the first payment, usually */
 export const NORMAL_TRIAL_DAYS = 7;
 /** During Black Week, through 30 November 2026 (Swedish time), a month instead */
