@@ -78,7 +78,7 @@ describe('illustrationFor', () => {
   });
 
   it('finds the pictures in src/assets/illustrationer', () => {
-    expect(Object.keys(ILLUSTRATIONS)).toEqual(expect.arrayContaining(['brand-lagenhet', 'trafik-stad', 'inbrott-villa', 'trafik-lastbil', 'skottlossning', 'vatten', 'trafik-motorvag', 'inbrott-butik', 'sprangning', 'brand-container', 'brand-skog', 'inbrott-lagenhet', 'natt', 'trafikkontroll', 'misshandel', 'trafik-vilt', 'brand-bil', 'narkotika', 'hot', 'skadegorelse', 'rattfylleri', 'fylleri', 'forsvunnen', 'stold-fordon', 'stold', 'brand-lagenhet-dag', 'inbrott-villa-dag', 'brand-villa', 'brand-industri', 'ran', 'inbrott-butik-dag', 'narkotika-dag', 'trafik-vilt-dag', 'trafik-singel', 'arbetsplatsolycka', 'trafik-stad-dag', 'trafik-motorvag-dag', 'trafikkontroll-dag', 'stold-dag', 'bedrageri-dag', 'misshandel-dag', 'polisinsats', 'trafikhinder']));
+    expect(Object.keys(ILLUSTRATIONS)).toEqual(expect.arrayContaining(['brand-lagenhet', 'trafik-stad', 'inbrott-villa', 'trafik-lastbil', 'skottlossning', 'vatten', 'trafik-motorvag', 'inbrott-butik', 'sprangning', 'brand-container', 'brand-skog', 'inbrott-lagenhet', 'natt', 'trafikkontroll', 'misshandel', 'trafik-vilt', 'brand-bil', 'narkotika', 'hot', 'skadegorelse', 'rattfylleri', 'fylleri', 'forsvunnen', 'stold-fordon', 'stold', 'brand-lagenhet-dag', 'inbrott-villa-dag', 'brand-villa', 'brand-industri', 'ran', 'inbrott-butik-dag', 'narkotika-dag', 'trafik-vilt-dag', 'trafik-singel', 'arbetsplatsolycka', 'trafik-stad-dag', 'trafik-motorvag-dag', 'trafikkontroll-dag', 'stold-dag', 'bedrageri-dag', 'misshandel-dag', 'polisinsats', 'trafikhinder', 'vagarbete']));
   });
 });
 
@@ -91,7 +91,10 @@ describe('the police car on a quiet street', () => {
 
   it('shows the queue with warning lights for Trafikverket and Polisen\'s traffic disruptions', () => {
     const night = '2026-11-30T23:00:00+01:00';
-    expect(illustrationFor({ type: 'trafikverket', originalType: 'Vägarbete', title: 'E4 vid Gävle', time: night })).toBe(ILLUSTRATIONS.trafikhinder);
+    expect(illustrationFor({ type: 'trafikverket', originalType: 'Vägarbete', title: 'E4: Vägarbete', time: night })).toBe(ILLUSTRATIONS.vagarbete);
+    expect(illustrationFor({ type: 'trafikverket', originalType: 'Trafikmeddelande', title: 'E4: Kö', time: night })).toBe(ILLUSTRATIONS.trafikhinder);
+    expect(illustrationFor({ type: 'trafikverket', originalType: 'Olycka', title: 'E6: Trafikolycka', time: night })).toBe(ILLUSTRATIONS['trafik-motorvag']);
+    expect(illustrationFor({ type: 'trafikverket', originalType: 'Trafikmeddelande', title: 'Väg 50: Fordonsbrand', time: night })).toBe(ILLUSTRATIONS['brand-bil']);
     expect(illustrationFor({ type: 'traffic', originalType: 'Trafikhinder', title: 'Trafikhinder, Umeå', time: night })).toBe(ILLUSTRATIONS.trafikhinder);
   });
 });
