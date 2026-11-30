@@ -3,7 +3,7 @@ import DotWordmark from '@/components/brand/DotWordmark';
 import { Link, useLocation } from 'react-router-dom';
 import PoliceStaleNotice from '@/components/PoliceStaleNotice';
 import ProfileButton from '@/components/ProfileButton';
-import { BookOpen, Building2, ChevronDown, Megaphone, Menu, MessagesSquare, Search, X, type LucideIcon } from 'lucide-react';
+import { BookOpen, Building2, ChevronDown, LineChart, Megaphone, Menu, MessagesSquare, Search, X, type LucideIcon } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { canSellPro, isNativeApp } from '@/lib/native';
 import InviteBanner from '@/components/InviteBanner';
@@ -26,6 +26,8 @@ const navItems: NavItem[] = [
 
 // The rest behind "Mer"
 const moreItems: MoreItem[] = [
+  // On the website only: in the app the deep analysis is Statistik → Analys
+  ...(isNativeApp() ? [] : [{ to: '/djupanalys', label: 'Djupanalys', icon: LineChart, hint: 'Riskindex, tider och trender · Pro' }]),
   { to: '/rapportera', label: 'Rapportera', icon: Megaphone, hint: 'Berätta vad du har sett' },
   { to: '/chattar', label: 'Chattar', icon: MessagesSquare, hint: 'Prata med grannarna' },
   { to: '/guider', label: 'Guider', icon: BookOpen, hint: 'Trygghet, larm och polisanmälan' },

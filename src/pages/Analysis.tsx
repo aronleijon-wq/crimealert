@@ -11,7 +11,7 @@ import { useIsPremium } from '@/hooks/useIsPremium';
 import ExportData from '@/components/ExportData';
 import DangerRanking from '@/components/DangerRanking';
 import { Link } from 'react-router-dom';
-import { ChevronRight, Map as MapIcon } from 'lucide-react';
+import { ChevronRight, LineChart, Map as MapIcon } from 'lucide-react';
 import { isNativeApp } from '@/lib/native';
 import NativeHistory from '@/native/NativeHistory';
 import { Card, FAINT, MUTED } from '@/native/StatCard';
@@ -42,6 +42,20 @@ const Overview = () => (
       <span className="min-w-0 flex-1">
         <span className="block text-base font-semibold text-foreground">Brottsatlas</span>
         <span className="block text-sm text-muted-foreground">Sök en kommun och se vad som är vanligast där, eller välj ett brott och se var det är vanligast.</span>
+      </span>
+      <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
+    </Link>
+    <Link
+      to="/djupanalys"
+      className="mt-3 flex items-center gap-4 rounded-2xl border border-[hsl(var(--ca-line-strong))] bg-card p-4 transition hover:border-[hsl(var(--ca-red)/0.5)]"
+    >
+      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[hsl(var(--ca-red)/0.15)] text-[hsl(var(--ca-red))]"><LineChart className="h-5 w-5" aria-hidden /></span>
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center gap-2 text-base font-semibold text-foreground">
+          Djupanalys
+          <span className="rounded-full bg-[hsl(var(--ca-red)/0.15)] px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-[hsl(var(--ca-red))]">Pro</span>
+        </span>
+        <span className="block text-sm text-muted-foreground">Riskindex, mest aktiva tider, trender och jämförelser per kommun, upp till 60 dagar bakåt.</span>
       </span>
       <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
     </Link>
@@ -208,8 +222,17 @@ const SEVERITY_COLOR = { danger: '#ff453a', warning: '#ff9f0a', info: '#0a84ff' 
 /** Events in the kommun's history shown before "Visa alla" */
 const HISTORY_SHOWN = 15;
 
-const Analysis = () => {
-  useSEO({
+/**
+ * Analys on the website: the overview (trends, Sweden over time, links to Brottsatlas and
+ * Djupanalys). Djupanalys is its own page (/djupanalys, under "Mer"): `deep`. In the app this page
+ * is Statistik → Analys and shows the deep analysis.
+ */
+const Analysis = ({ deep = false }: { deep?: boolean }) => {
+  useSEO(deep ? {
+    title: 'Djupanalys — CrimeAlert',
+    description: 'Riskindex, mest aktiva tider, trender och jämförelser per kommun, upp till 60 dagar bakåt.',
+    canonical: 'https://crimealert.se/djupanalys',
+  } : {
     title: 'Brottsanalys & statistik — CrimeAlert',
     description: 'Analysera brottsstatistik och polishändelser i Sverige. Trender, farligaste områden och datadriven trygghetsanalys.',
     canonical: 'https://crimealert.se/analysis',
@@ -218,6 +241,7 @@ const Analysis = () => {
   const { isPremium } = useIsPremium();
   // In the app this page is Statistik → Analys, next to the app's own trends; on the website it has them too
   const web = !isNativeApp();
+  const showDeep = !web || deep;
 
   const [lastUpdated, setLastUpdated] = useState<Date>(new Date());
   const [timeRange, setTimeRange] = useState<TimeRange>('24h');
@@ -402,8 +426,8 @@ const Analysis = () => {
     <div className="h-screen flex flex-col bg-background">
       <Header />
       <div className={web ? 'flex-1 overflow-y-auto' : 'contents'}>
-      {web && <Overview />}
-      {!isPremium ?
+      {web && !deep && <Overview />}
+      {!showDeep ? null : !isPremium ?
       <PremiumGate
         title="Riskanalys & Statistik"
         description="Med Pro ser du trender, mest aktiva tider, riskindex och säkerhetsindex per kommun, upp till 60 dagar bakåt, och kan exportera till PDF och CSV."
