@@ -113,6 +113,7 @@ const App = () => (
           <Route path="/guider/:slug" element={<Guide />} />
           <Route path="/handelse/:id" element={<Handelse />} />
           <Route path="/analysis" element={isNativeApp() ? <NativeStats /> : <Analysis />} />
+          <Route path="/djupanalys" element={isNativeApp() ? <Navigate to="/analysis" replace /> : <Analysis deep />} />
           <Route path="/alerts" element={isNativeApp() ? <NativeAlerts /> : <Alerts />} />
           <Route path="/prisplan" element={isNativeApp() ? <AppPro /> : <Prisplan />} />
           {/* Stripe sends people back here after checkout (create-checkout), and older links point here */}
