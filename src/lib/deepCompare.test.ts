@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { kommunOfArea, perCapita, textFacts } from './deepCompare';
+import { kommunOfArea, kommunRates, peerRates, perCapita, similarKommuner, textFacts } from './deepCompare';
 
 const population = { Nacka: 100_000, Solna: 50_000, Malmö: 350_000 };
 const ev = (area: string, category: string | null = 'Inbrott', description = '') => ({ area, category, description });
@@ -56,3 +56,27 @@ describe('what the descriptions say', () => {
     expect(textFacts(['En kniv.'], null)).toEqual([]);
   });
 });
+
+describe('against other kommuner', () => {
+  const people = { Nacka: 100_000, Solna: 50_000, Malmö: 350_000, Täby: 75_000, Lidingö: 48_000 };
+  const events = [
+    ...Array.from({ length: 10 }, () => ev('Nacka')),
+    ...Array.from({ length: 10 }, () => ev('Solna')),
+    ...Array.from({ length: 7 }, () => ev('Malmö')),
+  ];
+
+  it('finds kommuner of about the same size', () => {
+    expect(similarKommuner('Nacka', 2, people)).toEqual(['Täby', 'Solna']);
+    expect(similarKommuner('Okänd', 2, people)).toEqual([]);
+  });
+
+  it('lists the kommun with its neighbours, those of its size and those added, most per inhabitant first, each once', () => {
+    const rates = kommunRates(events, 'Inbrott', people);
+    const peers = peerRates('Nacka', ['Solna', 'Lidingö'], ['Täby', 'Solna'], ['Malmö', 'Okänd'], rates);
+    expect(peers.map((p) => [p.name, p.kind])).toEqual([
+      ['Solna', 'granne'], ['Nacka', 'vald'], ['Malmö', 'tillagd'], ['Lidingö', 'granne'], ['Täby', 'lika stor'],
+    ]);
+    expect(peers[0].rate).toBeCloseTo(2);
+  });
+});
+

@@ -26,7 +26,8 @@ import { SWEDISH_KOMMUNER } from '@/data/kommuner';
 import { areaFilter } from '@/lib/areaFilter';
 import { bySource, isReport, SOURCE_OPTIONS, useReportEvents, type SourceFilter } from '@/lib/reportEvents';
 import { areaCounts, categoryOf, deepInsights, weekHourGrid } from '@/lib/deepInsights';
-import { perCapita, textFacts } from '@/lib/deepCompare';
+import { kommunRates, peerRates, perCapita, similarKommuner, textFacts } from '@/lib/deepCompare';
+import { neighbourKommuner } from '@/lib/kommunPages';
 import { areaNames } from '@/lib/placeEvents';
 import { AreasCard, CompareCard, FocusChips, InsightsCard, TextFactsCard, WeekHeatmap } from '@/components/analysis/DeepCards';
 
@@ -462,7 +463,15 @@ const Analysis = ({ deep = false }: { deep?: boolean }) => {
     () => periodIncidents.map((i) => ({ area: i.area, category: categoryOf(i.originalType), description: i.description })),
     [periodIncidents],
   );
-  const comparison = useMemo(() => (areaKommun ? perCapita(compareEvents, areaKommun, focus) : null), [compareEvents, areaKommun, focus]);
+  const rates = useMemo(() => kommunRates(compareEvents, focus), [compareEvents, focus]);
+  const comparison = useMemo(() => (areaKommun ? perCapita(compareEvents, areaKommun, focus, undefined, rates) : null), [compareEvents, areaKommun, focus, rates]);
+  // Against other kommuner: its neighbours, kommuner of its size, and any the user adds
+  const [addedPeers, setAddedPeers] = useState<string[]>([]);
+  useEffect(() => setAddedPeers([]), [areaKommun]);
+  const peers = useMemo(
+    () => (areaKommun ? peerRates(areaKommun, neighbourKommuner(areaKommun, 4), similarKommuner(areaKommun, 3), addedPeers, rates) : []),
+    [areaKommun, addedPeers, rates],
+  );
   const kindComparisons = useMemo(
     () => (areaKommun && !focus
       ? focusOptions.slice(0, 4).map((o) => ({ name: o.name, value: perCapita(compareEvents, areaKommun, o.name) })).filter((c): c is { name: string; value: NonNullable<ReturnType<typeof perCapita>> } => !!c.value)
@@ -570,7 +579,18 @@ const Analysis = ({ deep = false }: { deep?: boolean }) => {
               </div>
 
               <div>
-                {areaKommun && comparison && <CompareCard kommun={areaKommun} kind={focus} main={comparison} kinds={kindComparisons} onPick={setFocus} />}
+                {areaKommun && comparison && (
+                  <CompareCard
+                    kommun={areaKommun}
+                    kind={focus}
+                    main={comparison}
+                    kinds={kindComparisons}
+                    onPick={setFocus}
+                    peers={peers}
+                    onAddPeer={(k) => setAddedPeers((list) => (list.includes(k) || k === areaKommun ? list : [...list, k].slice(-3)))}
+                    onRemovePeer={(k) => setAddedPeers((list) => list.filter((x) => x !== k))}
+                  />
+                )}
 
                 <DangerRanking
                   incidents={filteredIncidents}
