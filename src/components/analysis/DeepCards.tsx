@@ -103,3 +103,94 @@ export const AreasCard = ({ kommun, areas, unknown }: { kommun: string; areas: {
     </Card>
   );
 };
+
+/** "Fokus": one kind of crime at a time; every card below then shows only that kind */
+export const FocusChips = ({ options, value, onChange }: { options: { name: string; count: number }[]; value: string | null; onChange: (v: string | null) => void }) => {
+  const chip = (active: boolean) => `shrink-0 rounded-full px-3.5 py-1.5 text-[14px] font-medium transition active:opacity-60 ${active ? 'bg-white text-black' : 'bg-[#2c2c2e] text-white'}`;
+  return (
+    <div className="mt-3 px-4">
+      <p className={`mb-1.5 px-1 text-[13px] ${MUTED}`}>Fokus på ett brott</p>
+      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]" role="group" aria-label="Fokus på ett brott">
+        <button type="button" className={chip(value === null)} aria-pressed={value === null} onClick={() => onChange(null)}>Alla</button>
+        {options.map((o) => (
+          <button key={o.name} type="button" className={chip(value === o.name)} aria-pressed={value === o.name} onClick={() => onChange(value === o.name ? null : o.name)}>
+            {o.name} <span className={value === o.name ? 'text-black/50' : 'text-white/45'}>{o.count}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+type Rate = { count: number; rate: number; swedenRate: number; diff: number; rank: number; ranked: number };
+const nf = (n: number) => n.toLocaleString('sv-SE', { maximumFractionDigits: n < 10 ? 1 : 0 });
+// "25 % högre", or for twice as much or more "3,1 × Sverige", easier to read than "210 % högre"
+const diffText = (d: number) => {
+  if (Math.abs(d) < 0.1) return 'som snittet';
+  if (d >= 1) return `${(d + 1).toLocaleString('sv-SE', { maximumFractionDigits: d + 1 < 10 ? 1 : 0 })} × Sverige`;
+  return `${Math.round(Math.abs(d) * 100)} % ${d > 0 ? 'högre' : 'lägre'}`;
+};
+const diffColor = (d: number) => (Math.abs(d) < 0.1 ? '#8e8e93' : d > 0 ? '#ff453a' : '#30d158');
+
+/** A kommun against Sverige, per 10 000 inhabitants, with its place among all kommuner */
+export const CompareCard = ({ kommun, kind, main, kinds, onPick }: { kommun: string; kind: string | null; main: Rate; kinds: { name: string; value: Rate }[]; onPick: (k: string) => void }) => (
+  <Card
+    title={`Jämfört med Sverige${kind ? ` · ${kind}` : ''}`}
+    footer={`Per 10 000 invånare (SCB) under perioden. Plats 1 = flest per invånare av ${main.ranked} kommuner.${main.count < 10 ? ' Få händelser ger en osäker jämförelse.' : ''}`}
+  >
+    <div className="flex items-end justify-between gap-3">
+      <div>
+        <p className="text-[34px] font-bold leading-none tabular-nums">{nf(main.rate)}</p>
+        <p className={`mt-1 text-[13px] ${MUTED}`}>{kind ? kind.toLowerCase() : 'händelser'} per 10 000 i {kommun}</p>
+      </div>
+      <div className="text-right">
+        <span className="inline-block rounded-full px-2.5 py-1 text-[13px] font-semibold" style={{ background: `${diffColor(main.diff)}26`, color: diffColor(main.diff) }}>{diffText(main.diff)}</span>
+        <p className={`mt-1 text-[13px] ${MUTED}`}>Sverige: {nf(main.swedenRate)}</p>
+      </div>
+    </div>
+    <p className="mt-3 border-t border-[rgba(84,84,88,0.65)] pt-3 text-[15px]">
+      Plats <b className="font-semibold">{main.rank}</b> <span className={MUTED}>av {main.ranked}</span>
+    </p>
+    {kinds.length > 0 && (
+      <ul className="mt-3 space-y-2.5 border-t border-[rgba(84,84,88,0.65)] pt-3">
+        {kinds.map(({ name, value }) => (
+          <li key={name}>
+            <button type="button" onClick={() => onPick(name)} className="flex w-full items-center gap-3 text-left active:opacity-60">
+              <span className="min-w-0 flex-1 truncate text-[15px]">{name}</span>
+              <span className={`shrink-0 text-[13px] tabular-nums ${MUTED}`}>{nf(value.rate)} mot {nf(value.swedenRate)}</span>
+              <span className="w-[92px] shrink-0 text-right text-[13px] font-semibold" style={{ color: diffColor(value.diff) }}>{diffText(value.diff)}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    )}
+  </Card>
+);
+
+/** What Polisen's descriptions say: how often a weapon, an arrest or someone hurt is mentioned */
+export const TextFactsCard = ({ facts, place, kind }: { facts: { key: string; label: string; share: number; swedenShare: number | null }[]; place: string; kind: string | null }) => {
+  if (!facts.length) return null;
+  const pct = (n: number) => `${Math.round(n * 100)} %`;
+  return (
+    <Card
+      title={`Vad texterna säger · ${kind ? `${kind}, ${place}` : place}`}
+      footer="Räknat ur Polisens beskrivningar. Det som inte står i texten kan ändå ha hänt."
+    >
+      <ul className="space-y-3.5">
+        {facts.map((f) => (
+          <li key={f.key}>
+            <div className="flex items-baseline justify-between gap-3 text-[15px]">
+              <span>{f.label}</span>
+              <span className="shrink-0 tabular-nums"><b className="font-semibold">{pct(f.share)}</b>{f.swedenShare !== null && <span className={`text-[13px] ${MUTED}`}> · Sverige {pct(f.swedenShare)}</span>}</span>
+            </div>
+            <div className="relative mt-1.5 h-2 overflow-hidden rounded-full bg-[#2c2c2e]">
+              <div className="h-full rounded-full bg-[#ff9f0a]" style={{ width: `${Math.min(100, f.share * 100)}%` }} />
+              {f.swedenShare !== null && <span className="absolute top-0 h-full w-[2px] bg-white" style={{ left: `${Math.min(99, f.swedenShare * 100)}%` }} title={`Sverige ${pct(f.swedenShare)}`} />}
+            </div>
+          </li>
+        ))}
+      </ul>
+      {facts[0].swedenShare !== null && <p className={`mt-3 text-[12px] ${MUTED}`}>Det vita strecket är snittet i Sverige.</p>}
+    </Card>
+  );
+};
