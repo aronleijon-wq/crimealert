@@ -106,6 +106,7 @@ export function illustrationKeys(event: IllustrationEvent): string[] {
   if (/arbetsplatsolycka/.test(kind)) return ['arbetsplatsolycka', 'ambulans'];
   if (/drunkning|sjöräddning/.test(kind) || has(text, /drunkn|genom isen|sjönk|båt/)) return ['vatten'];
   if (/djur/.test(kind)) return ['djur', 'polisinsats'];
+  if (/övrigt/.test(kind)) return ['ovrigt', 'polisinsats'];
   return ['polisinsats'];
 }
 
