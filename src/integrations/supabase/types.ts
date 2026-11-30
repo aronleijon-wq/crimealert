@@ -307,6 +307,24 @@ export type Database = {
         }
         Relationships: []
       }
+      event_follows: {
+        Row: {
+          created_at: string
+          incident_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          incident_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          incident_id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       external_events: {
         Row: {
           area: string | null
