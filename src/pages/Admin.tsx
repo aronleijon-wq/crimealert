@@ -15,6 +15,7 @@ import FeedbackPanel from "@/components/admin/FeedbackPanel";
 import HealthPanel from "@/components/admin/HealthPanel";
 import ModerationPanel from "@/components/admin/ModerationPanel";
 import PendingReports from "@/components/admin/PendingReports";
+import PremiumInterestPanel from "@/components/admin/PremiumInterestPanel";
 
 export default function Admin() {
   const { user, session, loading: authLoading } = useAuth();
@@ -125,6 +126,7 @@ export default function Admin() {
       <Header />
       <main className="flex-1 container mx-auto px-4 py-8 max-w-5xl space-y-6">
         <DashboardPanel />
+        <PremiumInterestPanel />
         <FeedbackPanel />
         <PendingReports />
         <ModerationPanel />
