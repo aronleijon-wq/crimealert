@@ -135,6 +135,11 @@ interface Content {
 
 const RED = '#E5302A';
 /** The ask for a rating, last in the e-mails to those who have come to know the app */
+/** Pro for inviting friends (migration 20261107090000_invites.sql), the way to Pro without paying */
+const inviteAsk = (kind: LifecycleKind, lead: string): Block => ({
+  p: `<strong>${lead}</strong> För varje vän som skapar ett konto med din länk får du <strong>${INVITE_DAYS} dagar Pro gratis</strong>, upp till ${INVITE_DAYS * INVITE_MAX_FRIENDS} dagar. <a href="${url('/bjud-in', kind)}" style="color:${RED};font-weight:600">Hämta din länk</a>`,
+});
+
 const reviewAsk = (): Block => ({ small: `Använder du iPhone-appen? Ett betyg i App Store hjälper fler att hitta CrimeAlert. <a href="${APP_REVIEW_URL}" style="color:${RED};font-weight:600">Ge ett betyg ⭐</a>` });
 const INK = '#0B0B0C';
 const TEXT = '#2B2B30';
@@ -313,7 +318,7 @@ function content(kind: LifecycleKind, ctx: EmailContext): Content {
         { p: `Efter provperioden kostar Pro <strong>${MONTHLY_KR} kr i månaden</strong> eller <strong>${YEARLY_KR} kr om året</strong>. Du avslutar när du vill.` },
       ],
       cta: { label: 'Prova Pro gratis', href: url('/prisplan', kind) },
-      after: [{ small: 'Provperioden gäller om du inte har haft Pro tidigare.' }],
+      after: [inviteAsk(kind, 'Vill du inte betala? Bjud in vänner.'), { small: 'Provperioden gäller om du inte har haft Pro tidigare.' }],
     };
   }
   // comeback
@@ -328,6 +333,7 @@ function content(kind: LifecycleKind, ctx: EmailContext): Content {
         { p: 'Slå på notiser så får du veta direkt när något händer nära dig, utan att behöva leta.' },
       ],
       cta: { label: `Se vad som hänt i ${w.kommun}`, href: url(`/kommun/${w.slug}`, kind) },
+      after: [inviteAsk(kind, 'Få Pro gratis.')],
     }
     : {
       subject: 'Det har hänt mycket sedan du var här',
@@ -339,6 +345,7 @@ function content(kind: LifecycleKind, ctx: EmailContext): Content {
         { checks: ['Se vad som händer just nu, där det händer', 'Välj din kommun och få en lägesbild', 'Notiser när något händer nära dig'] },
       ],
       cta: { label: 'Öppna kartan', href: url('/karta', kind) },
+      after: [inviteAsk(kind, 'Få Pro gratis.')],
     };
 }
 
