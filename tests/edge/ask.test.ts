@@ -15,9 +15,10 @@ describe('counting questions', () => {
     expect(new Date(stockholmMidnight(Date.parse('2026-07-01T22:30:00Z'))).toISOString()).toBe('2026-07-01T22:00:00.000Z');
   });
 
-  it('gives three a day without Pro, and no count with Pro', () => {
-    expect(questionsLeft(0, false)).toBe(FREE_QUESTIONS_PER_DAY);
-    expect(questionsLeft(2, false)).toBe(1);
+  it('gives one a day without Pro, and no count with Pro', () => {
+    expect(FREE_QUESTIONS_PER_DAY).toBe(1);
+    expect(questionsLeft(0, false)).toBe(1);
+    expect(questionsLeft(1, false)).toBe(0);
     expect(questionsLeft(5, false)).toBe(0);
     expect(questionsLeft(40, true)).toBeNull();
     expect(questionsLeft(100, true)).toBe(0);

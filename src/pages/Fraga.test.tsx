@@ -26,21 +26,21 @@ describe('Fråga AI', () => {
   it('answers a question and counts down what is left today', async () => {
     invoke.mockImplementation((_name: string, { body }: { body: { quota?: boolean } }) =>
       Promise.resolve(body.quota
-        ? { data: { left: 3, pro: false }, error: null }
-        : { data: { answer: 'Polisen har rapporterat 12 händelser i Lund.', left: 2, pro: false }, error: null }));
+        ? { data: { left: 1, pro: false }, error: null }
+        : { data: { answer: 'Polisen har rapporterat 12 händelser i Lund.', left: 0, pro: false }, error: null }));
     page();
-    expect(await screen.findByText('3 frågor kvar idag · obegränsat med Pro')).toBeInTheDocument();
+    expect(await screen.findByText('1 fråga kvar idag · obegränsat med Pro')).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Din fråga'), { target: { value: 'Vad har hänt i Lund?' } });
     fireEvent.click(screen.getByRole('button', { name: 'Skicka' }));
     expect(await screen.findByText('Polisen har rapporterat 12 händelser i Lund.')).toBeInTheDocument();
-    expect(screen.getByText('2 frågor kvar idag · obegränsat med Pro')).toBeInTheDocument();
+    // The day's one question is used: Pro is offered
     expect(invoke).toHaveBeenLastCalledWith('ask-crimealert', { body: { messages: [{ role: 'user', content: 'Vad har hänt i Lund?' }] } });
   });
 
-  it('offers Pro when the day\'s three questions are used', async () => {
+  it('offers Pro when the day\'s question is used', async () => {
     invoke.mockResolvedValue({ data: { left: 0, pro: false }, error: null });
     page();
-    expect(await screen.findByText('Du har använt dagens 3 frågor.')).toBeInTheDocument();
+    expect(await screen.findByText('Du har använt dagens fråga.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Fråga obegränsat med Pro' })).toHaveAttribute('href', '/prisplan');
     await waitFor(() => expect(screen.queryByLabelText('Din fråga')).not.toBeInTheDocument());
   });

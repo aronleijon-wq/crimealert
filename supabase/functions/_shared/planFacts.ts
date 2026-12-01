@@ -14,7 +14,9 @@ export const FREE_DELAY_MINUTES = 15;
 export const FREE_KOMMUN_LIMIT = 2;
 
 /** Fråga AI: questions a day without Pro; with Pro "obegränsat", but not without end */
-export const FREE_QUESTIONS_PER_DAY = 3;
+export const FREE_QUESTIONS_PER_DAY = 1;
+/** "1 fråga", "3 frågor" */
+export const questionsText = (n: number) => `${n} ${n === 1 ? 'fråga' : 'frågor'}`;
 export const PRO_QUESTIONS_PER_DAY = 100;
 /** Pro's first questions each day get the larger model (Sonnet); Premium (coming) is to get 5 */
 export const PRO_BETTER_PER_DAY = 3;
@@ -47,7 +49,7 @@ export const PRO_FEATURE_TEXTS: { key: ProFeatureKey; text: string; short: strin
   { key: 'details', text: 'Risknivå, status, Polisens kategori och platsens precision', short: 'Risknivå, status och kategori' },
   { key: 'analysis', text: 'Analys och statistik per kommun, upp till 60 dagar bakåt', short: 'Analys och statistik, 60 dagar bakåt' },
   { key: 'export', text: 'Export till PDF och CSV', short: 'Export till PDF och CSV' },
-  { key: 'ask', text: `Fråga AI utan gräns, med utförligare svar (${FREE_QUESTIONS_PER_DAY} frågor per dag utan Pro)`, short: 'Fråga AI utan gräns' },
+  { key: 'ask', text: `Fråga AI utan gräns, med utförligare svar (${questionsText(FREE_QUESTIONS_PER_DAY)} per dag utan Pro)`, short: 'Fråga AI utan gräns' },
 ];
 /** When the free plan shows ads, Pro also promises none */
 export const NO_ADS_FEATURE = { key: 'noAds' as const, text: 'Ingen reklam', short: 'Ingen reklam' };
