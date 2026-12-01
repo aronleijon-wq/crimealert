@@ -11,6 +11,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import PlanComparison from '@/components/account/PlanComparison';
+import PremiumTeaser from '@/components/account/PremiumTeaser';
 import { BILLING_PORTAL_URL, FREE_PLAN_HAS_ADS, PRO_FEATURES, type BillingCycle } from '@/components/account/plans';
 
 
@@ -202,6 +203,9 @@ const Prisplan = () => {
             onManage={handleManageSubscription}
             checkoutLoading={checkoutLoading}
           />
+
+          {/* Premium, coming: interest only, nothing sold */}
+          <PremiumTeaser />
 
           {/* Not signed in: the way in. Signed in: the profile and settings live on their own page */}
           {user ? (

@@ -51,3 +51,15 @@ export const PRO_FEATURE_TEXTS: { key: ProFeatureKey; text: string; short: strin
 ];
 /** When the free plan shows ads, Pro also promises none */
 export const NO_ADS_FEATURE = { key: 'noAds' as const, text: 'Ingen reklam', short: 'Ingen reklam' };
+
+/** Premium, coming (Prisplan and the app's Pro page show it with "Anmäl intresse"): planned price and what it adds to Pro */
+export const PREMIUM_MONTHLY_KR = 39;
+export const PREMIUM_FEATURE_TEXTS: string[] = [
+  'Alla anmälda brott, inte bara Polisens publicerade händelser (dygnslistorna)',
+  'Analys runt din adress, med valfri radie',
+  '12 månaders historik och jämförelse med i fjol',
+  'Fler utförliga svar från Fråga AI',
+  'Månadsrapport för din kommun som PDF',
+  'Premium-märke i chattarna',
+];
+

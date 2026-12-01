@@ -11,6 +11,7 @@ import { offerCode, offerCodeUrl } from '@/lib/appStoreLink';
 import { haptics } from './haptics';
 import ProCelebration from './ProCelebration';
 import { recordMoment } from './review';
+import PremiumTeaser from '@/components/account/PremiumTeaser';
 import ProHero from './ProHero';
 import './pro.css';
 import { offerName } from '../../supabase/functions/_shared/planFacts';
@@ -244,6 +245,9 @@ const AppPro = () => {
             {message.text}
           </p>
         )}
+
+        {/* Premium, coming: interest only, nothing sold here */}
+        <PremiumTeaser tone="app" />
 
         <div className="mt-7 flex items-center justify-center gap-5 text-[13px] font-medium text-white/55">
           {canBuy && !isPremium && (
