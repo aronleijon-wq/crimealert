@@ -197,6 +197,13 @@
       "when": 1796057082091,
       "tag": "0027_event_follows",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1796138438932,
+      "tag": "0028_premium_interest",
+      "breakpoints": true
     }
   ]
 }
