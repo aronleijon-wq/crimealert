@@ -160,3 +160,24 @@ describe('the welcome e-mail', () => {
     expect(after.text).not.toMatch(/Cyber Monday|CYBER MONDAY/);
   });
 });
+
+describe('Pro for inviting friends in the e-mails', () => {
+  it('is in the day 7 offer and the comeback e-mail, with the link and the days', async () => {
+    const { lifecycleEmail } = await import('../../supabase/functions/_shared/lifecycleEmails');
+    const facts = await import('../../supabase/functions/_shared/planFacts');
+    const ctx = { now: Date.parse('2026-12-05T12:00:00Z'), week: null, unsubscribeUrl: 'https://x.test/u' };
+    for (const kind of ['day7', 'comeback'] as const) {
+      const mail = lifecycleEmail(kind, ctx);
+      expect(mail.text).toContain(`får du ${facts.INVITE_DAYS} dagar Pro gratis, upp till ${facts.INVITE_DAYS * facts.INVITE_MAX_FRIENDS} dagar`);
+      expect(mail.html).toContain(`/bjud-in?utm_source=mejl&utm_campaign=${kind}`);
+    }
+    expect(lifecycleEmail('day7', ctx).text).toContain('Vill du inte betala? Bjud in vänner.');
+    expect(lifecycleEmail('pro_welcome', ctx).text).not.toContain('Hämta din länk');
+    // A small line at the end of the week in your kommun
+    const week = { kommun: 'Nacka', slug: 'nacka', thisWeek: 12, lastWeek: 10, top: { name: 'Inbrott', count: 4 } };
+    for (const mail of [lifecycleEmail('day3', { ...ctx, week }), lifecycleEmail('day3', ctx)]) {
+      expect(mail.text).toContain(`Bjud in en vän och få ${facts.INVITE_DAYS} dagar Pro gratis, upp till ${facts.INVITE_DAYS * facts.INVITE_MAX_FRIENDS} dagar.`);
+      expect(mail.html).toContain('/bjud-in?utm_source=mejl&utm_campaign=day3');
+    }
+  });
+});
