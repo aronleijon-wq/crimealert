@@ -173,5 +173,11 @@ describe('Pro for inviting friends in the e-mails', () => {
     }
     expect(lifecycleEmail('day7', ctx).text).toContain('Vill du inte betala? Bjud in vänner.');
     expect(lifecycleEmail('pro_welcome', ctx).text).not.toContain('Hämta din länk');
+    // A small line at the end of the week in your kommun
+    const week = { kommun: 'Nacka', slug: 'nacka', thisWeek: 12, lastWeek: 10, top: { name: 'Inbrott', count: 4 } };
+    for (const mail of [lifecycleEmail('day3', { ...ctx, week }), lifecycleEmail('day3', ctx)]) {
+      expect(mail.text).toContain(`Bjud in en vän och få ${facts.INVITE_DAYS} dagar Pro gratis, upp till ${facts.INVITE_DAYS * facts.INVITE_MAX_FRIENDS} dagar.`);
+      expect(mail.html).toContain('/bjud-in?utm_source=mejl&utm_campaign=day3');
+    }
   });
 });

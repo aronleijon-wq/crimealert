@@ -140,6 +140,11 @@ const inviteAsk = (kind: LifecycleKind, lead: string): Block => ({
   p: `<strong>${lead}</strong> För varje vän som skapar ett konto med din länk får du <strong>${INVITE_DAYS} dagar Pro gratis</strong>, upp till ${INVITE_DAYS * INVITE_MAX_FRIENDS} dagar. <a href="${url('/bjud-in', kind)}" style="color:${RED};font-weight:600">Hämta din länk</a>`,
 });
 
+/** The same, as a small line at the very end (the week in your kommun) */
+const inviteLine = (kind: LifecycleKind): Block => ({
+  small: `Bjud in en vän och få ${INVITE_DAYS} dagar Pro gratis, upp till ${INVITE_DAYS * INVITE_MAX_FRIENDS} dagar. <a href="${url('/bjud-in', kind)}" style="color:${RED};font-weight:600">Hämta din länk</a>`,
+});
+
 const reviewAsk = (): Block => ({ small: `Använder du iPhone-appen? Ett betyg i App Store hjälper fler att hitta CrimeAlert. <a href="${APP_REVIEW_URL}" style="color:${RED};font-weight:600">Ge ett betyg ⭐</a>` });
 const INK = '#0B0B0C';
 const TEXT = '#2B2B30';
@@ -289,7 +294,7 @@ function content(kind: LifecycleKind, ctx: EmailContext): Content {
           { p: `På kommunsidan ser du varje händelse på kartan, vad som är vanligast i ${esc(w.kommun)} jämfört med resten av Sverige, och hur det har förändrats.` },
         ],
         cta: { label: `Se allt i ${w.kommun}`, href: url(`/kommun/${w.slug}`, kind) },
-        after: [{ small: `Siffrorna är Polisens publicerade händelser, inte alla anmälda brott. I <a href="${url('/brottsatlas', kind)}" style="color:${MUTED}">Brottsatlasen</a> kan du jämföra alla 290 kommuner.` }, reviewAsk()],
+        after: [{ small: `Siffrorna är Polisens publicerade händelser, inte alla anmälda brott. I <a href="${url('/brottsatlas', kind)}" style="color:${MUTED}">Brottsatlasen</a> kan du jämföra alla 290 kommuner.` }, reviewAsk(), inviteLine(kind)],
       };
     }
     return {
@@ -302,7 +307,7 @@ function content(kind: LifecycleKind, ctx: EmailContext): Content {
         { checks: ['Veckans händelser i din kommun', 'Jämförelse med resten av Sverige', 'Notiser när något händer nära dig'] },
       ],
       cta: { label: 'Välj din kommun', href: url('/alerts', kind) },
-      after: [reviewAsk()],
+      after: [reviewAsk(), inviteLine(kind)],
     };
   }
   if (kind === 'day7') {
