@@ -234,7 +234,7 @@ const EMAIL_PRO_FEATURES = (['live', 'push', 'kommuner', 'description', 'analysi
   .filter((f): f is (typeof PRO_FEATURE_TEXTS)[number] => !!f)
   .map((f) => f.text.replace(/ \(.*\)$/, ''));
 
-/** Everything Pro gives, as the plans say it, for the welcome to Pro ("(3 frågor per dag utan Pro)" left out) */
+/** Everything Pro gives, as the plans say it, for the welcome to Pro ("(1 fråga per dag utan Pro)" left out) */
 export const PRO_WELCOME_FEATURES = PRO_FEATURE_TEXTS.map((f) => f.text.replace(/ \(.*\)$/, ''));
 
 function content(kind: LifecycleKind, ctx: EmailContext): Content {

@@ -11,9 +11,11 @@ import { supabase } from '@/integrations/supabase/client';
 import { canSellPro, isNativeApp } from '@/lib/native';
 import LogoMark from '@/native/LogoMark';
 import '@/native/chat.css';
+import { FREE_QUESTIONS_PER_DAY } from '../../supabase/functions/_shared/planFacts';
 
 const MUTED = 'text-[rgba(235,235,245,0.6)]';
-const FREE_PER_DAY = 3;
+// The day's questions without Pro, as the server counts them (planFacts)
+const FREE_PER_DAY = FREE_QUESTIONS_PER_DAY;
 
 interface Turn { role: 'user' | 'assistant'; content: string }
 
@@ -138,7 +140,7 @@ const Fraga = () => {
           )
         ) : out ? (
           <div className="px-1 py-2 text-center">
-            <p className="text-[15px] text-white">{pro ? 'Du har ställt många frågor idag.' : `Du har använt dagens ${FREE_PER_DAY} frågor.`}</p>
+            <p className="text-[15px] text-white">{pro ? 'Du har ställt många frågor idag.' : (FREE_PER_DAY === 1 ? 'Du har använt dagens fråga.' : `Du har använt dagens ${FREE_PER_DAY} frågor.`)}</p>
             <p className={`mt-0.5 text-[13px] ${MUTED}`}>Nya frågor i morgon.{pro ? '' : ' Med Pro frågar du så mycket du vill.'}</p>
             {!pro && canSellPro() && (
               <Link to="/prisplan" className="mt-2.5 flex h-[50px] items-center justify-center rounded-[14px] bg-[#ff453a] text-[17px] font-semibold text-white">Fråga obegränsat med Pro</Link>
