@@ -1,25 +1,29 @@
 // Lägesrapport as a PDF: one kommun, one month, from the JSON that rapport.sql gives.
 //   node --experimental-strip-types scripts/lagesrapport/build.mjs rapport.json rapport.pdf
 // Writes rapport.html next to the PDF too, to look at in a browser.
+import { writeFileSync } from 'node:fs';
 import { THEMES } from '../../supabase/functions/_shared/themes.ts';
 import { KOMMUN_POPULATION, POPULATION_YEAR } from '../../supabase/functions/_shared/data/population.ts';
-import {
-  DAYS, DAYS_SHORT, daysIn, districtsOf, esc, fmt, fmt1, isoWeek, list, lower, mainKind, monthLong, monthName,
-  pct, readReport, signed, writePdf,
-} from './shared.mjs';
+import { C, DAYS, DAYS_SHORT, MONTHS, districtFinder, esc, fmt, fmt1, isoWeek, list, lower, readCell, toPdf } from './common.mjs';
 
 const [input, output = 'rapport.pdf'] = process.argv.slice(2);
 if (!input) {
   console.error('Användning: node --experimental-strip-types scripts/lagesrapport/build.mjs rapport.json rapport.pdf');
   process.exit(1);
 }
-const data = readReport(input);
+const data = readCell(input, 'rapport');
 const K = data.kommun;
+const districtOf = districtFinder(K);
 const SWEDEN = Object.values(KOMMUN_POPULATION).reduce((a, b) => a + b, 0);
 const pop = (k) => KOMMUN_POPULATION[k];
-const { districtOf } = districtsOf(K);
 
 // ---- Numbers ----
+const monthName = (m) => MONTHS[Number(m.slice(5, 7)) - 1];
+const monthLong = (m) => `${monthName(m)} ${m.slice(0, 4)}`;
+const pct = (now, before) => (before ? Math.round(((now - before) / before) * 100) : null);
+const signed = (p) => (p === null ? '–' : `${p > 0 ? '+' : p < 0 ? '−' : ''}${Math.abs(p)} %`);
+const daysIn = (m) => new Date(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0).getDate();
+
 const themeId = (cat) => THEMES.find((t) => t.match.test(cat))?.id ?? null;
 const months = data.months ?? [];
 const sum = (rows, test) => rows.filter(test).reduce((a, r) => a + Number(r.n), 0);
@@ -38,6 +42,8 @@ const rate = per100k(total, pop(K));
 const rateSweden = per100k(countRiket(M), SWEDEN);
 
 // Polisen's categories in the kommun, this month and the one before
+// "Misshandel, grov" and "Trafikolycka, singel" count with their main kind
+const mainKind = (cat) => cat.split(',')[0].trim();
 const byCat = new Map();
 for (const r of months.filter((r) => r.kommun === K)) {
   const kind = mainKind(r.cat);
@@ -129,7 +135,6 @@ const summary = [
 ].filter(Boolean);
 
 // ---- Charts (inline SVG) ----
-const C = { ink: '#1b1f24', muted: '#5f6670', faint: '#9aa1ab', grid: '#e7e9ec', now: '#257de0', before: '#c3c8cf', accent: '#c2410c' };
 
 function weeklyChart(rows) {
   const w = 680, h = 190, left = 36, bottom = 26, top = 18;
@@ -317,4 +322,8 @@ ${hasClock ? `<section class="block">
 </section>
 </body></html>`;
 
-await writePdf(html, output, `CrimeAlert · Lägesrapport ${esc(K)} ${monthLong(M)}`);
+const htmlPath = output.replace(/\.pdf$/i, '') + '.html';
+writeFileSync(htmlPath, html);
+
+await toPdf(html, output, `CrimeAlert · Lägesrapport ${K} ${monthLong(M)}`);
+console.log(`Klar: ${output} och ${htmlPath}`);

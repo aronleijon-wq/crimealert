@@ -49,3 +49,57 @@ Alla priser per månad, utan moms, med avtal på 12 månader.
 **Engångsrapport**, till exempel inför ett evenemang eller ett styrelsemöte: 4 900 kr.
 
 **Prova:** första rapporten gratis. Pilot i 3 månader till halva priset.
+
+## 4. Fastighetsbolag
+
+Rapporten visar vad Polisen rapporterat runt varje fastighet: bränder, skadegörelse och inbrott först. Varje hus får läget **Lugnt**, **Som vanligt** eller **Ökat**, de närmaste händelserna, när på dygnet det händer och frågor att ta upp med bevakningsbolaget.
+
+**Var ärlig om underlaget.** Bara händelser där Polisen angett gata eller stadsdel kan mätas från ett hus. I Malmö i november var det 26 av 70. Runt ett enskilt hus blir det därför ofta noll eller några få händelser. Sälj det som en bevakning av området runt husen, inte som en full bild av allt som händer vid varje port. Rapporten säger själv hur tunt underlaget är.
+
+### Säljmejl
+
+Till trygghetschef eller förvaltningschef.
+
+**Ämne:** Vad hände runt era fastigheter förra veckan?
+
+Hej [namn],
+
+Varje måndag kan ni få en kort rapport om vad Polisen rapporterat runt era fastigheter veckan innan. Bränder, skadegörelse och inbrott kommer först.
+
+För varje hus ser ni:
+- om det är lugnt, som vanligt eller har ökat
+- de närmaste händelserna, med tid och avstånd
+- när på dygnet det händer
+- frågor att ta upp med ert bevakningsbolag
+
+Vill ni prova? Skicka tre av era adresser, så gör jag en gratis rapport för förra veckan och de fyra veckorna före. Jag bifogar ett exempel.
+
+Rapporten bygger på Polisens publicerade händelser. Alla har inte en exakt plats, så underlaget runt ett enskilt hus kan vara tunt. Det står alltid i rapporten.
+
+Vänliga hälsningar
+[namn]
+CrimeAlert
+
+### Prislista för fastighetsbolag
+
+Alla priser per månad, utan moms, med avtal på 12 månader.
+
+| Paket | Innehåll | Pris |
+|---|---|---|
+| **Fastighet** | Månadsrapport för upp till 10 adresser | 1 490 kr |
+| **Bevakning** | Veckorapport varje måndag och månadsrapport, upp till 25 adresser | 3 900 kr |
+| **Bestånd** | Veckorapport och månadsrapport för alla adresser, egna områden, data som CSV, genomgång varje kvartal | 8 900 kr |
+
+**Fler adresser i Bevakning:** 120 kr per adress och månad. Över 50 adresser lönar sig Bestånd.
+
+**Prova:** gratis rapport för tre egna adresser. Pilot i 3 månader till halva priset.
+
+Priserna följer de andra paketen, så att en kund kan byta mellan dem. Ett mellanstort bostadsbolag hamnar på 45 000–100 000 kr per år. Höj priserna när Polisens dygnslistor finns med, för då blir siffrorna per hus mycket säkrare.
+
+### Så gör du en rapport
+
+1. Be kunden om adresserna. Använd bara bolagets egna fastigheter eller kända platser, aldrig en privatpersons hem.
+2. Hämta koordinaterna: högerklicka på huset i Google Maps och kopiera siffrorna.
+3. Öppna `scripts/lagesrapport/fastighet.sql` och ändra raderna under `f` (namn, lat, lng) och veckans måndag under `p`.
+4. Kör frågan i Lovable och klistra in svaret i chatten. Kolumnen `sammanfattning` går att läsa direkt.
+5. Be Claude göra PDF:en med `scripts/lagesrapport/fastighet.mjs`.

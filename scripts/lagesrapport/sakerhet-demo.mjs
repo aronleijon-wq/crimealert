@@ -2,10 +2,10 @@
 // there is a real one. The report says "EXEMPEL MED PÅHITTADE SIFFROR" across every page.
 //   node scripts/lagesrapport/sakerhet-demo.mjs > demo.json
 //   node scripts/lagesrapport/sakerhet.mjs demo.json sakerhet-exempel.pdf
-import { districtsOf } from './shared.mjs';
+import { districtList } from './common.mjs';
 
 const K = 'Malmö';
-const { districts } = districtsOf(K);
+const districts = districtList(K);
 const where = Object.fromEntries(districts.map(([name, lat, lng]) => [name, [lat, lng]]));
 
 // The same numbers every time

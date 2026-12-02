@@ -3,20 +3,26 @@
 //   node --experimental-strip-types scripts/lagesrapport/sakerhet.mjs rapport.json rapport.pdf
 // The JSON is the cell from sakerhet.sql (or sakerhet-demo.mjs for an example with made-up numbers).
 // Writes rapport.html next to the PDF too, to look at in a browser.
-import {
-  DAYS, DAYS_SHORT, daysIn, districtsOf, esc, fmt, km, list, lower, monthLong, monthName, pct, readReport, signed, writePdf,
-} from './shared.mjs';
+import { writeFileSync } from 'node:fs';
+import { DAYS, DAYS_SHORT, MONTHS, districtFinder, districtList, esc, fmt, km, list, lower, readCell, toPdf } from './common.mjs';
 
 const [input, output = 'rapport.pdf'] = process.argv.slice(2);
 if (!input) {
   console.error('Användning: node --experimental-strip-types scripts/lagesrapport/sakerhet.mjs rapport.json rapport.pdf');
   process.exit(1);
 }
-const data = readReport(input);
+const data = readCell(input, 'rapport');
 const K = data.kommun;
 const M = data.month;
 const P = data.prev;
-const { districts, districtOf } = districtsOf(K);
+const districts = districtList(K);
+const districtOf = districtFinder(K);
+
+const monthName = (m) => MONTHS[Number(m.slice(5, 7)) - 1];
+const monthLong = (m) => `${monthName(m)} ${m.slice(0, 4)}`;
+const pct = (now, before) => (before ? Math.round(((now - before) / before) * 100) : null);
+const signed = (p) => (p === null ? '–' : `${p > 0 ? '+' : p < 0 ? '−' : ''}${Math.abs(p)} %`);
+const daysIn = (m) => new Date(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0).getDate();
 
 // ---- Kinds of events, as a security company talks about them; the first match wins ----
 const GROUPS = [
@@ -482,4 +488,7 @@ ${zones.length ? `<section>
 </section>
 </body></html>`;
 
-await writePdf(html, output, `CrimeAlert · Säkerhetsrapport ${esc(K)} ${monthLong(M)}`);
+const htmlPath = output.replace(/\.pdf$/i, '') + '.html';
+writeFileSync(htmlPath, html);
+await toPdf(html, output, `CrimeAlert · Säkerhetsrapport ${K} ${monthLong(M)}`);
+console.log(`Klar: ${output} och ${htmlPath}`);

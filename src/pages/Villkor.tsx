@@ -20,7 +20,7 @@ const Villkor = () => {
             <div>
               <p className="ca-eyebrow">// användarvillkor</p>
               <h1 className="ca-display text-xl sm:text-2xl text-foreground">Användarvillkor</h1>
-              <p className="ca-meta mt-1">Senast uppdaterad: 2026-11-18</p>
+              <p className="ca-meta mt-1">Senast uppdaterad: 2026-12-02</p>
             </div>
           </div>
 
@@ -65,7 +65,8 @@ const Villkor = () => {
               <p className="mt-2">
                 Den som aldrig haft Pro kan börja med en gratis provperiod på 7 dagar. Kortet registreras när
                 provperioden startar och den första betalningen dras när den slutar. Avslutar du prenumerationen
-                under provperioden dras ingenting. Provperioden gäller en gång per person.
+                under provperioden dras ingenting. Provperioden gäller en gång per person. Pro kan också fås gratis
+                under en begränsad tid genom att bjuda in vänner.
               </p>
               <p className="mt-2">
                 I iPhone-appen köps Pro som prenumeration via App Store. Betalning, förnyelse, provperiod och avslut

@@ -25,7 +25,7 @@ export const PRO_BETTER_PER_DAY = 3;
 export const INVITE_DAYS = 7;
 export const INVITE_MAX_FRIENDS = 8;
 
-/** Days of Pro a first-time subscriber gets before the first payment, usually */
+/** Days of Pro a first-time subscriber gets before the first payment, usually (0 turns the trial off) */
 export const NORMAL_TRIAL_DAYS = 7;
 /** During Black Week, through 30 November 2026 (Swedish time), a month instead */
 export const BLACK_WEEK_TRIAL_DAYS = 30;
@@ -37,6 +37,8 @@ export const CYBER_MONDAY_STARTS = Date.parse('2026-11-29T00:00:00+01:00');
 export const offerName = (now = Date.now()) => (now >= CYBER_MONDAY_STARTS && now < BLACK_WEEK_ENDS ? '🚨CYBER MONDAY🚨' : 'Black Week');
 /** Days of Pro a first-time subscriber gets before the first payment, at `now` */
 export const trialDays = (now = Date.now()) => (isBlackWeek(now) ? BLACK_WEEK_TRIAL_DAYS : NORMAL_TRIAL_DAYS);
+/** Whether Pro is offered with a free trial at `now` */
+export const hasTrial = (now = Date.now()) => trialDays(now) > 0;
 
 export type ProFeatureKey = 'live' | 'push' | 'kommuner' | 'description' | 'details' | 'analysis' | 'export' | 'ask' | 'noAds';
 
@@ -56,6 +58,8 @@ export const NO_ADS_FEATURE = { key: 'noAds' as const, text: 'Ingen reklam', sho
 
 /** Premium, coming (Prisplan and the app's Pro page show it with "Anmäl intresse"): planned price and what it adds to Pro */
 export const PREMIUM_MONTHLY_KR = 39;
+/** Premium starts with a free trial too */
+export const PREMIUM_TRIAL_DAYS = 7;
 export const PREMIUM_FEATURE_TEXTS: string[] = [
   'Alla anmälda brott, inte bara Polisens publicerade händelser (dygnslistorna)',
   'Analys runt din adress, med valfri radie',

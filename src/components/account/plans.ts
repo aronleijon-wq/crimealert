@@ -4,9 +4,9 @@ import { BarChart3, BellRing, EyeOff, FileDown, FileText, ListChecks, MapPinned,
 // Prices, the trial and what Pro gives come from one place, shared with the server and the
 // e-mails (supabase/functions/_shared/planFacts)
 import {
-  BLACK_WEEK_ENDS, BLACK_WEEK_TRIAL_DAYS, isBlackWeek, MONTHLY_KR, NO_ADS_FEATURE, NORMAL_TRIAL_DAYS, PRO_FEATURE_TEXTS, trialDays, YEARLY_KR, type ProFeatureKey,
+  BLACK_WEEK_ENDS, BLACK_WEEK_TRIAL_DAYS, hasTrial, isBlackWeek, MONTHLY_KR, NO_ADS_FEATURE, NORMAL_TRIAL_DAYS, PRO_FEATURE_TEXTS, trialDays, YEARLY_KR, type ProFeatureKey,
 } from '../../../supabase/functions/_shared/planFacts';
-export { BLACK_WEEK_ENDS, BLACK_WEEK_TRIAL_DAYS, isBlackWeek, NORMAL_TRIAL_DAYS, trialDays };
+export { BLACK_WEEK_ENDS, BLACK_WEEK_TRIAL_DAYS, hasTrial, isBlackWeek, NORMAL_TRIAL_DAYS, trialDays };
 
 /** How much cheaper a year is than twelve months, in percent */
 export const YEARLY_DISCOUNT_PERCENT = Math.round((1 - YEARLY_KR / (MONTHLY_KR * 12)) * 100);
@@ -28,7 +28,7 @@ export const BILLING_PORTAL_URL = 'https://billing.stripe.com/p/login/7sY28q57o6
 export const FREE_PLAN_HAS_ADS = false;
 
 // Free days before the first payment for accounts that never had Pro, as create-checkout gives
-// them: a month during Black Week, through 30 November 2026, else a week (planFacts)
+// them: a month during Black Week, through 30 November 2026, else none (planFacts)
 
 /** The free days when the page was opened */
 export const TRIAL_DAYS = trialDays();

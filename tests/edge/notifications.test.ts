@@ -120,11 +120,11 @@ describe('buildPushMessage', () => {
     id, title: `02 oktober, Brand, Uppsala`, area: 'Uppsala', type: 'fire', risk: 'high', time, original_type: 'Brand', ...extra,
   });
 
-  it('describes a single event and opens it on the map', () => {
+  it('describes a single event and opens its own page', () => {
     const message = buildPushMessage([event('e1', '2026-10-02T12:05:00+00:00')]);
     expect(message.title).toBe('🔥 Brand · Uppsala');
-    expect(message.body).toBe('Kl. 14:05 · Polisen rapporterar en ny händelse i Uppsala. Tryck för att se den på kartan.');
-    expect(message.url).toBe('/karta?incident=e1');
+    expect(message.body).toBe('Kl. 14:05 · Polisen rapporterar en ny händelse i Uppsala. Tryck för att läsa mer.');
+    expect(message.url).toBe('/handelse/e1');
     expect(message.incidentId).toBe('e1');
   });
 
@@ -216,7 +216,7 @@ describe('Mina platser', () => {
     const base = { title: '14 november, Inbrott, Stockholm', area: 'Stockholm', type: 'police', risk: 'medium', original_type: 'Inbrott' };
     const one = buildPushMessage([{ id: 'e1', time: '2026-11-14T13:05:00Z', ...base, near: { label: 'Hem', km: 0.6 } }]);
     expect(one.title).toBe('🚨 Inbrott · 600 m från Hem');
-    expect(one.body).toBe('Kl. 14:05 · Polisen rapporterar en ny händelse i Stockholm. Tryck för att se den på kartan.');
+    expect(one.body).toBe('Kl. 14:05 · Polisen rapporterar en ny händelse i Stockholm. Tryck för att läsa mer.');
     const two = buildPushMessage([
       { id: 'e1', time: '2026-11-14T13:05:00Z', ...base, near: { label: 'Hem', km: null } },
       { id: 'e2', time: '2026-11-14T12:00:00Z', ...base, area: 'Solna' },

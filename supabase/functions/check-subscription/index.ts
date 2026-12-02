@@ -1,7 +1,7 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import Stripe from "https://esm.sh/stripe@18.5.0";
 import { createClient, type AuthError, type User } from "npm:@supabase/supabase-js@2.97.0";
-import { appleProUntil, hadPro, isBlackWeek, isFreePremiumEmail, proUntilActive, proUntilFor, rememberProStatus } from "../_shared/premium.ts";
+import { appleProUntil, hadPro, hasTrial, isBlackWeek, isFreePremiumEmail, proUntilActive, proUntilFor, rememberProStatus } from "../_shared/premium.ts";
 import { syncNewsletterContact } from "../_shared/newsletter.ts";
 
 const corsHeaders = {
@@ -213,7 +213,8 @@ serve(async (req) => {
     // During Black Week everyone without a subscription now may start with the free trial, those
     // who had Pro before too (create-checkout gives it the same way); first_trial says whether they
     // never had Pro, which is what the App Store's own trial goes by
-    const trialEligible = isBlackWeek() ? !hasActiveSub : !usedTrial;
+    // No trial outside offers (planFacts hasTrial): Pro for free comes only from inviting friends
+    const trialEligible = !hasTrial() ? false : isBlackWeek() ? !hasActiveSub : !usedTrial;
     if (!hasActiveSub && proUntilActive(stored, Date.now())) return proResponse(supabaseClient, user.id, stored, trialEligible, !usedTrial);
 
     return new Response(

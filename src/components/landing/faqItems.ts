@@ -3,6 +3,7 @@
 // cancellation from Villkor, stored data from Sekretesspolicy.
 
 import { FREE_PLAN_HAS_ADS, PRICES, TRIAL_DAYS } from '@/components/account/plans';
+import { INVITE_DAYS } from '@/lib/invite';
 import { APP_STORE_URL } from '@/lib/appStoreLink';
 
 export const CONTACT_EMAIL = 'kontakt@crimealert.se';
@@ -44,7 +45,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     a: [
       `Pro kostar ${monthly.price} i månaden eller ${yearly.price} om året. ` +
         'Då ser du Polisens händelser och får notiser direkt, läser hela beskrivningen av varje händelse och ' + (FREE_PLAN_HAS_ADS ? 'slipper reklam. ' : 'följer statistiken 60 dagar bakåt. ') +
-        `Har du aldrig haft Pro kan du prova gratis i ${TRIAL_DAYS} dagar. `,
+        (TRIAL_DAYS > 0 ? `Har du aldrig haft Pro kan du prova gratis i ${TRIAL_DAYS} dagar. ` : `Bjuder du in vänner får du ${INVITE_DAYS} dagar Pro gratis för varje vän som skapar ett konto. `),
       { to: '/prisplan', label: 'Jämför Gratis och Pro' },
       '.',
     ],

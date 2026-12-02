@@ -312,6 +312,22 @@ function content(kind: LifecycleKind, ctx: EmailContext): Content {
   }
   if (kind === 'day7') {
     const days = trialDays(ctx.now);
+    // Outside offers Pro has no trial: free Pro comes only from inviting friends
+    if (days <= 0) {
+      return {
+        subject: 'Se allt, direkt när det händer',
+        preheader: 'Händelserna direkt, hela beskrivningen och Fråga AI utan gräns.',
+        kicker: 'CrimeAlert Pro',
+        title: 'Se allt, direkt när det händer',
+        blocks: [
+          { p: 'Du har haft CrimeAlert i en vecka. Med Pro får du hela bilden:' },
+          { checks: EMAIL_PRO_FEATURES },
+          { p: `Pro kostar <strong>${MONTHLY_KR} kr i månaden</strong> eller <strong>${YEARLY_KR} kr om året</strong>. Du avslutar när du vill.` },
+        ],
+        cta: { label: 'Skaffa Pro', href: url('/prisplan', kind) },
+        after: [inviteAsk(kind, 'Vill du ha Pro gratis? Bjud in vänner.')],
+      };
+    }
     return {
       subject: `Prova Pro gratis i ${days} dagar`,
       preheader: 'Händelserna direkt, hela beskrivningen och Fråga AI utan gräns.',
