@@ -11,6 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Download, Loader2, Mail, ShieldAlert, Users } from "lucide-react";
 import { toast } from "sonner";
 import DashboardPanel from "@/components/admin/DashboardPanel";
+import DailyStatsPanel from "@/components/admin/DailyStatsPanel";
 import FeedbackPanel from "@/components/admin/FeedbackPanel";
 import HealthPanel from "@/components/admin/HealthPanel";
 import ModerationPanel from "@/components/admin/ModerationPanel";
@@ -126,6 +127,7 @@ export default function Admin() {
       <Header />
       <main className="flex-1 container mx-auto px-4 py-8 max-w-5xl space-y-6">
         <DashboardPanel />
+        <DailyStatsPanel />
         <PremiumInterestPanel />
         <FeedbackPanel />
         <PendingReports />
