@@ -54,10 +54,8 @@ const PER_MONTH: Record<string, number> = { day: 365 / 12, week: 52 / 12, month:
 
 const STRIPE_STATES: Record<string, State> = { active: 'paying', trialing: 'trial', past_due: 'past_due' };
 
-/** A Stripe subscription as revenue, or null when it brings in nothing (cancelled, unpaid, incomplete) */
-export function fromStripe(sub: StripeSubLike): RevenueSub | null {
-  const state = STRIPE_STATES[sub.status];
-  if (!state) return null;
+/** What a Stripe subscription brings in per month while paid, after lasting discounts, in öre; any status */
+export function stripeMonthlyMinor(sub: StripeSubLike): { monthlyMinor: number; plan: RevenueSub['plan']; currency: string } {
   let monthly = 0;
   let plan: RevenueSub['plan'] = 'other';
   for (const item of sub.items.data) {
@@ -77,12 +75,24 @@ export function fromStripe(sub: StripeSubLike): RevenueSub | null {
     if (coupon.percent_off) monthly *= 1 - coupon.percent_off / 100;
     else if (coupon.amount_off && interval) monthly -= (coupon.amount_off * (PER_MONTH[interval.interval] ?? 0)) / (interval.interval_count || 1);
   }
+  return {
+    monthlyMinor: Math.max(0, Math.round(monthly)),
+    plan,
+    currency: (sub.currency ?? sub.items.data[0]?.price.currency ?? 'sek').toLowerCase(),
+  };
+}
+
+/** A Stripe subscription as revenue, or null when it brings in nothing (cancelled, unpaid, incomplete) */
+export function fromStripe(sub: StripeSubLike): RevenueSub | null {
+  const state = STRIPE_STATES[sub.status];
+  if (!state) return null;
+  const { monthlyMinor, plan, currency } = stripeMonthlyMinor(sub);
   const started = sub.start_date ?? sub.created ?? null;
   return {
     source: 'stripe',
     plan,
-    monthlyMinor: Math.max(0, Math.round(monthly)),
-    currency: (sub.currency ?? sub.items.data[0]?.price.currency ?? 'sek').toLowerCase(),
+    monthlyMinor,
+    currency,
     state,
     ending: Boolean(sub.cancel_at_period_end || sub.cancel_at),
     startedAt: started ? new Date(started * 1000).toISOString() : null,
