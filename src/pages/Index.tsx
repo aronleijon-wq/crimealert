@@ -9,6 +9,7 @@ import StatsBar from '@/components/StatsBar';
 import MapView from '@/components/MapView';
 import IncidentCard from '@/components/IncidentCard';
 import MobileSignupBar from '@/components/MobileSignupBar';
+import SetupNudge from '@/components/SetupNudge';
 
 
 import { KOMMUN_COORDINATES } from '@/data/kommuner';
@@ -540,6 +541,7 @@ const Index = () => {
       {/* The app has its welcome and tabs instead */}
       {!isLoggedIn && !isNativeApp() && <div className="h-[calc(3.6rem+env(safe-area-inset-bottom,0px))] shrink-0 md:hidden" aria-hidden />}
       {!isLoggedIn && !isNativeApp() && <MobileSignupBar />}
+      {isLoggedIn && !isNativeApp() && <SetupNudge variant="bar" />}
       
     </div>);
 
