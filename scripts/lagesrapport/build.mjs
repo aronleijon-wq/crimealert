@@ -1,56 +1,27 @@
 // Lägesrapport as a PDF: one kommun, one month, from the JSON that rapport.sql gives.
 //   node --experimental-strip-types scripts/lagesrapport/build.mjs rapport.json rapport.pdf
 // Writes rapport.html next to the PDF too, to look at in a browser.
-import { readFileSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
+import { writeFileSync } from 'node:fs';
 import { THEMES } from '../../supabase/functions/_shared/themes.ts';
 import { KOMMUN_POPULATION, POPULATION_YEAR } from '../../supabase/functions/_shared/data/population.ts';
+import { C, DAYS, DAYS_SHORT, MONTHS, districtFinder, esc, fmt, fmt1, isoWeek, list, lower, readCell, toPdf } from './common.mjs';
 
 const [input, output = 'rapport.pdf'] = process.argv.slice(2);
 if (!input) {
   console.error('Användning: node --experimental-strip-types scripts/lagesrapport/build.mjs rapport.json rapport.pdf');
   process.exit(1);
 }
-const raw = JSON.parse(readFileSync(input, 'utf8'));
-const data = raw.rapport ?? (Array.isArray(raw) ? raw[0].rapport : raw);
+const data = readCell(input, 'rapport');
 const K = data.kommun;
+const districtOf = districtFinder(K);
 const SWEDEN = Object.values(KOMMUN_POPULATION).reduce((a, b) => a + b, 0);
 const pop = (k) => KOMMUN_POPULATION[k];
 
-// Named parts of a city, from the site's district list (src/data/districts.json). Events with a
-// street or district go to the nearest one within NEAR_KM; kvarter names are too small to say much.
-const NEAR_KM = 1.3;
-const DISTRICT_NAMES = {
-  'Malmö': ['Möllevången', 'Rosengård', 'Hyllie', 'Limhamn', 'Västra Hamnen', 'Gamla Staden', 'Värnhem', 'Kirseberg', 'Fosie', 'Husie', 'Oxie', 'Bunkeflostrand', 'Lindängen', 'Holma', 'Kroksbäck', 'Seved', 'Södervärn', 'Sofielund', 'Augustenborg', 'Nydala', 'Hermodsdal', 'Kronprinsen', 'Davidshall', 'Triangeln', 'Bellevue', 'Ribersborg', 'Slottsstaden', 'Lorensborg', 'Almhög', 'Persborg', 'Lugnet', 'Rådmansvången', 'Västervång', 'Herrgården', 'Törnrosen', 'Jägersro', 'Kastanjegården', 'Heleneholm', 'Söderkulla', 'Gullviksborg', 'Klagshamn', 'Tygelsjö', 'Bulltofta', 'Inre Hamnen', 'Kulladal', 'Videdal', 'Toftanäs', 'Djupadal', 'Nyhem', 'Segevång', 'Ellstorp', 'Rostorp', 'Ögårdsparken', 'Lönngården', 'Kryddgården', 'Apelgården', 'Östervärn', 'Annelund', 'Hindby', 'Käglinge', 'Stenkällan', 'Fåglavik', 'Mellanhedan', 'Fortuna'],
-};
-const allDistricts = JSON.parse(readFileSync(new URL('../../src/data/districts.json', import.meta.url), 'utf8'))[K] ?? [];
-const wanted = new Set(DISTRICT_NAMES[K] ?? []);
-const districts = allDistricts.filter(([name, , , kind]) => (wanted.size ? wanted.has(name) : kind === 's'));
-
-const km = (a, b, c, d) => {
-  const x = (d - b) * Math.cos(((a + c) / 2) * Math.PI / 180);
-  return Math.hypot(c - a, x) * 111.2;
-};
-const districtOf = (lat, lng) => {
-  let best = null;
-  for (const [name, dlat, dlng] of districts) {
-    const dist = km(lat, lng, dlat, dlng);
-    if (dist <= NEAR_KM && (!best || dist < best.dist)) best = { name, dist };
-  }
-  return best?.name ?? null;
-};
-
 // ---- Numbers ----
-const MONTHS = ['januari', 'februari', 'mars', 'april', 'maj', 'juni', 'juli', 'augusti', 'september', 'oktober', 'november', 'december'];
 const monthName = (m) => MONTHS[Number(m.slice(5, 7)) - 1];
 const monthLong = (m) => `${monthName(m)} ${m.slice(0, 4)}`;
-const DAYS = ['måndag', 'tisdag', 'onsdag', 'torsdag', 'fredag', 'lördag', 'söndag'];
-const DAYS_SHORT = ['mån', 'tis', 'ons', 'tor', 'fre', 'lör', 'sön'];
-const fmt = (n) => Math.round(n).toLocaleString('sv-SE');
-const fmt1 = (n) => n.toLocaleString('sv-SE', { maximumFractionDigits: 1, minimumFractionDigits: 1 });
 const pct = (now, before) => (before ? Math.round(((now - before) / before) * 100) : null);
 const signed = (p) => (p === null ? '–' : `${p > 0 ? '+' : p < 0 ? '−' : ''}${Math.abs(p)} %`);
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const daysIn = (m) => new Date(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0).getDate();
 
 const themeId = (cat) => THEMES.find((t) => t.match.test(cat))?.id ?? null;
@@ -91,12 +62,6 @@ const risers = cats
 
 // Weekly trend for the kommun
 const weeks = (data.weeks ?? []).filter((r) => r.kommun === K).sort((a, b) => a.w.localeCompare(b.w));
-const isoWeek = (iso) => {
-  const d = new Date(`${iso}T12:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + 3 - ((d.getUTCDay() + 6) % 7));
-  const first = new Date(Date.UTC(d.getUTCFullYear(), 0, 4));
-  return 1 + Math.round(((d - first) / 86400000 - 3 + ((first.getUTCDay() + 6) % 7)) / 7);
-};
 // A week still running when the month ends is left out of the trend
 const monthEnd = new Date(Date.UTC(Number(M.slice(0, 4)), Number(M.slice(5, 7)), 1));
 const fullWeeks = weeks.filter((w) => new Date(`${w.w}T00:00:00Z`).getTime() + 7 * 86400000 <= monthEnd.getTime());
@@ -154,8 +119,6 @@ const serious = data.serious ?? [];
 const shootings = sum(months, (r) => r.kommun === K && r.m === M && ['skjutning', 'sprangning'].includes(themeId(r.cat)));
 
 // ---- Sentences ----
-const lower = (s) => s.charAt(0).toLocaleLowerCase('sv-SE') + s.slice(1);
-const list = (xs) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} och ${xs.at(-1)}`);
 const ratio = rate / rateSweden;
 const summary = [
   `Polisen rapporterade ${fmt(total)} händelser i ${K} i ${monthName(M)}.`,
@@ -172,7 +135,6 @@ const summary = [
 ].filter(Boolean);
 
 // ---- Charts (inline SVG) ----
-const C = { ink: '#1b1f24', muted: '#5f6670', faint: '#9aa1ab', grid: '#e7e9ec', now: '#257de0', before: '#c3c8cf', accent: '#c2410c' };
 
 function weeklyChart(rows) {
   const w = 680, h = 190, left = 36, bottom = 26, top = 18;
@@ -363,16 +325,5 @@ ${hasClock ? `<section class="block">
 const htmlPath = output.replace(/\.pdf$/i, '') + '.html';
 writeFileSync(htmlPath, html);
 
-const require = createRequire(import.meta.url);
-let playwright;
-try { playwright = require('playwright'); } catch { playwright = require('/opt/node22/lib/node_modules/playwright'); }
-const browser = await playwright.chromium.launch();
-const page = await browser.newPage();
-await page.setContent(html, { waitUntil: 'load' });
-await page.pdf({
-  path: output, format: 'A4', printBackground: true, preferCSSPageSize: true,
-  displayHeaderFooter: true, headerTemplate: '<span></span>',
-  footerTemplate: `<div style="font-size:7.5pt;color:#9aa1ab;width:100%;padding:0 15mm;display:flex;justify-content:space-between"><span>CrimeAlert · Lägesrapport ${esc(K)} ${monthLong(M)}</span><span><span class="pageNumber"></span> / <span class="totalPages"></span></span></div>`,
-});
-await browser.close();
+await toPdf(html, output, `CrimeAlert · Lägesrapport ${K} ${monthLong(M)}`);
 console.log(`Klar: ${output} och ${htmlPath}`);
