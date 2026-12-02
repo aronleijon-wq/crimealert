@@ -89,15 +89,14 @@ describe('plan texts match the code', () => {
     expect(PRO_FEATURES[0].text).toContain('15 minuters');
   });
 
-  it('gives the same trial as create-checkout: a month during Black Week, then none', async () => {
+  it('gives the same trial as create-checkout: a month during Black Week, then a week', async () => {
     const server = await import('../../../supabase/functions/_shared/premium');
     const client = await import('./plans');
     for (const at of ['2026-11-23T12:00:00+01:00', '2026-11-30T23:59:00+01:00', '2026-12-01T00:00:00+01:00', '2027-02-01T12:00:00+01:00']) {
       expect(client.trialDays(Date.parse(at))).toBe(server.trialDays(Date.parse(at)));
     }
     expect(server.trialDays(Date.parse('2026-11-30T23:59:00+01:00'))).toBe(30);
-    expect(server.trialDays(Date.parse('2026-12-01T00:00:00+01:00'))).toBe(0);
-    expect(server.hasTrial(Date.parse('2026-12-01T00:00:00+01:00'))).toBe(false);
+    expect(server.trialDays(Date.parse('2026-12-01T00:00:00+01:00'))).toBe(7);
     expect(TRIAL_DAYS).toBe(client.trialDays());
   });
 

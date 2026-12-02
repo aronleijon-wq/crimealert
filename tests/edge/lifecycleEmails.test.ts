@@ -68,14 +68,9 @@ describe('the e-mails', () => {
 
   it('offers the trial that is on, at the real prices', () => {
     expect(trialDays(Date.parse('2026-11-29T12:00:00Z'))).toBe(30);
-    // Outside offers Pro has no trial: the day 7 e-mail sells Pro, and free Pro by inviting friends
     const mail = lifecycleEmail('day7', base);
-    expect(mail.subject).toBe('Se allt, direkt när det händer');
+    expect(mail.subject).toBe('Prova Pro gratis i 7 dagar');
     expect(mail.text).toContain('19 kr i månaden');
-    expect(mail.text).not.toMatch(/provperiod|Prova Pro gratis/i);
-    expect(mail.text).toContain('Vill du ha Pro gratis? Bjud in vänner.');
-    // While an offer gives a trial, it says so
-    expect(lifecycleEmail('day7', { ...base, now: Date.parse('2026-11-29T12:00:00Z') }).subject).toBe('Prova Pro gratis i 30 dagar');
   });
 
   it('always has the way out', () => {
@@ -98,7 +93,7 @@ describe('the e-mails follow the plans', () => {
     const mail = lifecycleEmail('day7', { now: NOW, unsubscribeUrl: 'https://x.test/u', week: null });
     expect(mail.text).toContain(`${facts.MONTHLY_KR} kr i månaden`);
     expect(mail.text).toContain(`${facts.YEARLY_KR} kr om året`);
-    expect(mail.subject).toBe(facts.hasTrial(NOW) ? `Prova Pro gratis i ${facts.trialDays(NOW)} dagar` : 'Se allt, direkt när det händer');
+    expect(mail.subject).toBe(`Prova Pro gratis i ${facts.trialDays(NOW)} dagar`);
     for (const key of ['live', 'push', 'description', 'analysis'] as const) {
       expect(mail.text).toContain(facts.PRO_FEATURE_TEXTS.find((f) => f.key === key)!.text);
     }
@@ -176,7 +171,7 @@ describe('Pro for inviting friends in the e-mails', () => {
       expect(mail.text).toContain(`får du ${facts.INVITE_DAYS} dagar Pro gratis, upp till ${facts.INVITE_DAYS * facts.INVITE_MAX_FRIENDS} dagar`);
       expect(mail.html).toContain(`/bjud-in?utm_source=mejl&utm_campaign=${kind}`);
     }
-    expect(lifecycleEmail('day7', ctx).text).toContain('Vill du ha Pro gratis? Bjud in vänner.');
+    expect(lifecycleEmail('day7', ctx).text).toContain('Vill du inte betala? Bjud in vänner.');
     expect(lifecycleEmail('pro_welcome', ctx).text).not.toContain('Hämta din länk');
     // A small line at the end of the week in your kommun
     const week = { kommun: 'Nacka', slug: 'nacka', thisWeek: 12, lastWeek: 10, top: { name: 'Inbrott', count: 4 } };

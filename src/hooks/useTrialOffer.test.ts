@@ -10,10 +10,9 @@ const DECEMBER = Date.parse('2026-12-05T10:00:00+01:00');
 const offer = (now: number) => renderHook(() => useTrialOffer(now)).result.current;
 
 describe('the free trial offer', () => {
-  it('shows to those signed out while a trial is offered, and never after (Pro has no trial)', () => {
+  it('shows to those signed out', () => {
     auth.user = null;
-    expect(offer(BLACK_WEEK)).toBe(true);
-    expect(offer(DECEMBER)).toBe(false);
+    expect(offer(DECEMBER)).toBe(true);
   });
 
   it('shows at once during Black Week while the account is checked, so the text never changes', () => {
@@ -27,7 +26,6 @@ describe('the free trial offer', () => {
     auth.subscription = { trialEligible: false };
     expect(offer(BLACK_WEEK)).toBe(false);
     auth.subscription = { trialEligible: true };
-    expect(offer(BLACK_WEEK)).toBe(true);
-    expect(offer(DECEMBER)).toBe(false);
+    expect(offer(DECEMBER)).toBe(true);
   });
 });

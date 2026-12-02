@@ -63,10 +63,10 @@ const Villkor = () => {
                 avsluta din prenumeration via ditt konto. Återbetalning sker enligt gällande konsumentlagstiftning.
               </p>
               <p className="mt-2">
-                Pro har ingen gratis provperiod, utom under tidsbegränsade erbjudanden. Då registreras kortet när
+                Den som aldrig haft Pro kan börja med en gratis provperiod på 7 dagar. Kortet registreras när
                 provperioden startar och den första betalningen dras när den slutar. Avslutar du prenumerationen
-                under provperioden dras ingenting. Pro kan också fås gratis under en begränsad tid genom att bjuda
-                in vänner.
+                under provperioden dras ingenting. Provperioden gäller en gång per person. Pro kan också fås gratis
+                under en begränsad tid genom att bjuda in vänner.
               </p>
               <p className="mt-2">
                 I iPhone-appen köps Pro som prenumeration via App Store. Betalning, förnyelse, provperiod och avslut

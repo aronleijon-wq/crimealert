@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
+import { TRIAL_DAYS } from '@/components/account/plans';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import type { Incident } from '@/data/mockIncidents';
@@ -57,10 +58,10 @@ describe('Landing page', () => {
     expect(within(hero).getByRole('link', { name: /Öppna livekartan/ })).toHaveAttribute('href', '/karta');
   });
 
-  it('offers no free Pro trial above the headline: Pro has none outside offers', async () => {
+  it('offers the free Pro trial above the headline', async () => {
     await renderLanding();
     const hero = screen.getByRole('heading', { level: 1 }).closest('section')!;
-    expect(within(hero).queryByRole('link', { name: /Prova gratis/ })).toBeNull();
+    expect(within(hero).getByRole('link', { name: new RegExp(`Prova gratis i ${TRIAL_DAYS} dagar`) })).toHaveAttribute('href', '/prisplan');
   });
 
   it('answers common questions, with links to the right pages', async () => {
