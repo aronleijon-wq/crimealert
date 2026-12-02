@@ -25,11 +25,8 @@ export const PRO_BETTER_PER_DAY = 3;
 export const INVITE_DAYS = 7;
 export const INVITE_MAX_FRIENDS = 8;
 
-/**
- * Days of Pro a first-time subscriber gets before the first payment, outside offers: none. Pro for
- * free comes only from inviting friends (INVITE_DAYS); the free trial is kept for Premium.
- */
-export const NORMAL_TRIAL_DAYS = 0;
+/** Days of Pro a first-time subscriber gets before the first payment, usually (0 turns the trial off) */
+export const NORMAL_TRIAL_DAYS = 7;
 /** During Black Week, through 30 November 2026 (Swedish time), a month instead */
 export const BLACK_WEEK_TRIAL_DAYS = 30;
 export const BLACK_WEEK_ENDS = Date.parse('2026-12-01T00:00:00+01:00');
@@ -61,7 +58,7 @@ export const NO_ADS_FEATURE = { key: 'noAds' as const, text: 'Ingen reklam', sho
 
 /** Premium, coming (Prisplan and the app's Pro page show it with "Anmäl intresse"): planned price and what it adds to Pro */
 export const PREMIUM_MONTHLY_KR = 39;
-/** Premium starts with a free trial, the only plan that has one */
+/** Premium starts with a free trial too */
 export const PREMIUM_TRIAL_DAYS = 7;
 export const PREMIUM_FEATURE_TEXTS: string[] = [
   'Alla anmälda brott, inte bara Polisens publicerade händelser (dygnslistorna)',
