@@ -13,12 +13,18 @@ Exempelrapport: [sakerhet-exempel.pdf](sakerhet-exempel.pdf) (Malmö, november 2
 | **Nattmönster** | Hur stor del som händer klockan 22–06, per typ och per stadsdel. | Ja, i rapporten |
 | **Inbrottsserier** | Minst 3 inbrott inom 1 km på 7 dagar, och minst 3 gånger fler än vanligt där. Märks "Kan pågå" om den fortsatte till månadens slut. | Ja, i rapporten |
 | **Era områden** | Allt som hänt runt kundens egna objekt, med den radie de väljer. | Ja, i rapporten |
-| **Larm i realtid** | Notis i appen när Polisen publicerar något nära en vald plats. Typ av händelse och tysta timmar går att välja. | Ja, i appen (Pro) |
+| **Notiser** | Notis i appen när Polisen rapporterar något nära en vald plats. Typ av händelse och tysta timmar går att välja. Rapporten visar hur snabbt de kom. | Ja, i appen (Pro) |
 | **Serievarning samma dag** | Notis när en ny inbrottsserie börjar i deras område. | Nej, måste byggas |
 | **Flera konton under ett företag** | Ett företag med många väktare. | Nej, idag ges Pro konto för konto |
 | **Rapport med deras logga** | Att lämna till sina egna kunder. | Nej, måste byggas |
 
-Var ärlig om realtid: CrimeAlert är snabbt efter att Polisen publicerat, men Polisen publicerar ofta en timme eller mer efter händelsen. Rapporten visar båda tiderna.
+Sälj inte notiserna som larm. Uppmätt för hela Sverige i november 2026 (2 160 händelser), från tiden i Polisens rubrik tills CrimeAlert hade händelsen:
+
+- en fjärdedel inom 7 minuter
+- hälften inom 51 minuter
+- en tiondel efter mer än 7,5 timmar
+
+Det beror på när Polisen publicerar, inte på CrimeAlert. Polisens samtal i realtid går inte att få: det är sekretess. Sälj analysen (var, när, serier) och se notiserna som ett sätt att hålla koll.
 
 ## 2. Vem vi säljer till först
 
@@ -59,7 +65,7 @@ Per månad, utan moms, med avtal på 12 månader.
 
 | Paket | Innehåll | Pris |
 |---|---|---|
-| **Bevakning** | Månadsrapport för en kommun. Upp till 10 egna områden i rapporten. Pro för 5 konton (larm i realtid). | 1 990 kr |
+| **Bevakning** | Månadsrapport för en kommun. Upp till 10 egna områden i rapporten. Pro för 5 konton (notiser i appen). | 1 990 kr |
 | **Bevakning Plus** | Upp till 3 kommuner. Upp till 30 egna områden. Pro för 20 konton. Händelserna som fil. | 4 900 kr |
 | **Partner** | Upp till 10 kommuner. Rapporter med er logga att ge era kunder. Serievarning samma dag. Pro för 50 konton. | 11 900 kr |
 

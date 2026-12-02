@@ -56,12 +56,11 @@ SELECT json_build_object(
   'made', to_char(now() AT TIME ZONE 'Europe/Stockholm', 'YYYY-MM-DD HH24:MI'),
   'zones', (SELECT coalesce(json_agg(json_build_object('name', name, 'lat', lat, 'lng', lng, 'km', km)), '[]') FROM z),
   -- one row per event: when it happened, Polisen's category, the place rounded to about 100 m,
-  -- and minutes from the event to Polisen's publication and from there to CrimeAlert
+  -- and minutes from the event (the time in Polisen's title) until CrimeAlert had it
   'events', (SELECT coalesce(json_agg(x ORDER BY x.t), '[]') FROM (
       SELECT to_char(lt, 'YYYY-MM-DD HH24:MI') AS t, clock_known AS c, cat,
              CASE WHEN location_precision IN ('street', 'district') THEN round(lat::numeric, 3) END AS lat,
              CASE WHEN location_precision IN ('street', 'district') THEN round(lng::numeric, 3) END AS lng,
-             CASE WHEN clock_known THEN round(extract(epoch FROM ((time AT TIME ZONE 'Europe/Stockholm') - lt)) / 60) END AS pol,
-             round(extract(epoch FROM (created_at - time)) / 60) AS us
+             CASE WHEN clock_known THEN round(extract(epoch FROM ((created_at AT TIME ZONE 'Europe/Stockholm') - lt)) / 60) END AS wait
       FROM ek, p WHERE lt >= p.prev_start AND lt < p.m_end) x)
 ) AS rapport;

@@ -42,17 +42,24 @@ const KINDS = [
 const near = ([lat, lng], km) => [lat + ((rnd() - 0.5) * 2 * km) / 111.2, lng + ((rnd() - 0.5) * 2 * km) / 63];
 const pad = (n) => String(n).padStart(2, '0');
 const events = [];
+// Minutes from the event until CrimeAlert had it, spread as in real data (November 2026:
+// a quarter within 7 minutes, half within 51, a tenth after more than 7 hours)
+const WAIT_POINTS = [[0, 1], [0.25, 7], [0.5, 51], [0.9, 455], [1, 1440]];
+const wait = () => {
+  const r = rnd();
+  const i = WAIT_POINTS.findIndex(([q]) => q >= r);
+  const [q0, m0] = WAIT_POINTS[Math.max(i - 1, 0)], [q1, m1] = WAIT_POINTS[i];
+  return Math.round(Math.exp(Math.log(m0) + ((r - q0) / (q1 - q0 || 1)) * (Math.log(m1) - Math.log(m0))));
+};
 function add(cat, y, m, d, h, min, place) {
   const precise = place && rnd() < 0.8;
-  const pol = Math.round(20 + rnd() * rnd() * 220);
   events.push({
     t: `${y}-${pad(m)}-${pad(d)} ${pad(h)}:${pad(min)}`,
     c: true,
     cat,
     lat: precise ? Math.round(place[0] * 1000) / 1000 : null,
     lng: precise ? Math.round(place[1] * 1000) / 1000 : null,
-    pol,
-    us: rnd() < 0.9 ? Math.round(1 + rnd() * 4) : Math.round(5 + rnd() * 20),
+    wait: wait(),
   });
 }
 
@@ -76,10 +83,9 @@ for (const s of SERIES) {
     const h = pick([23, 0, 1, 2, 3, 4, 2, 3]);
     const p = near(s.at, s.km);
     const cat = pick(['Inbrott', 'Inbrott', 'Inbrott, försök']);
-    const pol = Math.round(30 + rnd() * 120);
     events.push({
       t: `2026-11-${pad(d)} ${pad(h)}:${pad(Math.floor(rnd() * 60))}`, c: true, cat,
-      lat: Math.round(p[0] * 1000) / 1000, lng: Math.round(p[1] * 1000) / 1000, pol, us: Math.round(1 + rnd() * 3),
+      lat: Math.round(p[0] * 1000) / 1000, lng: Math.round(p[1] * 1000) / 1000, wait: wait(),
     });
   }
 }

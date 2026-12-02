@@ -176,12 +176,11 @@ const median = (xs) => {
   const mid = Math.floor(s.length / 2);
   return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
 };
-// Rows stored long after Polisen published them were filled in afterwards, not fetched as they came
-const usDelays = now.map((e) => Number(e.us)).filter((x) => x >= 0 && x <= 180);
-const polDelays = now.map((e) => Number(e.pol)).filter((x) => x >= 0 && x <= 24 * 60);
-const usMedian = median(usDelays);
-const polMedian = median(polDelays);
-const within5 = share(usDelays.filter((x) => x <= 5).length, usDelays.length);
+// Minutes from the event until CrimeAlert had it; rows stored days later were filled in afterwards
+const waits = now.filter((e) => e.wait !== null && e.wait !== undefined).map((e) => Number(e.wait)).filter((x) => x >= 0 && x < 2 * 24 * 60);
+const waitMedian = median(waits);
+const within15 = share(waits.filter((x) => x <= 15).length, waits.length);
+const within60 = share(waits.filter((x) => x <= 60).length, waits.length);
 const minutes = (n) => (n < 90 ? `${fmt(n)} minuter` : `${(n / 60).toLocaleString('sv-SE', { maximumFractionDigits: 1 })} timmar`);
 
 // ---- Sentences ----
@@ -461,14 +460,15 @@ ${zones.length ? `<section>
 </section>` : ''}
 
 <section class="block">
-  <h2>Larm i realtid</h2>
-  <p class="sub">Så snabbt händelserna kom fram i ${monthName(M)}.</p>
-  <div class="facts">
-    ${polMedian !== null ? `<div><b>${minutes(polMedian)}</b>från händelsen tills Polisen publicerade (median)</div>` : ''}
-    ${usMedian !== null ? `<div><b>${minutes(usMedian)}</b>från Polisen till CrimeAlert (median)</div><div><b>${within5} %</b>inom 5 minuter</div>` : ''}
-  </div>
-  <p>Med CrimeAlert-appen får era väktare och larmoperatörer en notis när Polisen publicerar en händelse nära de platser ni valt. Ni väljer själva radie, vilka typer av händelser som ska ge notis och tider då appen ska vara tyst.</p>
-  <p class="note">CrimeAlert kan inte vara snabbare än Polisen. Tiden från händelsen till Polisens publicering varierar mycket och styrs av Polisen.</p>
+  <h2>Notiser i appen</h2>
+  <p class="sub">Tid från händelsen, enligt Polisens rubrik, tills CrimeAlert hade den, i ${monthName(M)}.</p>
+  ${waitMedian !== null ? `<div class="facts">
+    <div><b>${minutes(waitMedian)}</b>i mitten (median)</div>
+    <div><b>${within15} %</b>inom 15 minuter</div>
+    <div><b>${within60} %</b>inom en timme</div>
+  </div>` : ''}
+  <p>Med CrimeAlert-appen får era väktare en notis när Polisen rapporterar en händelse nära de platser ni valt. Ni väljer själva radie, vilka typer av händelser som ska ge notis och tider då appen ska vara tyst.</p>
+  <p class="note">Notiserna är ingen ersättning för era egna larm. CrimeAlert får händelsen först när Polisen publicerar den, och det styr Polisen. Ibland går det på några minuter, ibland tar det flera timmar.</p>
 </section>
 
 <section class="block">
