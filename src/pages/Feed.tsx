@@ -16,6 +16,7 @@ import { useTrafikverketEvents } from '@/hooks/useTrafikverketEvents';
 import { sourceName } from '@/lib/externalEvents';
 import { buildFeed, filterFeed, groupByDay, type FeedFilter } from '@/lib/feed';
 import FeedNudge from '@/native/FeedNudge';
+import SetupNudge from '@/components/SetupNudge';
 import { pickNudge, readNudges, usageDays } from '@/native/nudges';
 import { recordUse } from '@/native/review';
 
@@ -192,6 +193,8 @@ const Feed = () => {
               })}
             </div>
           </div>
+
+          {user && <SetupNudge variant="card" />}
 
           {policeError && police.length === 0 && (
             <p className="mb-4 rounded-xl border border-[hsl(var(--ca-line))] bg-card p-3 text-xs text-muted-foreground">

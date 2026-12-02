@@ -236,6 +236,8 @@ const Alerts = () => {
     if (!ok) toast({ title: 'Kunde inte spara', description: 'Försök igen om en stund.', variant: 'destructive' });
   };
 
+  // A new account comes here first (components/SetupNudge, FirstSteps)
+  const welcome = new URLSearchParams(window.location.search).has('valkommen');
   const allSet = kommuner.length > 0 && deviceState === 'on';
   const stepsLeft = (kommuner.length > 0 ? 0 : 1) + (deviceState === 'on' ? 0 : 1);
   const latestInSweden = sortedIncidents.slice(0, 6);
@@ -262,6 +264,11 @@ const Alerts = () => {
             <p className="mt-3 max-w-md text-sm leading-relaxed text-[hsl(var(--ca-text-2))]">
               Få veta direkt när något händer där du bor, jobbar eller där dina nära finns.
             </p>
+            {welcome && user && (
+              <p className="mt-3 max-w-md rounded-xl border border-primary/40 bg-primary/10 px-3 py-2 text-sm font-medium text-foreground">
+                Välkommen till CrimeAlert! Välj ditt område och slå på notiser. Det tar en halv minut.
+              </p>
+            )}
           </section>
 
           {authLoading ? (

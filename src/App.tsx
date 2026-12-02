@@ -1,3 +1,4 @@
+import { FirstSteps } from "@/components/SetupNudge";
 import ReturnAfterSignIn from "@/components/ReturnAfterSignIn";
 import WideScreen from "@/components/WideScreen";
 import { Toaster } from "@/components/ui/toaster";
@@ -103,6 +104,7 @@ const App = () => (
         <PageViews />
         <InviteRedeemer />
         <ReturnAfterSignIn />
+        {!isNativeApp() && <FirstSteps />}
         {!isNativeApp() && <WideScreen />}
         {isNativeApp() && <NativeAppBridge />}
         <ErrorBoundary>
