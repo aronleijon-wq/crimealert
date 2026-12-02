@@ -31,6 +31,14 @@ describe('För kommuner och organisationer', () => {
     expect(existsSync(`public${img.getAttribute('src')}`)).toBe(true);
   });
 
+  it('shows the kommunrapport price from planFacts', async () => {
+    const { KOMMUNRAPPORT_MONTHLY_KR, KOMMUNRAPPORT_TERM_MONTHS } = await import('../../supabase/functions/_shared/planFacts');
+    await renderPage();
+    const price = KOMMUNRAPPORT_MONTHLY_KR.toLocaleString('sv-SE').replace(/\s/g, '\\s');
+    expect(screen.getByText(new RegExp(`^Kommunrapport: ${price} kr i månaden$`))).toBeInTheDocument();
+    expect(screen.getByText(new RegExp(`${KOMMUNRAPPORT_TERM_MONTHS} månader i taget. Den första rapporten är gratis`))).toBeInTheDocument();
+  });
+
   it('names the supplier and that no one is identified', async () => {
     await renderPage();
     for (const fact of ['KGV Analysis AB', '559243-8054', 'Karl Gerhards Väg 9, Saltsjöbaden']) expect(screen.getByText(fact)).toBeInTheDocument();

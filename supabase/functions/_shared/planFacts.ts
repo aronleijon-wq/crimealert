@@ -65,3 +65,7 @@ export const PREMIUM_FEATURE_TEXTS: string[] = [
   'Premium-märke i chattarna',
 ];
 
+
+/** Kommunrapport (scripts/lagesrapport/kommun.mjs, shown on /for-kommuner): kronor a month without VAT, a year at a time; the first report is free */
+export const KOMMUNRAPPORT_MONTHLY_KR = 2900;
+export const KOMMUNRAPPORT_TERM_MONTHS = 12;

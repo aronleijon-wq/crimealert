@@ -6,6 +6,7 @@ import { useSEO } from '@/hooks/useSEO';
 import { B2B_MAIL_SUBJECT, OFFER, STEPS } from '@/lib/b2bOffer';
 import { COMPANY, COMPANY_ADDRESS } from '@/lib/company';
 import { FOUNDER } from '@/lib/about';
+import { KOMMUNRAPPORT_MONTHLY_KR, KOMMUNRAPPORT_TERM_MONTHS } from '../../supabase/functions/_shared/planFacts';
 
 const EXAMPLE_PDF = '/exempel/crimealert-lagesrapport-exempel-malmo.pdf';
 const EXAMPLE_IMAGE = '/exempel/crimealert-lagesrapport-exempel.jpg';
@@ -128,7 +129,16 @@ const ForKommuner = () => {
                 </li>
               ))}
             </ol>
-            <p className="mt-6 text-[13px] text-[hsl(var(--ca-text-3))]">Pris enligt offert, efter område och hur ofta rapporterna ska levereras.</p>
+            <div className="mt-8 max-w-2xl border-t border-[hsl(var(--ca-line-strong))] pt-4">
+              <p className="text-[15px] font-semibold text-[hsl(var(--ca-text))]">
+                Kommunrapport: {KOMMUNRAPPORT_MONTHLY_KR.toLocaleString('sv-SE')} kr i månaden
+              </p>
+              <p className={`mt-1.5 ${lead}`}>
+                Varje månad: trygghet per stadsdel, jämförelse med liknande kommuner och förslag till trygghetsarbetet.
+                Pris utan moms, {KOMMUNRAPPORT_TERM_MONTHS} månader i taget. Den första rapporten är gratis.
+              </p>
+              <p className="mt-2 text-[13px] text-[hsl(var(--ca-text-3))]">Andra områden och uppdrag enligt offert.</p>
+            </div>
           </section>
 
           {/* Källor och dataskydd */}

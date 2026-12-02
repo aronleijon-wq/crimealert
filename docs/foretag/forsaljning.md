@@ -44,7 +44,7 @@ Alla priser per månad, utan moms, med avtal på 12 månader.
 |---|---|---|
 | **Bas** | Månadsrapport för en kommun eller ett område | 1 490 kr |
 | **Plus** | Veckorapport och månadsrapport för upp till 3 områden. Data som CSV. | 3 900 kr |
-| **Kommun** | Alla stadsdelar, egna jämförelser, kvartalsgenomgång på video, data via API | 8 900 kr |
+| **Kommunrapport** | Trygghet per stadsdel, jämförelse med liknande kommuner och underlag för trygghetsarbetet, varje månad. Se `docs/kommun/kommunrapport.md`. | Står på /for-kommuner |
 
 **Engångsrapport**, till exempel inför ett evenemang eller ett styrelsemöte: 4 900 kr.
 
