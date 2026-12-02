@@ -28,9 +28,12 @@ const renderHero = async (user: { id: string } | null, trialEligible?: boolean, 
 const trialLink = () => screen.queryByRole('link', { name: new RegExp(`Prova gratis i ${TRIAL_DAYS} dagar`) });
 
 describe('the Pro trial in the hero', () => {
-  it('is offered to visitors who are not signed in', async () => {
-    await renderHero(null);
-    expect(trialLink()).toHaveAttribute('href', '/prisplan');
+  it('is not offered now that Pro has no trial, to visitors or accounts that never had Pro', async () => {
+    const { unmount } = await renderHero(null);
+    expect(screen.queryByRole('link', { name: /Prova gratis/ })).toBeNull();
+    unmount();
+    await renderHero({ id: 'u1' }, true);
+    expect(screen.queryByRole('link', { name: /Prova gratis/ })).toBeNull();
   });
 
   it('is left to the strip at the top of the page during Black Week', async () => {
@@ -38,10 +41,6 @@ describe('the Pro trial in the hero', () => {
     expect(trialLink()).toBeNull();
   });
 
-  it('is offered to accounts that never had Pro', async () => {
-    await renderHero({ id: 'u1' }, true);
-    expect(trialLink()).toBeInTheDocument();
-  });
 
   it('is not offered to accounts that already had Pro, or before that is known', async () => {
     const { unmount } = await renderHero({ id: 'u1' }, false);

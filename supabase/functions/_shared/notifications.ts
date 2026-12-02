@@ -319,7 +319,6 @@ const categoryOf = (event: PushEvent) => {
 
 const iconOf = (event: PushEvent) => TYPE_ICONS[isNotifyType(event.type) ? event.type : 'other'];
 
-/** The notification for one user's new events, newest first: one event opens it on the map. */
 /** The start of Polisen's text for the lock screen: plain words, cut at a word, at most `max` characters */
 export function pushExcerpt(description: string | null | undefined, max = 120): string {
   const text = (description ?? '')
@@ -333,6 +332,7 @@ export function pushExcerpt(description: string | null | undefined, max = 120): 
   return `${(space > max * 0.6 ? cut.slice(0, space) : cut).replace(/[\s,.;:–-]+$/, '')}…`;
 }
 
+/** The notification for one user's new events, newest first: one event opens its own page (/handelse). */
 export function buildPushMessage(events: PushEvent[]): PushMessage {
   const sorted = [...events].sort((a, b) => new Date(b.time).getTime() - new Date(a.time).getTime());
   const first = sorted[0];
@@ -344,8 +344,8 @@ export function buildPushMessage(events: PushEvent[]): PushMessage {
       // Near one of the user's places: the title says which, as that is why it matters
       title: `${iconOf(first)} ${categoryOf(first)} · ${first.near ? placeDistance(first.near) : area}`,
       // What happened, in Polisen's own words, so the lock screen says it without opening the app
-      body: `${time ? `Kl. ${time} · ` : ''}${pushExcerpt(first.description) || `Polisen rapporterar en ny händelse i ${area}. Tryck för att se den på kartan.`}`,
-      url: `/karta?incident=${encodeURIComponent(first.id)}`,
+      body: `${time ? `Kl. ${time} · ` : ''}${pushExcerpt(first.description) || `Polisen rapporterar en ny händelse i ${area}. Tryck för att läsa mer.`}`,
+      url: `/handelse/${encodeURIComponent(first.id)}`,
       tag: `crimealert-incident-${first.id}`,
       incidentId: first.id,
     };

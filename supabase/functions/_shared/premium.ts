@@ -186,9 +186,9 @@ export async function readProStatus(db: ServiceClient, userIds: string[]): Promi
 /** Whether a remembered answer is recent enough to use without asking Stripe. */
 export const isFresh = (row: ProStatusRow, nowMs: number) => nowMs - Date.parse(row.checked_at) < PRO_STATUS_TTL_MS;
 
-// The free trial (planFacts): a week, a month during Black Week
-import { BLACK_WEEK_ENDS, BLACK_WEEK_TRIAL_DAYS, isBlackWeek, NORMAL_TRIAL_DAYS, trialDays } from './planFacts.ts';
-export { BLACK_WEEK_ENDS, BLACK_WEEK_TRIAL_DAYS, isBlackWeek, NORMAL_TRIAL_DAYS, trialDays };
+// The free trial (planFacts): none outside offers, a month during Black Week
+import { BLACK_WEEK_ENDS, BLACK_WEEK_TRIAL_DAYS, hasTrial, isBlackWeek, NORMAL_TRIAL_DAYS, trialDays } from './planFacts.ts';
+export { BLACK_WEEK_ENDS, BLACK_WEEK_TRIAL_DAYS, hasTrial, isBlackWeek, NORMAL_TRIAL_DAYS, trialDays };
 
 // Statuses of a subscription that actually gave Pro; incomplete ones were never paid or started
 const HELD = ['active', 'trialing', 'past_due', 'canceled', 'unpaid', 'paused'];
@@ -205,11 +205,12 @@ export const hasRunningPro = (subs: SubscriptionLike[]) =>
   subs.some((s) => RUNNING.includes(s.status) && PRO_PRODUCT_IDS.includes(productOf(s) ?? ''));
 
 /**
- * Whether an account may start Pro with the free trial: never had Pro, and not on the free list.
+ * Whether an account may start Pro with the free trial: only while one is offered (planFacts
+ * hasTrial), never had Pro, and not on the free list.
  * During Black Week everyone without Pro now may, those who had it before too.
  */
 export async function trialEligible(stripe: StripeLike, email: string, now = Date.now()): Promise<boolean> {
-  if (isFreePremiumEmail(email)) return false;
+  if (!hasTrial(now) || isFreePremiumEmail(email)) return false;
   const blackWeek = isBlackWeek(now);
   const customers = await stripe.customers.list({ email, limit: 10 });
   for (const customer of customers.data) {

@@ -26,6 +26,7 @@ import { parseIncidentTime } from '@/lib/incidentTime';
 import { getDevicePushInfo } from '@/lib/push';
 import { formatTimeAgo } from '@/lib/timeAgo';
 import { incidentTypeIcon } from '@/lib/typeIcons';
+import { eventPath } from '@/lib/share';
 import { watchedKommunFor, type NotifySettings } from '../../supabase/functions/_shared/notifications';
 import { ALL_EXTRAS, ALL_SWEDEN_HINT, DEFAULT_EXTRAS, EXTRA_CHOICES, EXTRAS_FOOTER, allOn, type NotifyExtras } from '../../supabase/functions/_shared/notifyExtras';
 
@@ -69,7 +70,7 @@ const EventRow = ({ incident, highlight }: { incident: Incident; highlight?: boo
   return (
   <li>
     <Link
-      to={`/karta?incident=${encodeURIComponent(incident.id)}`}
+      to={eventPath(incident.id)}
       className={`group flex items-center gap-3 rounded-xl border px-3 py-2.5 transition hover:border-primary/50 ${
         highlight ? 'border-primary/30 bg-primary/5' : 'border-[hsl(var(--ca-line-strong))] bg-card/60'
       }`}
