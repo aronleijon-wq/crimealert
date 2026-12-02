@@ -71,12 +71,15 @@ const rate = per100k(total, pop(K));
 const rateSweden = per100k(countRiket(M), SWEDEN);
 
 // Polisen's categories in the kommun, this month and the one before
+// "Misshandel, grov" and "Trafikolycka, singel" count with their main kind
+const mainKind = (cat) => cat.split(',')[0].trim();
 const byCat = new Map();
 for (const r of months.filter((r) => r.kommun === K)) {
-  const c = byCat.get(r.cat) ?? { cat: r.cat, now: 0, before: 0 };
+  const kind = mainKind(r.cat);
+  const c = byCat.get(kind) ?? { cat: kind, now: 0, before: 0 };
   if (r.m === M) c.now += Number(r.n);
   if (r.m === P) c.before += Number(r.n);
-  byCat.set(r.cat, c);
+  byCat.set(kind, c);
 }
 const cats = [...byCat.values()].sort((a, b) => b.now - a.now);
 const topCats = cats.slice(0, 10);
@@ -98,7 +101,9 @@ const isoWeek = (iso) => {
 const monthEnd = new Date(Date.UTC(Number(M.slice(0, 4)), Number(M.slice(5, 7)), 1));
 const fullWeeks = weeks.filter((w) => new Date(`${w.w}T00:00:00Z`).getTime() + 7 * 86400000 <= monthEnd.getTime());
 
-// Weekday and hour
+// Weekday and hour, only when taken from Polisen's title (rapport.sql): the archive's own time
+// is when Polisen published the event, which piles up in the morning
+const hasClock = data.timeFromTitle === true;
 const clock = Array.from({ length: 7 }, () => Array(24).fill(0));
 for (const r of data.clock ?? []) clock[r.d - 1][r.h] += Number(r.n);
 const byDay = clock.map((row) => row.reduce((a, b) => a + b, 0));
@@ -122,24 +127,26 @@ for (const r of data.points ?? []) {
   const a = areaRows.get(name) ?? { name, now: 0, before: 0, cats: new Map() };
   if (r.m === M) {
     a.now += Number(r.n);
-    a.cats.set(r.cat, (a.cats.get(r.cat) ?? 0) + Number(r.n));
+    a.cats.set(mainKind(r.cat), (a.cats.get(mainKind(r.cat)) ?? 0) + Number(r.n));
   }
   if (r.m === P) a.before += Number(r.n);
   areaRows.set(name, a);
 }
-const areas = [...areaRows.values()].filter((a) => a.now >= 3).sort((a, b) => b.now - a.now).slice(0, 10);
+const areas = [...areaRows.values()].filter((a) => a.now >= 2).sort((a, b) => b.now - a.now).slice(0, 10);
 const areaRisers = [...areaRows.values()]
   .filter((a) => a.now >= 4 && a.now - a.before * scale >= 3)
   .sort((a, b) => (b.now - b.before * scale) - (a.now - a.before * scale))
   .slice(0, 3);
 
 // Comparison per 100 000 inhabitants
-const COMPARE_THEMES = [null, 'misshandel', 'stold', 'inbrott', 'ran', 'hot', 'narkotika', 'skjutning', 'sprangning'];
+const COMPARE_THEMES = [null, 'misshandel', 'stold', 'inbrott', 'ran', 'narkotika', 'rattfylleri', 'brand', 'trafik'];
+// Fewer events than this say little per inhabitant: shown in grey, never coloured
+const FEW = 3;
 const themeLabel = (id) => (id ? THEMES.find((t) => t.id === id).label : 'Alla händelser');
 const places = [K, ...(data.compare ?? [])];
 const compareRows = COMPARE_THEMES.map((theme) => ({
   label: themeLabel(theme),
-  cells: places.map((k) => per100k(count(k, M, theme), pop(k))),
+  cells: places.map((k) => ({ n: count(k, M, theme), rate: per100k(count(k, M, theme), pop(k)) })),
   sweden: per100k(countRiket(M, theme), SWEDEN),
 }));
 
@@ -160,7 +167,7 @@ const summary = [
     : ratio <= 0.9 ? `Per invånare är det färre än i hela Sverige.` : `Per invånare är det ungefär som i hela Sverige.`,
   `Vanligast var ${list(topCats.slice(0, 3).map((c) => lower(c.cat)))}.`,
   risers.length ? `Mest ökade ${list(risers.map((c) => lower(c.cat)))}.` : '',
-  `Flest händelser kom på ${list(topDays.map((d) => DAYS[d.i] + 'ar'))}, och klockan ${peak.from}–${(peak.from + 4) % 24} var den mest händelserika tiden på dygnet.`,
+  hasClock ? `Flest händelser kom på ${list(topDays.map((d) => DAYS[d.i] + 'ar'))}, och klockan ${peak.from}–${(peak.from + 4) % 24} var den mest händelserika tiden på dygnet.` : '',
   areas.length ? `Av händelserna med känd plats skedde flest i ${list(areas.slice(0, 2).map((a) => a.name))}.` : '',
 ].filter(Boolean);
 
@@ -195,7 +202,8 @@ function categoryChart(rows) {
     const y = i * rowH;
     const len = (barW * r.now) / max;
     const prevX = labelW + (barW * r.before * scale) / max;
-    const p = pct(r.now, r.before * scale);
+    // A change between a handful of events says nothing
+    const p = r.now + r.before >= 10 ? pct(r.now, r.before * scale) : null;
     return `<text x="0" y="${y + 16}" class="lbl">${esc(r.cat)}</text>
       <rect x="${labelW}" y="${y + 5}" width="${Math.max(len, 2)}" height="14" rx="3" fill="${C.now}"/>
       <line x1="${prevX}" x2="${prevX}" y1="${y + 2}" y2="${y + 22}" stroke="${C.ink}" stroke-width="2"/>
@@ -260,6 +268,7 @@ const html = `<!doctype html>
   td.me { font-weight: 700; }
   td.hi { background: #fde7dc; }
   td.lo { background: #e3f0fb; }
+  td.few { color: ${C.faint}; font-weight: 400; }
   .two { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
   .list { margin: 0; padding: 0; list-style: none; font-size: 9.5pt; }
   .list li { padding: 4px 0; border-bottom: 1px solid ${C.grid}; }
@@ -297,19 +306,20 @@ const html = `<!doctype html>
   ${categoryChart(topCats)}
 </section>
 
-<section class="block">
+${hasClock ? `<section class="block">
   <h2>När det händer</h2>
   <p class="sub">Händelser per veckodag och timme i ${monthName(M)}. Mörkare ruta betyder fler händelser.</p>
   ${heatmap()}
   <p class="note">Flest händelser: ${esc(list(topDays.map((d) => DAYS[d.i] + 'ar')))}, klockan ${peak.from}–${(peak.from + 4) % 24} (${clockTotal ? Math.round((peak.n / clockTotal) * 100) : 0} procent av alla händelser).</p>
-</section>
+</section>` : ''}
 
 <section class="block">
   <h2>Jämfört med liknande kommuner</h2>
-  <p class="sub">Händelser per 100 000 invånare i ${monthName(M)}. Rött är minst 25 procent över riket, blått minst 20 procent under.</p>
+  <p class="sub">Händelser per 100 000 invånare i ${monthName(M)}. Rött är minst 25 procent över riket, blått minst 20 procent under. Grå siffror bygger på färre än ${FEW} händelser.</p>
   <table>
     <tr><th>Typ</th>${places.map((k) => `<th>${esc(k)}</th>`).join('')}<th>Riket</th></tr>
-    ${compareRows.map((r) => `<tr><td>${esc(r.label)}</td>${r.cells.map((v, i) => `<td class="${i === 0 ? 'me ' : ''}${heat(v, r.sweden)}">${v < 10 ? fmt1(v) : fmt(v)}</td>`).join('')}<td>${r.sweden < 10 ? fmt1(r.sweden) : fmt(r.sweden)}</td></tr>`).join('')}
+    <tr><td>Antal händelser</td>${places.map((k, i) => `<td class="${i === 0 ? 'me' : ''}">${fmt(count(k, M))}</td>`).join('')}<td>${fmt(countRiket(M))}</td></tr>
+    ${compareRows.map((r) => `<tr><td>${esc(r.label)}</td>${r.cells.map(({ n, rate: v }, i) => `<td class="${i === 0 ? 'me ' : ''}${n < FEW ? 'few' : heat(v, r.sweden)}">${v < 10 ? fmt1(v) : fmt(v)}</td>`).join('')}<td>${r.sweden < 10 ? fmt1(r.sweden) : fmt(r.sweden)}</td></tr>`).join('')}
   </table>
 </section>
 
@@ -334,8 +344,8 @@ const html = `<!doctype html>
 
 <section class="block">
   <h2>Allvarliga händelser</h2>
-  <p class="sub">Skottlossning, sprängning, mord och rån i ${monthName(M)}, med Polisens rubrik.</p>
-  <ul class="list">${serious.length ? serious.slice(0, 30).map((s) => `<li><span class="when">${esc(s.t.slice(5).replace('-', '/'))}</span>${esc(s.title)}</li>`).join('') : '<li>Inga sådana händelser.</li>'}</ul>
+  <p class="sub">Skottlossningar, sprängningar, mord, mordbränder och rån i ${monthName(M)}, med Polisens rubrik.</p>
+  <ul class="list">${serious.length ? serious.slice(0, 30).map((s) => `<li>${esc(s.title)}</li>`).join('') : '<li>Inga sådana händelser.</li>'}</ul>
   ${serious.length > 30 ? `<p class="note">Och ${serious.length - 30} till.</p>` : ''}
 </section>
 
@@ -344,6 +354,7 @@ const html = `<!doctype html>
   <div class="about note">
     <p>Rapporten bygger på de händelser Polisen publicerar på polisen.se. Det är ett urval: Polisen skriver om det som är akut eller av allmänt intresse, inte om alla anmälda brott. Siffrorna visar därför vad Polisen rapporterat, inte all brottslighet.</p>
     <p>Händelser räknas till ${esc(K)} när Polisen anger kommunen som plats. Polisens dagliga sammanfattningar räknas inte. Invånarantal från SCB (${POPULATION_YEAR}). Stadsdel bestäms av den plats Polisen anger och är ungefärlig.</p>
+    <p>Polisens regioner publicerar olika mycket. Jämför därför kommuner i olika regioner med försiktighet. Förändringar i procent visas bara när det finns minst tio händelser att jämföra.</p>
     <p>Framtagen ${esc(data.made ?? '')} av CrimeAlert. Frågor om rapporten: svara på mejlet den kom med.</p>
   </div>
 </section>
