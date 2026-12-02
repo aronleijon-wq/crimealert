@@ -66,6 +66,8 @@ const Sekretesspolicy = () => {
                   <strong>Användningsdata:</strong> Anonym statistik om hur tjänsten används: antal sidvisningar per dag,
                   sida och typ av enhet (mobil eller dator), hur snabbt sidorna laddar och felmeddelanden när något går
                   fel. Den samlas in utan cookies, kopplas inte till dig eller ditt konto och raderas efter 30 dagar.
+                  Felmeddelanden och laddtider skickas också till Sentry, som hjälper oss hitta buggar. Där sparas
+                  vilken sida felet hände på, webbläsare och enhet, men inga cookies och inget om ditt konto.
                 </li>
                 <li>
                   <strong>Trafikkällor:</strong> Varifrån besöken kommer, till exempel en sökmotor, en AI-tjänst eller en
@@ -140,6 +142,10 @@ const Sekretesspolicy = () => {
                     .
                   </li>
                 )}
+                <li>
+                  <strong>Sentry:</strong> Tar emot felmeddelanden och laddtider så att vi kan rätta fel. Uppgifterna
+                  lagras inom EU och raderas automatiskt efter högst 90 dagar.
+                </li>
                 <li>
                   <strong>Leaflet / OpenStreetMap:</strong> Karttjänst för att visa händelser på kartan.
                 </li>
