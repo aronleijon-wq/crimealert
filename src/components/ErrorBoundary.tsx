@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { reportError } from '@/lib/monitoring';
+import { captureError } from '@/lib/sentry';
 import { reloadFresh } from '@/lib/staleBuild';
 
 /** Instead of a blank page when something breaks: a way back, and a report to us. */
@@ -12,6 +13,7 @@ export default class ErrorBoundary extends Component<{ children: ReactNode }, { 
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     reportError(error, `react${info.componentStack?.split('\n').slice(0, 4).join(' ') ?? ''}`);
+    captureError(error, info.componentStack ?? undefined);
   }
 
   render() {
