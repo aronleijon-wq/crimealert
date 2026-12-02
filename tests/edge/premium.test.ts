@@ -70,11 +70,17 @@ describe('free trial', () => {
     subscriptions: { list: async ({ customer }: { customer: string }) => ({ data: byCustomer[customer] }) },
   });
 
-  it('is for accounts that never had Pro', async () => {
-    expect(await trialEligible(stripe({}), 'ny@example.com')).toBe(true);
+  it('was for accounts that never had Pro, while a trial was offered', async () => {
+    const blackWeek = Date.parse('2026-11-24T12:00:00+01:00');
+    expect(await trialEligible(stripe({}), 'ny@example.com', blackWeek)).toBe(true);
     // A checkout that was never completed doesn't count
-    expect(await trialEligible(stripe({ cus_a: [sub('incomplete_expired', null)] }), 'x@example.com')).toBe(true);
-    expect(await trialEligible(stripe({ cus_a: [sub('active', null, 'prod_other')] }), 'x@example.com')).toBe(true);
+    expect(await trialEligible(stripe({ cus_a: [sub('incomplete_expired', null)] }), 'x@example.com', blackWeek)).toBe(true);
+    expect(await trialEligible(stripe({ cus_a: [sub('active', null, 'prod_other')] }), 'x@example.com', blackWeek)).toBe(true);
+  });
+
+  it('is for no one outside offers: Pro has no trial, free Pro comes from inviting friends', async () => {
+    const december = Date.parse('2026-12-05T12:00:00+01:00');
+    expect(await trialEligible(stripe({}), 'ny@example.com', december)).toBe(false);
   });
 
   it('is used once, also after cancelling', async () => {

@@ -104,8 +104,8 @@ describe('Alerts page', () => {
     state.kommuner = ['Sala', 'Lund'];
     await renderAlerts();
     const mine = screen.getByRole('heading', { name: 'Senaste i dina områden' }).closest('section')!;
-    const links = within(mine).getAllByRole('link').filter((a) => a.getAttribute('href')?.startsWith('/karta'));
-    expect(links.map((a) => a.getAttribute('href'))).toEqual(['/karta?incident=pol-lund']);
+    const links = within(mine).getAllByRole('link').filter((a) => a.getAttribute('href')?.startsWith('/handelse'));
+    expect(links.map((a) => a.getAttribute('href'))).toEqual(['/handelse/pol-lund']);
     expect(screen.getByText('1 händelse senaste dygnet')).toBeInTheDocument();
     expect(screen.getByText('Lugnt senaste dygnet')).toBeInTheDocument();
   });
