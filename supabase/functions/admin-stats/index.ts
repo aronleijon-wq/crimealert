@@ -5,7 +5,8 @@
 // - The Monday schedule ({ mode: "weekly" }, migration 20261202090000_weekly_admin_report) mails the
 //   owner a short summary of last week, once a week, on Mondays in Sweden. An admin can send it to
 //   the owner at once with { mode: "weekly", test: true }.
-// The mail goes to ADMIN_ALERT_EMAIL through Resend (RESEND_API_KEY), as admin-alerts does.
+// The mail goes to CrimeAlert's contact address (kontakt@crimealert.se, as in src/lib/company.ts),
+// or ADMIN_REPORT_EMAIL when that secret is set, through Resend (RESEND_API_KEY).
 import { createClient } from "npm:@supabase/supabase-js@2.97.0";
 import Stripe from "https://esm.sh/stripe@18.5.0";
 import { fetchAppleBilling, type AppStoreKey } from "../_shared/appStore.ts";
@@ -22,6 +23,9 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
 type Db = ReturnType<typeof createClient>;
+
+/** Where the Monday report goes: CrimeAlert's public contact address */
+const REPORT_TO = "kontakt@crimealert.se";
 
 /** When each account was made, and nothing else about it */
 async function accountTimes(db: Db): Promise<number[]> {
@@ -106,9 +110,9 @@ Deno.serve(async (req) => {
     const test = Boolean(body.test);
     if (test && !isAdmin) return json({ error: "Bara för admin" }, 403);
     if (!test && !isMondayInSweden(now)) return json({ sent: false, reason: "not_monday" });
-    const to = Deno.env.get("ADMIN_ALERT_EMAIL");
+    const to = Deno.env.get("ADMIN_REPORT_EMAIL") || REPORT_TO;
     const resendKey = Deno.env.get("RESEND_API_KEY");
-    if (!to || !resendKey) return json({ sent: false, reason: "ADMIN_ALERT_EMAIL eller RESEND_API_KEY saknas" });
+    if (!resendKey) return json({ sent: false, reason: "RESEND_API_KEY saknas" });
     const logKey = `weekly-report:${weekKey(now)}`;
     if (!test) {
       const { data: told } = await db.from("admin_alert_log").select("key").eq("key", logKey).maybeSingle();
