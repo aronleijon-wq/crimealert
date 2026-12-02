@@ -203,7 +203,7 @@ function categoryChart(rows) {
     const len = (barW * r.now) / max;
     const prevX = labelW + (barW * r.before * scale) / max;
     // A change between a handful of events says nothing
-    const p = r.now + r.before >= 10 ? pct(r.now, r.before * scale) : null;
+    const p = r.now + r.before >= 20 ? pct(r.now, r.before * scale) : null;
     return `<text x="0" y="${y + 16}" class="lbl">${esc(r.cat)}</text>
       <rect x="${labelW}" y="${y + 5}" width="${Math.max(len, 2)}" height="14" rx="3" fill="${C.now}"/>
       <line x1="${prevX}" x2="${prevX}" y1="${y + 2}" y2="${y + 22}" stroke="${C.ink}" stroke-width="2"/>
@@ -354,7 +354,7 @@ ${hasClock ? `<section class="block">
   <div class="about note">
     <p>Rapporten bygger på de händelser Polisen publicerar på polisen.se. Det är ett urval: Polisen skriver om det som är akut eller av allmänt intresse, inte om alla anmälda brott. Siffrorna visar därför vad Polisen rapporterat, inte all brottslighet.</p>
     <p>Händelser räknas till ${esc(K)} när Polisen anger kommunen som plats. Polisens dagliga sammanfattningar räknas inte. Invånarantal från SCB (${POPULATION_YEAR}). Stadsdel bestäms av den plats Polisen anger och är ungefärlig.</p>
-    <p>Polisens regioner publicerar olika mycket. Jämför därför kommuner i olika regioner med försiktighet. Förändringar i procent visas bara när det finns minst tio händelser att jämföra.</p>
+    <p>Polisens regioner publicerar olika mycket. Jämför därför kommuner i olika regioner med försiktighet. Förändringar i procent visas bara när det finns minst 20 händelser att jämföra.</p>
     <p>Framtagen ${esc(data.made ?? '')} av CrimeAlert. Frågor om rapporten: svara på mejlet den kom med.</p>
   </div>
 </section>
