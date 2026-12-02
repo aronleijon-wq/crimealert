@@ -1,0 +1,30 @@
+# Lint, types and tests on every pull request to main, so a mistake shows on the PR before it is
+# merged. Lovable keeps bun's lock file, not npm's, so dependencies are installed, not "ci"-ed.
+name: Checks
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install
+        run: npm install --no-audit --no-fund --ignore-scripts
+      - name: Lint
+        run: npx eslint . --quiet
+      - name: Types
+        run: npx tsc --noEmit -p tsconfig.app.json
+      - name: Tests
+        run: npx vitest run --pool=forks --poolOptions.forks.maxForks=2
