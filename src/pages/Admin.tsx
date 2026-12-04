@@ -17,6 +17,7 @@ import HealthPanel from "@/components/admin/HealthPanel";
 import ModerationPanel from "@/components/admin/ModerationPanel";
 import PendingReports from "@/components/admin/PendingReports";
 import PremiumInterestPanel from "@/components/admin/PremiumInterestPanel";
+import ReportedCrimesPanel from "@/components/admin/ReportedCrimesPanel";
 
 export default function Admin() {
   const { user, session, loading: authLoading } = useAuth();
@@ -129,6 +130,7 @@ export default function Admin() {
         <DashboardPanel />
         <DailyStatsPanel />
         <PremiumInterestPanel />
+        <ReportedCrimesPanel />
         <FeedbackPanel />
         <PendingReports />
         <ModerationPanel />
