@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { strToU8, zipSync } from 'fflate';
-import { crimeCategory, isListDate, kommunName, suggestListDate, lanName, listDateFromFileName, parseCrimeTime, parseDygnslista, readXlsxRows } from './reportedCrimes';
+import { crimeCategory, isListDate, kommunName, suggestListDate, lanName, listDateFromFileName, parseCrimeTime, parseDygnslista, parseDygnslistaSheets, readXlsxRows } from './reportedCrimes';
 
 const HEADER = ['Brottskod klartext', 'Län', 'Kommun', 'Brottsdatum tid fr.o.m.', 'Brottsdatum tid t.o.m.'];
 
@@ -80,7 +80,25 @@ describe('reportedCrimes', () => {
     ]);
   });
 
-  it('refuses a file that is not a dygnslista', () => {
-    expect(() => parseDygnslista([['Namn', 'E-post']])).toThrow(/inte ut som en dygnslista/);
+  it('refuses a file that is not a dygnslista, and says what it found', () => {
+    expect(() => parseDygnslista([['Namn', 'E-post']])).toThrow('Första raden i filen: Namn, E-post.');
+  });
+
+  it('finds the columns by name, below a title, in another order, with Excel dates and decomposed letters', () => {
+    const rows = [
+      ['Anmälda brott, utlämnande A726-011-2026'],
+      [],
+      ['Kommun', 'Brottskod klartext', 'La\u0308n', 'Brottsdatum tid t.o.m.', 'Brottsdatum tid fr.o.m.'],
+      ['LUND', 'Stöld genom inbrott från källare, vind', 'SKÅNE', '46352', '46351.5'],
+    ];
+    expect(parseDygnslista(rows.map((r) => r.map((c) => c.normalize('NFC'))))).toEqual([
+      { crime: 'Stöld genom inbrott från källare, vind', category: 'Inbrott', lan: 'Skåne', kommun: 'Lund', occurred_from: '2026-11-25T12:00:00', occurred_to: '2026-11-26T00:00:00', has_time: true },
+    ]);
+  });
+
+  it('takes the first sheet that holds the list', () => {
+    const list = [HEADER, ['Förlustanmälan', 'SKÅNE', 'LUND', '2026-11-25 (onsdag)', '']];
+    expect(parseDygnslistaSheets([[['Info'], ['Utdrag ur polisens register']], list])).toHaveLength(1);
+    expect(() => parseDygnslistaSheets([[['Info']]])).toThrow(/inte ut som en dygnslista/);
   });
 });
