@@ -899,6 +899,46 @@ export type Database = {
         }
         Relationships: []
       }
+      reported_crimes: {
+        Row: {
+          category: string
+          created_at: string
+          crime: string
+          has_time: boolean
+          id: number
+          kommun: string | null
+          lan: string | null
+          list_date: string
+          occurred_from: string | null
+          occurred_to: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          category: string
+          created_at?: string
+          crime: string
+          has_time?: boolean
+          id?: never
+          kommun?: string | null
+          lan?: string | null
+          list_date: string
+          occurred_from?: string | null
+          occurred_to?: string | null
+        }
+        Update: {
+          category?: string
+          created_at?: string
+          crime?: string
+          has_time?: boolean
+          id?: never
+          kommun?: string | null
+          lan?: string | null
+          list_date?: string
+          occurred_from?: string | null
+          occurred_to?: string | null
+        }
+        Relationships: []
+      }
       reviews: {
         Row: {
           created_at: string
@@ -1207,6 +1247,10 @@ export type Database = {
         }
         Returns: boolean
       }
+      import_reported_crimes: {
+        Args: { _list_date: string; _replace?: boolean; _rows: Json }
+        Returns: number
+      }
       invite_from: {
         Args: { _code: string }
         Returns: {
@@ -1277,6 +1321,21 @@ export type Database = {
       }
       police_fetch_status: { Args: Record<PropertyKey, never>; Returns: Json }
       redeem_invite: { Args: { _code: string }; Returns: string }
+      reported_crime_lists: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          list_date: string
+          reports: number
+        }[]
+      }
+      reported_crime_stats: {
+        Args: { _from: string; _to: string }
+        Returns: {
+          category: string
+          kommun: string
+          reports: number
+        }[]
+      }
       send_feedback: {
         Args: { _message: string; _rating: number; _source: string }
         Returns: string
