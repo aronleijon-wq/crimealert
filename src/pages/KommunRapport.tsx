@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { BarChart3, BellRing, CalendarDays, ChevronLeft, ChevronRight, TrendingUp } from 'lucide-react';
 import Header from '@/components/Header';
+import MonthReportedCrimes from '@/components/reportedCrimes/MonthReportedCrimes';
 import { supabase } from '@/integrations/supabase/client';
 import { useSEO } from '@/hooks/useSEO';
 import { kommunFromSlug, kommunPath } from '@/lib/kommunPages';
@@ -175,6 +176,8 @@ const KommunRapport = () => {
             </>
           )}
 
+          <MonthReportedCrimes kommun={name} month={month} />
+
           <div className="mt-8 flex flex-wrap gap-2">
             <Link to={kommunPath(name)} className="inline-flex h-11 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90">
               Senaste händelserna i {name}
@@ -199,8 +202,8 @@ const KommunRapport = () => {
 
           <p className="mt-10 text-xs leading-relaxed text-muted-foreground">
             Rapporten bygger på Polisens händelsenotiser på polisen.se: ett urval av Polisens insatser, inte all brottslighet i kommunen.
-            {report?.countyWide && ' Händelser som Polisen bara anger för hela länet räknas också med här.'} Statistik över alla anmälda brott
-            publiceras av Brottsförebyggande rådet (Brå).
+            {report?.countyWide && ' Händelser som Polisen bara anger för hela länet räknas också med här.'} Delen om anmälda brott bygger på
+            Polisens dygnslistor. Den officiella statistiken över anmälda brott publiceras av Brottsförebyggande rådet (Brå).
           </p>
         </div>
       </main>

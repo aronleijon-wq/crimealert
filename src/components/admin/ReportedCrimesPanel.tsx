@@ -1,16 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { FileSpreadsheet, Loader2, Upload } from 'lucide-react';
-import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { isListDate, listDateFromFileName, parseDygnslistaSheets, readXlsxSheets, suggestListDate } from '@/lib/reportedCrimes';
+import { countDygnslista, isListDate, listDateFromFileName, parseDygnslistaSheets, readXlsxSheets, suggestListDate } from '@/lib/reportedCrimes';
+import { reportedRpc as rpc } from '@/lib/reportedCrimeRpc';
+import ReportedCrimesReport from './ReportedCrimesReport';
 
 interface ListRow { list_date: string; reports: number }
 interface StatRow { kommun: string | null; category: string; reports: number }
-
-/** The functions are newer than the generated database types */
-const rpc = <T,>(name: string, args?: Record<string, unknown>) =>
-  supabase.rpc(name as never, args as never) as unknown as Promise<{ data: T | null; error: { message: string } | null }>;
 
 const CHUNK = 2000;
 const nf = new Intl.NumberFormat('sv-SE');
@@ -58,9 +55,11 @@ const ReportedCrimesPanel = () => {
           suggestListDate(rows) ?? '',
         )?.trim();
         if (!isListDate(listDate)) throw new Error('inget giltigt datum.');
-        for (let i = 0; i < rows.length; i += CHUNK) {
-          setStatus(`Laddar upp ${dayLabel(listDate)}: ${nf.format(Math.min(i + CHUNK, rows.length))} av ${nf.format(rows.length)}…`);
-          const { error } = await rpc<number>('import_reported_crimes', { _list_date: listDate, _rows: rows.slice(i, i + CHUNK), _replace: i === 0 });
+        // Summed per municipality and crime code first: about half as many rows to send and store
+        const counts = countDygnslista(rows);
+        for (let i = 0; i < counts.length; i += CHUNK) {
+          setStatus(`Laddar upp ${dayLabel(listDate)}: ${Math.round((Math.min(i + CHUNK, counts.length) / counts.length) * 100)} %…`);
+          const { error } = await rpc<number>('import_reported_crime_counts', { _list_date: listDate, _rows: counts.slice(i, i + CHUNK), _replace: i === 0 });
           if (error) throw new Error(`uppladdningen stoppade (${error.message}).`);
         }
         done.push(`${dayLabel(listDate)} (${nf.format(rows.length)})`);
@@ -139,10 +138,11 @@ const ReportedCrimesPanel = () => {
                 </Table>
               </div>
             </div>
+            <ReportedCrimesReport first={lists[lists.length - 1].list_date} last={lists[0].list_date} />
             <details className="text-sm">
               <summary className="cursor-pointer text-muted-foreground">Uppladdade listor</summary>
               <ul className="mt-2 space-y-1">
-                {lists.map((l) => <li key={l.list_date}>{dayLabel(l.list_date)}: {nf.format(l.reports)} rader</li>)}
+                {lists.map((l) => <li key={l.list_date}>{dayLabel(l.list_date)}: {nf.format(l.reports)} anmälningar</li>)}
               </ul>
             </details>
           </>

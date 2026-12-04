@@ -1,7 +1,7 @@
 // Polisens dygnslistor ("Dygnslistan_RIKET_20261127.xlsx"): every crime reported in Sweden, one row
 // per report with the crime code, county, municipality and when it happened. The owner requests
 // them from Polisen and uploads them on /admin (ReportedCrimesPanel); this reads the Excel file in
-// the browser and shapes the rows for import_reported_crimes.
+// the browser and sums the rows per municipality and crime code for import_reported_crime_counts.
 import { unzipSync, strFromU8 } from 'fflate';
 import { SWEDISH_KOMMUNER } from '@/data/kommuner';
 
@@ -184,3 +184,39 @@ export function parseDygnslistaSheets(sheets: string[][][]): ReportedCrimeRow[] 
   }
   throw firstError ?? new Error('Filen har inget kalkylblad.');
 }
+
+export interface ReportedCrimeCount {
+  crime: string;
+  category: string;
+  lan: string;
+  kommun: string;
+  reports: number;
+}
+
+/** A list's reports summed per municipality, county and crime code, as reported_crime_counts stores them ('' for "ÖVRIGA") */
+export function countDygnslista(rows: ReportedCrimeRow[]): ReportedCrimeCount[] {
+  const counts = new Map<string, ReportedCrimeCount>();
+  for (const r of rows) {
+    const key = `${r.kommun ?? ''}\u0000${r.lan ?? ''}\u0000${r.crime}`;
+    const found = counts.get(key);
+    if (found) found.reports += 1;
+    else counts.set(key, { crime: r.crime, category: r.category, lan: r.lan ?? '', kommun: r.kommun ?? '', reports: 1 });
+  }
+  return [...counts.values()];
+}
+
+/** The groups in the order the site lists them when counts tie, and their colours */
+export const CATEGORY_COLORS: Record<string, string> = {
+  Inbrott: '#ff9f0a',
+  Stöld: '#ffd60a',
+  Bedrägeri: '#64d2ff',
+  Skadegörelse: '#bf5af2',
+  Våld: '#ff453a',
+  'Hot och ofredande': '#ff6482',
+  Rån: '#ff375f',
+  Sexualbrott: '#ac8e68',
+  Narkotika: '#30d158',
+  Trafikbrott: '#0a84ff',
+  Vapen: '#8e8e93',
+  Övrigt: '#636366',
+};
