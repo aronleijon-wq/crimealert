@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { strToU8, zipSync } from 'fflate';
-import { crimeCategory, kommunName, lanName, listDateFromFileName, parseCrimeTime, parseDygnslista, readXlsxRows } from './reportedCrimes';
+import { crimeCategory, isListDate, kommunName, suggestListDate, lanName, listDateFromFileName, parseCrimeTime, parseDygnslista, readXlsxRows } from './reportedCrimes';
 
 const HEADER = ['Brottskod klartext', 'Län', 'Kommun', 'Brottsdatum tid fr.o.m.', 'Brottsdatum tid t.o.m.'];
 
@@ -26,6 +26,16 @@ describe('reportedCrimes', () => {
     expect(listDateFromFileName('d0548fe6-Dygnslistan_RIKET_20261124.xlsx')).toBe('2026-11-24');
     expect(listDateFromFileName('Dygnslistan_RIKET_20261131.xlsx')).toBeNull();
     expect(listDateFromFileName('lista.xlsx')).toBeNull();
+  });
+
+  it('suggests a date for a list whose file name has none: the day after its latest crime', () => {
+    const row = (from: string | null) => ({ crime: 'Stöld', category: 'Stöld', lan: null, kommun: null, occurred_from: from, occurred_to: null, has_time: false });
+    expect(suggestListDate([row('2026-11-25T10:00:00'), row('2026-11-30T23:10:00'), row(null)])).toBe('2026-12-01');
+    expect(suggestListDate([row(null)])).toBeNull();
+    expect(isListDate('2026-11-27')).toBe(true);
+    expect(isListDate('2026-11-31')).toBe(false);
+    expect(isListDate('27/11')).toBe(false);
+    expect(isListDate(undefined)).toBe(false);
   });
 
   it('groups crime codes', () => {
