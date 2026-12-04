@@ -24,6 +24,26 @@ export function listDateFromFileName(name: string): string | null {
   return Number.isNaN(date.getTime()) || date.getUTCDate() !== Number(d) ? null : `${y}-${mo}-${d}`;
 }
 
+/**
+ * A list's likely date when its file name has none (Polisen sometimes names it after the request,
+ * such as "A726-011-2026.xlsx"): the day after its latest crime. The weekend's lists can be off by a
+ * day or two, so the admin confirms it.
+ */
+export function suggestListDate(rows: ReportedCrimeRow[]): string | null {
+  const latest = rows.reduce<string | null>((max, r) => {
+    const day = r.occurred_from?.slice(0, 10) ?? null;
+    return day && (!max || day > max) ? day : max;
+  }, null);
+  if (!latest) return null;
+  const next = new Date(`${latest}T12:00:00Z`);
+  next.setUTCDate(next.getUTCDate() + 1);
+  return next.toISOString().slice(0, 10);
+}
+
+/** Whether a typed date is a real "YYYY-MM-DD" day */
+export const isListDate = (value: string | null | undefined): value is string =>
+  !!value && /^\d{4}-\d{2}-\d{2}$/.test(value) && listDateFromFileName(value.replace(/-/g, '')) === value;
+
 /** "Lost property", missing people, accidents and deaths without a crime: reports that are not crimes */
 const NOT_CRIME = /^(förlustanmälan|förlust av|försvunnen person|trafikolycka utan misstanke|viltolycka|övriga dödsfall utan misstanke|dödsfall utan misstanke)/i;
 
