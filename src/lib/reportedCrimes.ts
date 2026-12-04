@@ -91,50 +91,96 @@ export function parseCrimeTime(raw: string | null | undefined): { at: string | n
   return { at: `${m[1]}T${m[2].padStart(2, '0')}:${m[3]}:00`, hasTime: true };
 }
 
-/** One sheet's cells as rows of text, from an .xlsx file's bytes */
-export function readXlsxRows(bytes: Uint8Array): string[][] {
+/** Every sheet's cells as rows of text, from an .xlsx file's bytes, in the workbook's order */
+export function readXlsxSheets(bytes: Uint8Array): string[][][] {
   const files = unzipSync(bytes, { filter: (f) => f.name === 'xl/sharedStrings.xml' || /^xl\/worksheets\/sheet\d+\.xml$/.test(f.name) });
-  const sheetName = Object.keys(files).filter((n) => n.startsWith('xl/worksheets/')).sort()[0];
-  if (!sheetName) throw new Error('Filen har inget kalkylblad.');
+  const sheetNames = Object.keys(files)
+    .filter((n) => n.startsWith('xl/worksheets/'))
+    .sort((a, b) => Number(a.match(/\d+/)?.[0]) - Number(b.match(/\d+/)?.[0]));
+  if (!sheetNames.length) throw new Error('Filen har inget kalkylblad. Är det en Excel-fil (.xlsx)?');
   const parser = new DOMParser();
+  const text = (el: Element) => Array.from(el.getElementsByTagName('t')).map((t) => t.textContent ?? '').join('');
   const shared = files['xl/sharedStrings.xml']
-    ? Array.from(parser.parseFromString(strFromU8(files['xl/sharedStrings.xml']), 'application/xml').getElementsByTagName('si')).map((si) =>
-        Array.from(si.getElementsByTagName('t')).map((t) => t.textContent ?? '').join(''),
-      )
+    ? Array.from(parser.parseFromString(strFromU8(files['xl/sharedStrings.xml']), 'application/xml').getElementsByTagName('si')).map(text)
     : [];
-  const sheet = parser.parseFromString(strFromU8(files[sheetName]), 'application/xml');
-  return Array.from(sheet.getElementsByTagName('row')).map((row) => {
-    const cells: string[] = [];
-    for (const c of Array.from(row.getElementsByTagName('c'))) {
-      const col = (c.getAttribute('r') ?? '').replace(/\d+/g, '');
-      const index = col ? col.split('').reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1 : cells.length;
-      const type = c.getAttribute('t');
-      const v = c.getElementsByTagName('v')[0]?.textContent ?? '';
-      cells[index] =
-        type === 's' ? shared[Number(v)] ?? '' : type === 'inlineStr' ? Array.from(c.getElementsByTagName('t')).map((t) => t.textContent ?? '').join('') : v;
-    }
-    return Array.from(cells, (cell) => (cell ?? '').trim());
+  return sheetNames.map((name) => {
+    const sheet = parser.parseFromString(strFromU8(files[name]), 'application/xml');
+    return Array.from(sheet.getElementsByTagName('row')).map((row) => {
+      const cells: string[] = [];
+      for (const c of Array.from(row.getElementsByTagName('c'))) {
+        const col = (c.getAttribute('r') ?? '').replace(/\d+/g, '');
+        const index = col ? col.split('').reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1 : cells.length;
+        const type = c.getAttribute('t');
+        const v = c.getElementsByTagName('v')[0]?.textContent ?? '';
+        cells[index] = type === 's' ? shared[Number(v)] ?? '' : type === 'inlineStr' ? text(c) : v;
+      }
+      // Same letters however the file encodes them (å as one character or a plus a ring), no hard spaces
+      return Array.from(cells, (cell) => (cell ?? '').normalize('NFC').replace(/\u00a0/g, ' ').trim());
+    });
   });
 }
 
-const HEADERS = ['brottskod', 'län', 'kommun', 'brottsdatum', 'brottsdatum'];
+/** The first sheet's rows */
+export const readXlsxRows = (bytes: Uint8Array): string[][] => readXlsxSheets(bytes)[0];
 
-/** The rows of a dygnslista, ready for import_reported_crimes. Throws in Swedish when the file looks wrong. */
+/** An Excel date number (46350.5 is 2026-11-24 12:00) as "2026-11-23 12:00", other text as it is */
+function excelDate(value: string): string {
+  if (!/^\d{5}(\.\d+)?$/.test(value)) return value;
+  const ms = Math.round((Number(value) - 25569) * 86_400_000);
+  const d = new Date(ms).toISOString();
+  return Number(value) % 1 ? `${d.slice(0, 10)} ${d.slice(11, 16)}` : d.slice(0, 10);
+}
+
+const fold2 = (h: string) => h.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+/** Which column holds what, found by the header's words wherever the columns are */
+function findColumns(header: string[]) {
+  const at = (test: (h: string) => boolean) => header.map(fold2).findIndex(test);
+  return {
+    crime: at((h) => h.startsWith('brottskod') || h === 'brott' || h.startsWith('brottstyp')),
+    lan: at((h) => h === 'lan' || h.startsWith('lan ')),
+    kommun: at((h) => h.startsWith('kommun')),
+    from: at((h) => h.includes('fr.o.m') || h.includes('from') || h.includes('fran')),
+    to: at((h) => h.includes('t.o.m') || h.includes('tom') || h.includes('till')),
+  };
+}
+
+/** The rows of a dygnslista sheet, ready for import_reported_crimes. Throws in Swedish when the sheet looks wrong. */
 export function parseDygnslista(rows: string[][]): ReportedCrimeRow[] {
-  const header = (rows[0] ?? []).map((h) => h.toLowerCase());
-  if (!HEADERS.every((h, i) => header[i]?.startsWith(h))) {
-    throw new Error('Filen ser inte ut som en dygnslista. Första raden ska vara Brottskod klartext, Län, Kommun, Brottsdatum fr.o.m. och t.o.m.');
+  // The header is usually the first row, but a title above it is fine
+  const headerAt = rows.slice(0, 15).findIndex((r) => {
+    const c = findColumns(r);
+    return c.crime >= 0 && c.kommun >= 0;
+  });
+  if (headerAt < 0) {
+    const seen = rows.find((r) => r.some(Boolean))?.filter(Boolean).slice(0, 6).join(', ') || 'inget';
+    throw new Error(`Filen ser inte ut som en dygnslista. Den behöver kolumnerna Brottskod och Kommun. Första raden i filen: ${seen}.`);
   }
-  return rows.slice(1).filter((r) => r[0]).map(([crime, lan, kommun, from, to]) => {
-    const start = parseCrimeTime(from);
+  const col = findColumns(rows[headerAt]);
+  const cell = (r: string[], i: number) => (i >= 0 ? r[i] ?? '' : '');
+  return rows.slice(headerAt + 1).filter((r) => cell(r, col.crime)).map((r) => {
+    const crime = cell(r, col.crime);
+    const start = parseCrimeTime(excelDate(cell(r, col.from)));
     return {
       crime,
       category: crimeCategory(crime),
-      lan: lanName(lan),
-      kommun: kommunName(kommun),
+      lan: lanName(cell(r, col.lan)),
+      kommun: kommunName(cell(r, col.kommun)),
       occurred_from: start.at,
-      occurred_to: parseCrimeTime(to).at,
+      occurred_to: parseCrimeTime(excelDate(cell(r, col.to))).at,
       has_time: start.hasTime,
     };
   });
+}
+
+/** The dygnslista in a workbook: the first sheet that has one */
+export function parseDygnslistaSheets(sheets: string[][][]): ReportedCrimeRow[] {
+  let firstError: unknown = null;
+  for (const sheet of sheets) {
+    try {
+      return parseDygnslista(sheet);
+    } catch (e) {
+      firstError ??= e;
+    }
+  }
+  throw firstError ?? new Error('Filen har inget kalkylblad.');
 }

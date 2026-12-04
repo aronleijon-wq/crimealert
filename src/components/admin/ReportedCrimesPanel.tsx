@@ -3,7 +3,7 @@ import { FileSpreadsheet, Loader2, Upload } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { isListDate, listDateFromFileName, parseDygnslista, readXlsxRows, suggestListDate } from '@/lib/reportedCrimes';
+import { isListDate, listDateFromFileName, parseDygnslistaSheets, readXlsxSheets, suggestListDate } from '@/lib/reportedCrimes';
 
 interface ListRow { list_date: string; reports: number }
 interface StatRow { kommun: string | null; category: string; reports: number }
@@ -46,30 +46,31 @@ const ReportedCrimesPanel = () => {
     if (!files?.length) return;
     setBusy(true);
     const done: string[] = [];
-    try {
-      for (const file of Array.from(files)) {
+    const failed: string[] = [];
+    // One file that fails does not stop the others
+    for (const file of Array.from(files)) {
+      try {
         setStatus(`Läser ${file.name}…`);
-        const rows = parseDygnslista(readXlsxRows(new Uint8Array(await file.arrayBuffer())));
+        const rows = parseDygnslistaSheets(readXlsxSheets(new Uint8Array(await file.arrayBuffer())));
         // A file named after Polisen's case number has no date: suggest one from its crimes and let the admin confirm
         const listDate = listDateFromFileName(file.name) ?? window.prompt(
           `${file.name} har inget datum i namnet. Vilket datum gäller listan? Skriv som 2026-11-27.`,
           suggestListDate(rows) ?? '',
         )?.trim();
-        if (!isListDate(listDate)) throw new Error(`${file.name} laddades inte upp: inget giltigt datum.`);
+        if (!isListDate(listDate)) throw new Error('inget giltigt datum.');
         for (let i = 0; i < rows.length; i += CHUNK) {
           setStatus(`Laddar upp ${dayLabel(listDate)}: ${nf.format(Math.min(i + CHUNK, rows.length))} av ${nf.format(rows.length)}…`);
           const { error } = await rpc<number>('import_reported_crimes', { _list_date: listDate, _rows: rows.slice(i, i + CHUNK), _replace: i === 0 });
-          if (error) throw new Error(`Uppladdningen av ${file.name} stoppade: ${error.message}`);
+          if (error) throw new Error(`uppladdningen stoppade (${error.message}).`);
         }
         done.push(`${dayLabel(listDate)} (${nf.format(rows.length)})`);
+      } catch (e) {
+        failed.push(`${file.name}: ${e instanceof Error ? e.message : String(e)}`);
       }
-      setStatus(`Klart: ${done.join(', ')}.`);
-    } catch (e) {
-      setStatus(`${done.length ? `Klart: ${done.join(', ')}. ` : ''}${e instanceof Error ? e.message : String(e)}`);
-    } finally {
-      setBusy(false);
-      void load();
     }
+    setStatus([done.length ? `Klart: ${done.join(', ')}.` : '', ...failed.map((f) => `Inte uppladdad: ${f}`)].filter(Boolean).join(' '));
+    setBusy(false);
+    void load();
   };
 
   const categories = useMemo(() => totals(stats, (r) => r.category), [stats]);
