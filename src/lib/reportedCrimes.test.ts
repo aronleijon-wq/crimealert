@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { strToU8, zipSync } from 'fflate';
-import { crimeCategory, isListDate, kommunName, suggestListDate, lanName, listDateFromFileName, parseCrimeTime, parseDygnslista, parseDygnslistaSheets, readXlsxRows } from './reportedCrimes';
+import { countDygnslista, crimeCategory, isListDate, kommunName, suggestListDate, lanName, listDateFromFileName, parseCrimeTime, parseDygnslista, parseDygnslistaSheets, readXlsxRows } from './reportedCrimes';
 
 const HEADER = ['Brottskod klartext', 'Län', 'Kommun', 'Brottsdatum tid fr.o.m.', 'Brottsdatum tid t.o.m.'];
 
@@ -100,5 +100,14 @@ describe('reportedCrimes', () => {
     const list = [HEADER, ['Förlustanmälan', 'SKÅNE', 'LUND', '2026-11-25 (onsdag)', '']];
     expect(parseDygnslistaSheets([[['Info'], ['Utdrag ur polisens register']], list])).toHaveLength(1);
     expect(() => parseDygnslistaSheets([[['Info']]])).toThrow(/inte ut som en dygnslista/);
+  });
+
+  it('sums a list per municipality, county and crime code', () => {
+    const row = (kommun: string | null, crime: string) => ({ crime, category: crimeCategory(crime), lan: 'Skåne', kommun, occurred_from: null, occurred_to: null, has_time: false });
+    expect(countDygnslista([row('Lund', 'Förlustanmälan'), row('Lund', 'Förlustanmälan'), row(null, 'Förlustanmälan'), row('Lund', 'Narkotikastrafflagen, bruk')])).toEqual([
+      { crime: 'Förlustanmälan', category: 'Ej brott', lan: 'Skåne', kommun: 'Lund', reports: 2 },
+      { crime: 'Förlustanmälan', category: 'Ej brott', lan: 'Skåne', kommun: '', reports: 1 },
+      { crime: 'Narkotikastrafflagen, bruk', category: 'Narkotika', lan: 'Skåne', kommun: 'Lund', reports: 1 },
+    ]);
   });
 });

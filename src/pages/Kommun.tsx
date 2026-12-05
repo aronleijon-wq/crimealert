@@ -4,6 +4,7 @@ import { Link, Navigate, useLocation, useParams } from 'react-router-dom';
 import { Activity, BellRing, CalendarDays, ChevronRight, Clock, Map as MapIcon, TrendingUp } from 'lucide-react';
 import Header from '@/components/Header';
 import SwedenLocator from '@/components/SwedenLocator';
+import KommunReportedCrimes from '@/components/reportedCrimes/KommunReportedCrimes';
 import { KOMMUN_COORDINATES } from '@/data/kommuner';
 import { incidentTypeConfig, type Incident } from '@/data/mockIncidents';
 import { useIsPremium } from '@/hooks/useIsPremium';
@@ -185,6 +186,8 @@ const Kommun = () => {
               </ul>
             </section>
           )}
+
+          <KommunReportedCrimes kommun={name} />
 
           <section className="mt-8" aria-labelledby="senaste">
             <h2 id="senaste" className="font-['Archivo',Inter,sans-serif] text-lg font-extrabold text-foreground">Senaste händelserna i {name}</h2>
