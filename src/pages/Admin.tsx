@@ -18,6 +18,7 @@ import ModerationPanel from "@/components/admin/ModerationPanel";
 import PendingReports from "@/components/admin/PendingReports";
 import PremiumInterestPanel from "@/components/admin/PremiumInterestPanel";
 import ReportedCrimesPanel from "@/components/admin/ReportedCrimesPanel";
+import PanelBoundary from "@/components/admin/PanelBoundary";
 
 export default function Admin() {
   const { user, session, loading: authLoading } = useAuth();
@@ -127,14 +128,14 @@ export default function Admin() {
     <div className="min-h-screen flex flex-col bg-background">
       <Header />
       <main className="flex-1 container mx-auto px-4 py-8 max-w-5xl space-y-6">
-        <DashboardPanel />
-        <DailyStatsPanel />
-        <PremiumInterestPanel />
-        <ReportedCrimesPanel />
-        <FeedbackPanel />
-        <PendingReports />
-        <ModerationPanel />
-        <HealthPanel />
+        <PanelBoundary name="Översikten"><DashboardPanel /></PanelBoundary>
+        <PanelBoundary name="Statistiken per dag"><DailyStatsPanel /></PanelBoundary>
+        <PanelBoundary name="Intresse för Premium"><PremiumInterestPanel /></PanelBoundary>
+        <PanelBoundary name="Dygnslistorna"><ReportedCrimesPanel /></PanelBoundary>
+        <PanelBoundary name="Feedback"><FeedbackPanel /></PanelBoundary>
+        <PanelBoundary name="Rapporter att granska"><PendingReports /></PanelBoundary>
+        <PanelBoundary name="Moderering"><ModerationPanel /></PanelBoundary>
+        <PanelBoundary name="Hälsan"><HealthPanel /></PanelBoundary>
         <Card>
           <CardHeader>
             <div className="flex items-center gap-3">
