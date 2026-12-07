@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react';
-import { Download, Loader2 } from 'lucide-react';
+import { Download, FileText, Loader2 } from 'lucide-react';
 import { KOMMUN_POPULATION } from '@/data/kommunPopulation';
 import { downloadText, reportedRpc } from '@/lib/reportedCrimeRpc';
 import { detailsCsv, groupDetails, perTenThousand, weeklyTotals, type DetailRow } from '@/lib/reportedCrimeSummary';
 import { CategoryDetailList, formatCount, WeekTrend } from '@/components/reportedCrimes/ReportedCrimeParts';
+import { ALL_GROUPS, buildReportHtml, PURPOSES, type PurposeId } from '@/lib/reportPurpose';
 
 const KOMMUNER = Object.keys(KOMMUN_POPULATION).sort((a, b) => a.localeCompare(b, 'sv'));
+const daysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86_400_000);
 const shiftDay = (day: string, days: number) => {
   const d = new Date(`${day}T12:00:00Z`);
   d.setUTCDate(d.getUTCDate() + days);
@@ -21,6 +23,12 @@ const ReportedCrimesReport = ({ first, last }: { first: string; last: string }) 
   const [from, setFrom] = useState(() => (shiftDay(last, -27) < first ? first : shiftDay(last, -27)));
   const [to, setTo] = useState(last);
   const [rows, setRows] = useState<DetailRow[] | null>(null);
+  const [previous, setPrevious] = useState<DetailRow[] | null>(null);
+  const [purpose, setPurpose] = useState<PurposeId>('kommun');
+  const [receiver, setReceiver] = useState('');
+  const [ownPurpose, setOwnPurpose] = useState('');
+  const [ownGroups, setOwnGroups] = useState<string[]>([]);
+  const [shownPeriod, setShownPeriod] = useState({ from, to });
   const [shownFor, setShownFor] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -30,17 +38,38 @@ const ReportedCrimesReport = ({ first, last }: { first: string; last: string }) 
     if (!valid) return;
     setBusy(true);
     setError(null);
-    const { data, error: failed } = await reportedRpc<DetailRow[]>('reported_crime_details', { _kommun: kommun, _from: from, _to: to });
+    // The same number of days just before, when the lists reach that far, to compare with
+    const prevTo = shiftDay(from, -1);
+    const prevFrom = shiftDay(prevTo, -daysBetween(from, to));
+    const [now, before] = await Promise.all([
+      reportedRpc<DetailRow[]>('reported_crime_details', { _kommun: kommun, _from: from, _to: to }),
+      prevFrom >= first ? reportedRpc<DetailRow[]>('reported_crime_details', { _kommun: kommun, _from: prevFrom, _to: prevTo }) : Promise.resolve(null),
+    ]);
     setBusy(false);
-    if (failed) { setError('Rapporten gick inte att hämta. Försök igen.'); return; }
-    setRows(data ?? []);
+    if (now.error) { setError(`Rapporten gick inte att hämta: ${now.error.message}`); return; }
+    setRows(now.data ?? []);
+    setPrevious(before && !before.error ? before.data ?? [] : null);
     setShownFor(kommun);
+    setShownPeriod({ from, to });
   };
 
   const details = useMemo(() => groupDetails(rows ?? []), [rows]);
   const total = details.reduce((n, d) => n + d.reports, 0);
   const lists = new Set((rows ?? []).map((r) => r.list_date)).size;
   const perTenK = perTenThousand(total, KOMMUN_POPULATION[shownFor] ?? 0);
+
+  const openReport = () => {
+    if (!rows) return;
+    const html = buildReportHtml({
+      purpose, kommun: shownFor, population: KOMMUN_POPULATION[shownFor] ?? 0, from: shownPeriod.from, to: shownPeriod.to,
+      rows, previous, receiver, ownPurpose, ownGroups, made: new Date().toLocaleDateString('sv-SE'),
+    });
+    const page = window.open('', '_blank');
+    if (!page) { setError('Webbläsaren stoppade det nya fönstret. Tillåt popup-fönster för crimealert.se.'); return; }
+    page.document.write(html);
+    page.document.close();
+  };
+  const toggleGroup = (g: string) => setOwnGroups((gs) => (gs.includes(g) ? gs.filter((x) => x !== g) : [...gs, g]));
 
   return (
     <div className="rounded-xl border border-border p-4">
@@ -82,6 +111,45 @@ const ReportedCrimesReport = ({ first, last }: { first: string; last: string }) 
               className="inline-flex h-9 items-center rounded-md border border-border px-3 text-sm font-medium">
               <Download className="mr-2 h-4 w-4" /> Ladda ner CSV
             </button>
+          </div>
+          <div className="rounded-lg bg-muted/40 p-3">
+            <p className="text-sm font-medium">Lägesrapport att skicka</p>
+            <div className="mt-2 flex flex-wrap items-end gap-2">
+              <label className="text-xs text-muted-foreground">
+                Rapport för
+                <select value={purpose} onChange={(e) => setPurpose(e.target.value as PurposeId)}
+                  className="mt-1 block h-9 rounded-md border border-border bg-background px-2 text-sm text-foreground">
+                  {PURPOSES.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+                </select>
+              </label>
+              <label className="text-xs text-muted-foreground">
+                Mottagare (valfritt)
+                <input value={receiver} onChange={(e) => setReceiver(e.target.value)} placeholder="Till exempel Bostadsbolaget AB"
+                  className="mt-1 block h-9 w-56 rounded-md border border-border bg-background px-2 text-sm text-foreground" />
+              </label>
+              <button type="button" onClick={openReport}
+                className="inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground">
+                <FileText className="mr-2 h-4 w-4" /> Skapa rapport
+              </button>
+            </div>
+            {purpose === 'fritt' && (
+              <div className="mt-3 space-y-2">
+                <label className="block text-xs text-muted-foreground">
+                  Vad rapporten är till för
+                  <input value={ownPurpose} onChange={(e) => setOwnPurpose(e.target.value)} placeholder="Till exempel Trygghet runt skolor inför vårterminen"
+                    className="mt-1 block h-9 w-full rounded-md border border-border bg-background px-2 text-sm text-foreground" />
+                </label>
+                <div className="flex flex-wrap gap-x-4 gap-y-1">
+                  {ALL_GROUPS.map((g) => (
+                    <label key={g} className="inline-flex items-center gap-1.5 text-sm">
+                      <input type="checkbox" checked={ownGroups.includes(g)} onChange={() => toggleGroup(g)} /> {g}
+                    </label>
+                  ))}
+                </div>
+                <p className="text-xs text-muted-foreground">Inget valt betyder alla typer.</p>
+              </div>
+            )}
+            <p className="mt-2 text-xs text-muted-foreground">Rapporten öppnas i ett nytt fönster. Tryck på Spara som PDF där.</p>
           </div>
           <WeekTrend weeks={weeklyTotals(rows)} />
           <CategoryDetailList details={details} />

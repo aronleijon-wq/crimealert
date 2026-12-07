@@ -1,0 +1,34 @@
+import { describe, it, expect } from 'vitest';
+import { buildReportHtml, purposePoints } from './reportPurpose';
+
+const rows = [
+  { list_date: '2026-11-24', category: 'Skadegörelse', crime: '1209 Skadegörelse, övrigt klotter', reports: 30 },
+  { list_date: '2026-11-24', category: 'Inbrott', crime: '0825 Stöld genom inbrott från källare, vind', reports: 6 },
+  { list_date: '2026-11-25', category: 'Våld', crime: '9381 Misshandel, ej grov', reports: 12 },
+  { list_date: '2026-11-25', category: 'Inbrott', crime: '0818 Stöld genom inbrott från butik', reports: 4 },
+];
+const previous = [{ list_date: '2026-11-17', category: 'Skadegörelse', crime: '1209 Skadegörelse, övrigt klotter', reports: 10 }];
+
+describe('reportPurpose', () => {
+  it('raises what a property company acts on, and only rises in its own groups', () => {
+    const points = purposePoints('fastighet', rows, previous);
+    expect(points[0]).toBe('Skadegörelse ökade med 200 procent mot perioden innan.');
+    expect(points).toContain('30 anmälningar om klotter. Snabb sanering minskar nytt klotter.');
+    expect(points.some((p) => p.startsWith('6 inbrott eller stölder i källare'))).toBe(true);
+    expect(points.some((p) => p.includes('Våld'))).toBe(false);
+  });
+
+  it('raises break-ins at shops and offices for a security company', () => {
+    expect(purposePoints('sakerhet', rows, null)).toContain('4 inbrott i butiker, kontor och garage. Underlag för larm och ronder.');
+  });
+
+  it('builds a page with the receiver, the chosen groups and no code numbers', () => {
+    const html = buildReportHtml({ purpose: 'fritt', kommun: 'Lund', population: 130_000, from: '2026-11-23', to: '2026-11-30', rows, previous: null,
+      receiver: 'Lunds skolor', ownPurpose: 'Trygghet runt skolor', ownGroups: ['Våld'] });
+    expect(html).toContain('Till Lunds skolor');
+    expect(html).toContain('Trygghet runt skolor');
+    expect(html).toContain('Misshandel, ej grov');
+    expect(html).not.toContain('9381');
+    expect(html).toContain('Det finns inga listor för perioden innan');
+  });
+});

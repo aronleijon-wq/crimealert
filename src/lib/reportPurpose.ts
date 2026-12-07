@@ -1,0 +1,227 @@
+// A report from Polisens dygnslistor for one reader: a kommun, a property company, a security
+// company or a purpose the admin writes. Each picks the groups it cares about and the points to
+// raise, and buildReportHtml makes a page to print or save as PDF (admin, ReportedCrimesReport).
+import { changePercent, groupDetails, perTenThousand, shortDay, weeklyTotals, type DetailRow } from './reportedCrimeSummary';
+
+export type PurposeId = 'kommun' | 'fastighet' | 'sakerhet' | 'fritt';
+
+export interface Purpose {
+  id: PurposeId;
+  label: string;
+  /** Under the title: who the report is for */
+  lead: string;
+  /** Groups shown first, in this order; the rest follow under "Övriga brott" */
+  focus: string[];
+  /** Heading for the points to raise */
+  pointsTitle: string;
+}
+
+export const ALL_GROUPS = ['Våld', 'Hot och ofredande', 'Sexualbrott', 'Rån', 'Inbrott', 'Stöld', 'Skadegörelse', 'Bedrägeri', 'Narkotika', 'Vapen', 'Trafikbrott', 'Övrigt'];
+
+export const PURPOSES: Purpose[] = [
+  { id: 'kommun', label: 'Kommun', lead: 'Lägesbild över anmälda brott, för kommunens brottsförebyggande arbete.', focus: ['Våld', 'Hot och ofredande', 'Rån', 'Narkotika', 'Vapen', 'Inbrott', 'Skadegörelse'], pointsTitle: 'Vart att agera' },
+  { id: 'fastighet', label: 'Fastighetsbolag', lead: 'Brott som rör fastigheter, förråd och boende, för förvaltning och trygghetsarbete.', focus: ['Skadegörelse', 'Inbrott', 'Stöld'], pointsTitle: 'Att ta upp i förvaltningen' },
+  { id: 'sakerhet', label: 'Säkerhetsbolag', lead: 'Brott som rör bevakning och larm: inbrott, rån, skadegörelse och våld.', focus: ['Inbrott', 'Rån', 'Skadegörelse', 'Våld', 'Vapen'], pointsTitle: 'Att tänka på i bevakningen' },
+  { id: 'fritt', label: 'Eget syfte', lead: '', focus: [], pointsTitle: 'Att ta upp' },
+];
+
+export const purposeById = (id: PurposeId) => PURPOSES.find((p) => p.id === id) ?? PURPOSES[0];
+
+export interface ReportInput {
+  purpose: PurposeId;
+  kommun: string;
+  population: number;
+  from: string;
+  to: string;
+  rows: DetailRow[];
+  /** The same number of days just before, to compare with; null when there are no lists for it */
+  previous: DetailRow[] | null;
+  /** "Bostadsbolaget AB", shown as the receiver */
+  receiver?: string;
+  /** For "Eget syfte": what the report is for, and the groups chosen */
+  ownPurpose?: string;
+  ownGroups?: string[];
+  made?: string;
+}
+
+const fmt = (n: number) => Math.round(n).toLocaleString('sv-SE');
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] as string);
+const lower = (s: string) => s.charAt(0).toLocaleLowerCase('sv-SE') + s.slice(1);
+const sum = (rows: DetailRow[], test: (r: DetailRow) => boolean = () => true) => rows.filter(test).reduce((n, r) => n + r.reports, 0);
+const matching = (rx: RegExp) => (r: DetailRow) => rx.test(r.crime);
+const signed = (p: number | null) => (p === null ? '' : `${p > 0 ? '+' : p < 0 ? '−' : ''}${Math.abs(p)} %`);
+/** Fewer than this on either side and a change in percent says nothing */
+const MIN_COMPARE = 20;
+const change = (now: number, before: number | null) => (before === null || now + before < MIN_COMPARE ? null : changePercent(now, before));
+
+/** Kinds within the groups that a reader acts on, counted from the crime codes */
+const KINDS = {
+  klotter: /(?<!ej )klotter/i,
+  kallare: /inbrott från källare|källare och vind/i,
+  bostad: /inbrott.*(lägenhet|villa|radhus|fritidshus)/i,
+  cykel: /cykel/i,
+  brand: /(?<!ej genom )brand(?!farlig)/i,
+  fordon: /motordrivet fordon|motorfordon/i,
+  butik: /inbrott från butik|inbrott från kiosk/i,
+  kontor: /inbrott från kontor/i,
+  bygg: /inbrott från byggplats|utan inbrott från byggplats/i,
+  garage: /inbrott från garage/i,
+  skjutvapen: /med skjutvapen|med användning av skjutvapen|grovt vapenbrott/i,
+  offentlig: /mot stat, kommun|kollektivtrafiken/i,
+  kniv: /knivar/i,
+};
+
+interface Point { text: string; n: number }
+
+/** The points to raise for the reader, from what the period's lists hold; only those with numbers */
+export function purposePoints(purpose: PurposeId, rows: DetailRow[], previous: DetailRow[] | null, focus: string[] = purposeById(purpose).focus): string[] {
+  const n = (rx: RegExp) => sum(rows, matching(rx));
+  const groupsNow = groupDetails(rows);
+  const groupsBefore = new Map(groupDetails(previous ?? []).map((g) => [g.category, g.reports]));
+  const rising = groupsNow
+    .filter((g) => focus.includes(g.category))
+    .map((g) => ({ ...g, p: change(g.reports, previous ? groupsBefore.get(g.category) ?? 0 : null) }))
+    .filter((g) => g.p !== null && g.p >= 15)
+    .sort((a, b) => (b.p ?? 0) - (a.p ?? 0));
+  const points: Point[] = [];
+  if (purpose === 'fastighet') {
+    points.push(
+      { n: n(KINDS.klotter), text: `${fmt(n(KINDS.klotter))} anmälningar om klotter. Snabb sanering minskar nytt klotter.` },
+      { n: n(KINDS.kallare), text: `${fmt(n(KINDS.kallare))} inbrott eller stölder i källare och vind. Se över dörrar, lås och belysning till förråden.` },
+      { n: n(KINDS.bostad), text: `${fmt(n(KINDS.bostad))} inbrott i bostäder. Påminn hyresgäster om att låsa och om grannsamverkan.` },
+      { n: n(KINDS.cykel), text: `${fmt(n(KINDS.cykel))} cykelstölder. Låsbara cykelrum och fasta ställ hjälper.` },
+      { n: n(KINDS.brand), text: `${fmt(n(KINDS.brand))} anmälningar om brand. Se över soprum, källare och brännbart skräp.` },
+      { n: n(KINDS.fordon), text: `${fmt(n(KINDS.fordon))} stölder ur eller av fordon. Belysning och översikt i garage och parkering.` },
+    );
+  } else if (purpose === 'sakerhet') {
+    const work = n(KINDS.butik) + n(KINDS.kontor) + n(KINDS.garage);
+    points.push(
+      { n: work, text: `${fmt(work)} inbrott i butiker, kontor och garage. Underlag för larm och ronder.` },
+      { n: n(KINDS.bygg), text: `${fmt(n(KINDS.bygg))} inbrott och stölder på byggplatser. Byggbevakning kan behövas.` },
+      { n: sum(rows, (r) => r.category === 'Rån'), text: `${fmt(sum(rows, (r) => r.category === 'Rån'))} rån.` },
+      { n: n(KINDS.skjutvapen), text: `${fmt(n(KINDS.skjutvapen))} brott med skjutvapen eller grovt vapenbrott.` },
+      { n: n(KINDS.kniv), text: `${fmt(n(KINDS.kniv))} brott mot knivlagen.` },
+    );
+  } else if (purpose === 'kommun') {
+    points.push(
+      { n: n(KINDS.offentlig), text: `${fmt(n(KINDS.offentlig))} skadegörelser mot kommun, stat eller kollektivtrafik.` },
+      { n: sum(rows, (r) => r.category === 'Våld'), text: `${fmt(sum(rows, (r) => r.category === 'Våld'))} anmälningar om våld, och ${fmt(sum(rows, (r) => r.category === 'Hot och ofredande'))} om hot och ofredande.` },
+      { n: sum(rows, (r) => r.category === 'Narkotika'), text: `${fmt(sum(rows, (r) => r.category === 'Narkotika'))} narkotikabrott. Många upptäcks av Polisen själv, så siffran följer också hur mycket Polisen arbetar.` },
+      { n: n(KINDS.skjutvapen), text: `${fmt(n(KINDS.skjutvapen))} brott med skjutvapen eller grovt vapenbrott.` },
+    );
+  }
+  const texts = points.filter((p) => p.n > 0).map((p) => p.text);
+  for (const g of rising.slice(0, 2)) texts.unshift(`${g.category} ökade med ${g.p} procent mot perioden innan.`);
+  return texts;
+}
+
+function weekChart(rows: DetailRow[]): string {
+  const weeks = weeklyTotals(rows);
+  if (weeks.length < 2) return '';
+  const w = 680, h = 150, bottom = 22, top = 16;
+  const max = Math.max(...weeks.map((x) => x.reports), 1);
+  const step = w / weeks.length, bw = Math.min(56, step - 10);
+  const bars = weeks.map((x, i) => {
+    const bx = i * step + (step - bw) / 2;
+    const ht = Math.max(((h - top - bottom) * x.reports) / max, 4);
+    const y = h - bottom - ht;
+    return `<path d="M${bx},${h - bottom} v${-(ht - 4)} q0,-4 4,-4 h${bw - 8} q4,0 4,4 v${ht - 4} z" fill="#257de0"/>
+      <text x="${bx + bw / 2}" y="${y - 4}" text-anchor="middle" class="v">${fmt(x.reports)}</text>
+      <text x="${bx + bw / 2}" y="${h - 6}" text-anchor="middle" class="ax">v. ${shortDay(x.week)}</text>`;
+  }).join('');
+  return `<h2>Vecka för vecka</h2><p class="sub">Anmälda brott per vecka, efter dagen listan kom.</p><svg viewBox="0 0 ${w} ${h}" width="100%">${bars}</svg>`;
+}
+
+/** The whole report as a page to print or save as PDF */
+export function buildReportHtml(input: ReportInput): string {
+  const purpose = purposeById(input.purpose);
+  const focus = input.purpose === 'fritt' ? (input.ownGroups?.length ? input.ownGroups : ALL_GROUPS) : purpose.focus;
+  const lead = input.purpose === 'fritt' ? (input.ownPurpose?.trim() || 'Anmälda brott i kommunen.') : purpose.lead;
+  const groups = groupDetails(input.rows);
+  const before = new Map(groupDetails(input.previous ?? []).map((g) => [g.category, g.reports]));
+  const total = sum(input.rows);
+  const prevTotal = input.previous ? sum(input.previous) : null;
+  const totalChange = change(total, prevTotal);
+  const per10k = perTenThousand(total, input.population);
+  const focused = focus.map((c) => groups.find((g) => g.category === c) ?? { category: c, reports: 0, crimes: [] });
+  const focusTotal = focused.reduce((n, g) => n + g.reports, 0);
+  const others = groups.filter((g) => !focus.includes(g.category) && g.category !== 'Övrigt');
+  const lists = new Set(input.rows.map((r) => r.list_date)).size;
+  const points = input.purpose === 'fritt' ? [] : purposePoints(input.purpose, input.rows, input.previous, focus);
+  const period = `${shortDay(input.from)} ${input.from.slice(0, 4)} – ${shortDay(input.to)} ${input.to.slice(0, 4)}`;
+  const top3 = focused.filter((g) => g.reports > 0).sort((a, b) => b.reports - a.reports).slice(0, 3);
+  const list = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} och ${xs[xs.length - 1]}`);
+
+  const summary = [
+    `${fmt(total)} brott anmäldes i ${input.kommun} under perioden${per10k !== null ? `, ${per10k.toLocaleString('sv-SE')} per 10 000 invånare` : ''}.`,
+    totalChange !== null ? (Math.abs(totalChange) < 5 ? 'Det är ungefär lika många som perioden innan.' : `Det är ${Math.abs(totalChange)} procent ${totalChange > 0 ? 'fler' : 'färre'} än perioden innan.`) : '',
+    focusTotal ? `${fmt(focusTotal)} av dem hör till de typer rapporten fokuserar på. Störst var ${list(top3.map((g) => lower(g.category)))}.` : '',
+  ].filter(Boolean);
+
+  const groupRow = (g: { category: string; reports: number }) => {
+    const b = input.previous ? before.get(g.category) ?? 0 : null;
+    return `<tr><td>${esc(g.category)}</td><td class="me">${fmt(g.reports)}</td><td>${b === null ? '–' : fmt(b)}</td><td>${signed(change(g.reports, b)) || '–'}</td></tr>`;
+  };
+  const crimeRows = focused.filter((g) => g.reports > 0).map((g) => `
+    <div class="block"><h3>${esc(g.category)} <span class="muted">${fmt(g.reports)}</span></h3>
+    <ul class="list">${g.crimes.slice(0, 6).map((c) => `<li><span>${esc(c.crime.replace(/^\d{3,5}\s+/, ''))}</span><b>${fmt(c.reports)}</b></li>`).join('')}</ul></div>`).join('');
+
+  return `<!doctype html>
+<html lang="sv"><head><meta charset="utf-8"><title>${esc(`Lägesrapport ${input.kommun} ${period}`)}</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm 18mm; }
+  * { box-sizing: border-box; }
+  body { font-family: 'Helvetica Neue', Arial, sans-serif; color: #1b1f24; font-size: 10.5pt; line-height: 1.45; margin: 0 auto; max-width: 780px; padding: 24px; background: #fff; }
+  @media print { body { padding: 0; } .noprint { display: none; } }
+  h1 { font-size: 24pt; margin: 0; letter-spacing: -0.02em; }
+  h2 { font-size: 13pt; margin: 22px 0 4px; }
+  h3 { font-size: 10.5pt; margin: 12px 0 4px; }
+  .sub, .muted { color: #5f6670; font-size: 9.5pt; font-weight: 400; }
+  .sub { margin: 0 0 10px; }
+  .brand { display: flex; justify-content: space-between; border-bottom: 3px solid #1b1f24; padding-bottom: 10px; margin-bottom: 16px; font-size: 9pt; color: #5f6670; }
+  .brand b { color: #1b1f24; font-size: 11pt; letter-spacing: 0.02em; }
+  .lead { color: #5f6670; font-size: 11pt; margin: 6px 0 0; }
+  .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 16px 0 8px; }
+  .tile { border: 1px solid #e7e9ec; border-radius: 8px; padding: 10px 12px; }
+  .tile .n { font-size: 19pt; font-weight: 700; }
+  .tile .t { color: #5f6670; font-size: 8.5pt; }
+  .box { background: #f5f7fa; border-radius: 8px; padding: 12px 16px; margin: 12px 0; }
+  .box p, .box li { margin: 0 0 4px; }
+  .box ul { margin: 0; padding-left: 18px; }
+  table { width: 100%; border-collapse: collapse; font-size: 9.5pt; }
+  th { text-align: right; color: #5f6670; font-weight: 600; border-bottom: 1px solid #1b1f24; padding: 5px 6px; }
+  th:first-child, td:first-child { text-align: left; }
+  td { text-align: right; padding: 5px 6px; border-bottom: 1px solid #e7e9ec; font-variant-numeric: tabular-nums; }
+  td.me { font-weight: 700; }
+  .list { list-style: none; margin: 0; padding: 0; font-size: 9.5pt; }
+  .list li { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; border-bottom: 1px solid #e7e9ec; }
+  .cols { columns: 2; column-gap: 24px; }
+  .block { break-inside: avoid; }
+  svg text { font-family: inherit; }
+  svg .ax { font-size: 9px; fill: #5f6670; }
+  svg .v { font-size: 10px; font-weight: 600; fill: #1b1f24; }
+  .note { color: #5f6670; font-size: 8.5pt; }
+  .print { position: fixed; top: 12px; right: 12px; padding: 8px 14px; border-radius: 6px; border: 0; background: #1b1f24; color: #fff; font-size: 13px; cursor: pointer; }
+</style></head><body>
+<button class="print noprint" onclick="window.print()">Spara som PDF</button>
+<div class="brand"><b>CRIMEALERT · LÄGESRAPPORT</b><span>${input.receiver?.trim() ? `Till ${esc(input.receiver.trim())}` : esc(purpose.label)}</span></div>
+<h1>${esc(input.kommun)}, ${esc(period)}</h1>
+<p class="lead">${esc(lead)}</p>
+<div class="tiles">
+  <div class="tile"><div class="n">${fmt(total)}</div><div class="t">anmälda brott</div></div>
+  <div class="tile"><div class="n">${per10k !== null ? per10k.toLocaleString('sv-SE') : '–'}</div><div class="t">per 10 000 invånare</div></div>
+  <div class="tile"><div class="n">${totalChange !== null ? signed(totalChange) : '–'}</div><div class="t">mot perioden innan</div></div>
+</div>
+<div class="box">${summary.map((s) => `<p>${esc(s)}</p>`).join('')}</div>
+${points.length ? `<h2>${esc(purpose.pointsTitle)}</h2><div class="box"><ul>${points.map((p) => `<li>${esc(p)}</li>`).join('')}</ul></div>` : ''}
+<div class="block"><h2>I fokus</h2><p class="sub">Antal anmälda brott${input.previous ? ', jämfört med lika många dagar innan' : ''}.</p>
+<table><tr><th>Typ</th><th>Perioden</th><th>Innan</th><th>Förändring</th></tr>${focused.map(groupRow).join('')}</table></div>
+<div class="block">${weekChart(input.rows)}</div>
+<h2>Vanligaste brotten i fokus</h2><div class="cols">${crimeRows || '<p class="note">Inga anmälda brott i de här typerna.</p>'}</div>
+${others.length ? `<div class="block"><h2>Övriga brott</h2><table><tr><th>Typ</th><th>Perioden</th><th>Innan</th><th>Förändring</th></tr>${others.map(groupRow).join('')}</table></div>` : ''}
+<div class="block"><h2>Om underlaget</h2><div class="note">
+<p>Rapporten bygger på Polisens dygnslistor med alla anmälda brott: ${lists} listor för perioden. Brotten räknas efter dagen listan kom. Ett brott kan ha begåtts tidigare än det anmäldes.</p>
+<p>Siffrorna gäller anmälda brott. Alla brott anmäls inte, och en anmälan betyder inte att brottet är bevisat. Förändring i procent visas bara när det finns minst ${MIN_COMPARE} brott att jämföra.${input.previous ? '' : ' Det finns inga listor för perioden innan att jämföra med.'}</p>
+<p>Framtagen ${esc(input.made ?? '')} av CrimeAlert.</p></div></div>
+</body></html>`;
+}

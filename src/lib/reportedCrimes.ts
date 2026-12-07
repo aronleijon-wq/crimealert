@@ -49,7 +49,8 @@ const NOT_CRIME = /^(förlustanmälan|förlust av|försvunnen person|trafikolyck
 
 /** Groups Polisen's 450-odd crime codes into the groups the site shows */
 export function crimeCategory(crime: string): string {
-  const c = crime.trim();
+  // Most lists put Polisen's code number first: "9381 Misshandel, ej grov, …"
+  const c = crime.trim().replace(/^\d{3,5}\s+/, '');
   if (NOT_CRIME.test(c)) return 'Ej brott';
   if (/inbrott/i.test(c) && !/utan inbrott/i.test(c)) return 'Inbrott';
   if (/^(grovt )?rån\b|^rån,/i.test(c)) return 'Rån';

@@ -23,5 +23,15 @@ describe('ReportedCrimesReport', () => {
     expect(rpc).toHaveBeenCalledWith('reported_crime_details', { _kommun: 'Lund', _from: '2026-11-23', _to: '2026-11-30' });
     fireEvent.click(screen.getByRole('button', { name: /Ladda ner CSV/ }));
     expect(download).toHaveBeenCalledWith(expect.stringContaining('"Lund";2026-11-24;"Inbrott"'), 'anmalda-brott-lund-2026-11-23-2026-11-30.csv');
+
+    // A report for a property company, opened in a new window to save as PDF
+    const page = { document: { write: vi.fn(), close: vi.fn() } };
+    const open = vi.spyOn(window, 'open').mockReturnValue(page as unknown as Window);
+    fireEvent.change(screen.getByLabelText(/Rapport för/), { target: { value: 'fastighet' } });
+    fireEvent.change(screen.getByPlaceholderText('Till exempel Bostadsbolaget AB'), { target: { value: 'Lunds Bostäder' } });
+    fireEvent.click(screen.getByRole('button', { name: /Skapa rapport/ }));
+    expect(open).toHaveBeenCalled();
+    expect(page.document.write).toHaveBeenCalledWith(expect.stringContaining('Till Lunds Bostäder'));
+    open.mockRestore();
   });
 });
