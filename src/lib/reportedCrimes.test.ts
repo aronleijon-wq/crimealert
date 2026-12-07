@@ -40,6 +40,11 @@ describe('reportedCrimes', () => {
 
   it('groups crime codes', () => {
     expect(crimeCategory('Förlustanmälan')).toBe('Ej brott');
+    // With Polisen's code number first, as most lists have it
+    expect(crimeCategory('9381 Misshandel, ej grov, mot kvinna 18 år eller äldre')).toBe('Våld');
+    expect(crimeCategory('9810 Rån mot privatperson, ej äldre/funktionsnedsatt, 18 år eller äldre, utan skjutvapen, utomhus')).toBe('Rån');
+    expect(crimeCategory('3112 Smitning parkeringsskada')).toBe('Trafikbrott');
+    expect(crimeCategory('1705 Hot mot tjänsteman, förgripelse mot tjänsteman')).toBe('Hot och ofredande');
     expect(crimeCategory('Inbrottsstöld, fullbordat, i villa/radhus')).toBe('Inbrott');
     expect(crimeCategory('Stöld genom inbrott från källare, vind')).toBe('Inbrott');
     expect(crimeCategory('Stöld, utan inbrott, annan stöld')).toBe('Stöld');
