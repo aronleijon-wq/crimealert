@@ -83,7 +83,7 @@ const KommunReportedCrimes = ({ kommun }: { kommun: string }) => {
       <h3 className="ca-meta mt-5 !text-[10px]">Vanligast</h3>
       <div className="mt-2"><CategoryBars categories={top} /></div>
       {isAdmin ? <PremiumPreview kommun={kommun} week={week} /> : <PremiumLock types={week.categories.length} />}
-      <p className="mt-2 text-[11px] text-muted-foreground">Källa: Polisens dygnslistor över anmälda brott. Förlustanmälningar och liknande räknas inte.</p>
+      <p className="mt-2 text-[11px] text-muted-foreground">Källa: Polisens listor över anmälda brott. Förlustanmälningar och liknande räknas inte.</p>
     </section>
   );
 };

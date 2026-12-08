@@ -19,7 +19,7 @@ describe('ReportedCrimesReport', () => {
     expect(button).toBeDisabled();
     fireEvent.change(screen.getByPlaceholderText('Till exempel Lund'), { target: { value: 'Lund' } });
     fireEvent.click(button);
-    expect(await screen.findByText(/10 anmälda brott på 2 listor/)).toBeInTheDocument();
+    expect(await screen.findByText(/10 anmälda brott på 2 dagar/)).toBeInTheDocument();
     expect(rpc).toHaveBeenCalledWith('reported_crime_details', { _kommun: 'Lund', _from: '2026-11-23', _to: '2026-11-30' });
     fireEvent.click(screen.getByRole('button', { name: /Ladda ner CSV/ }));
     expect(download).toHaveBeenCalledWith(expect.stringContaining('"Lund";2026-11-24;"Inbrott"'), 'anmalda-brott-lund-2026-11-23-2026-11-30.csv');

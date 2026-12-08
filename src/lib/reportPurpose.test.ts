@@ -31,4 +31,23 @@ describe('reportPurpose', () => {
     expect(html).not.toContain('9381');
     expect(html).toContain('Det finns inga listor för perioden innan');
   });
+
+  it('lists the areas with the most crimes in focus when the monthly file has them', () => {
+    const areas = [
+      { deso: '1281C1010', category: 'Skadegörelse', reports: 9 },
+      { deso: '1281C1010', category: 'Våld', reports: 40 },
+      { deso: '1281C1020', category: 'Inbrott', reports: 12 },
+      { deso: '1281A0010', category: 'Inbrott', reports: 2 },
+    ];
+    const html = buildReportHtml({ purpose: 'fastighet', kommun: 'Lund', population: 130_000, from: '2026-11-01', to: '2026-11-30', rows, previous: null, areas });
+    expect(html).toContain('Områden med flest brott i fokus');
+    // Ranked by the property company's groups, not by all crimes; areas with under 5 crimes left out
+    expect(html.indexOf('1281C1020, centralort')).toBeLessThan(html.indexOf('1281C1010, centralort'));
+    expect(html).not.toContain('1281A0010');
+    // With SCB's names
+    const named = buildReportHtml({ purpose: 'fastighet', kommun: 'Lund', population: 130_000, from: '2026-11-01', to: '2026-11-30', rows, previous: null, areas,
+      areaNames: (deso) => (deso === '1281C1020' ? { id: '1281R001', name: 'Norra Fäladen' } : null) });
+    expect(named).toContain('<td>Norra Fäladen</td>');
+    expect(buildReportHtml({ purpose: 'kommun', kommun: 'Lund', population: 130_000, from: '2026-11-01', to: '2026-11-30', rows, previous: null })).not.toContain('Områden med flest');
+  });
 });

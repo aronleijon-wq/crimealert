@@ -203,7 +203,7 @@ const KommunRapport = () => {
           <p className="mt-10 text-xs leading-relaxed text-muted-foreground">
             Rapporten bygger på Polisens händelsenotiser på polisen.se: ett urval av Polisens insatser, inte all brottslighet i kommunen.
             {report?.countyWide && ' Händelser som Polisen bara anger för hela länet räknas också med här.'} Delen om anmälda brott bygger på
-            Polisens dygnslistor. Den officiella statistiken över anmälda brott publiceras av Brottsförebyggande rådet (Brå).
+            Polisens listor över anmälda brott. Den officiella statistiken över anmälda brott publiceras av Brottsförebyggande rådet (Brå).
           </p>
         </div>
       </main>

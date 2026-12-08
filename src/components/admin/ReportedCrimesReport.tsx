@@ -5,6 +5,7 @@ import { downloadText, reportedRpc } from '@/lib/reportedCrimeRpc';
 import { detailsCsv, groupDetails, perTenThousand, weeklyTotals, type DetailRow } from '@/lib/reportedCrimeSummary';
 import { CategoryDetailList, formatCount, WeekTrend } from '@/components/reportedCrimes/ReportedCrimeParts';
 import { ALL_GROUPS, buildReportHtml, PURPOSES, type PurposeId } from '@/lib/reportPurpose';
+import { loadAreaNames, summarizeAreas, type AreaNames, type AreaRow } from '@/lib/crimeAreas';
 
 const KOMMUNER = Object.keys(KOMMUN_POPULATION).sort((a, b) => a.localeCompare(b, 'sv'));
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86_400_000);
@@ -16,7 +17,8 @@ const shiftDay = (day: string, days: number) => {
 
 /**
  * A report for one municipality and period, for a kommun or a company: every group and crime
- * code, week by week, and the rows as CSV. Built from the uploaded dygnslistor.
+ * code, week by week, the areas with the most reports, and the rows as CSV. Built from the uploaded
+ * dygnslistor and Polisen's monthly files (only those have areas).
  */
 const ReportedCrimesReport = ({ first, last }: { first: string; last: string }) => {
   const [kommun, setKommun] = useState('');
@@ -24,6 +26,8 @@ const ReportedCrimesReport = ({ first, last }: { first: string; last: string }) 
   const [to, setTo] = useState(last);
   const [rows, setRows] = useState<DetailRow[] | null>(null);
   const [previous, setPrevious] = useState<DetailRow[] | null>(null);
+  const [areas, setAreas] = useState<AreaRow[] | null>(null);
+  const [areaNames, setAreaNames] = useState<AreaNames | null>(null);
   const [purpose, setPurpose] = useState<PurposeId>('kommun');
   const [receiver, setReceiver] = useState('');
   const [ownPurpose, setOwnPurpose] = useState('');
@@ -41,14 +45,19 @@ const ReportedCrimesReport = ({ first, last }: { first: string; last: string }) 
     // The same number of days just before, when the lists reach that far, to compare with
     const prevTo = shiftDay(from, -1);
     const prevFrom = shiftDay(prevTo, -daysBetween(from, to));
-    const [now, before] = await Promise.all([
+    const [now, before, inAreas, named] = await Promise.all([
       reportedRpc<DetailRow[]>('reported_crime_details', { _kommun: kommun, _from: from, _to: to }),
       prevFrom >= first ? reportedRpc<DetailRow[]>('reported_crime_details', { _kommun: kommun, _from: prevFrom, _to: prevTo }) : Promise.resolve(null),
+      reportedRpc<AreaRow[]>('reported_crime_areas', { _kommun: kommun, _from: from, _to: to }),
+      loadAreaNames().catch(() => null),
     ]);
     setBusy(false);
     if (now.error) { setError(`Rapporten gick inte att hämta: ${now.error.message}`); return; }
     setRows(now.data ?? []);
     setPrevious(before && !before.error ? before.data ?? [] : null);
+    // Without the monthly file's migration or areas for the period, the report just has no area table
+    setAreas(inAreas.error ? null : inAreas.data ?? []);
+    setAreaNames(() => named);
     setShownFor(kommun);
     setShownPeriod({ from, to });
   };
@@ -57,12 +66,13 @@ const ReportedCrimesReport = ({ first, last }: { first: string; last: string }) 
   const total = details.reduce((n, d) => n + d.reports, 0);
   const lists = new Set((rows ?? []).map((r) => r.list_date)).size;
   const perTenK = perTenThousand(total, KOMMUN_POPULATION[shownFor] ?? 0);
+  const topAreas = useMemo(() => summarizeAreas(areas ?? [], [], areaNames).slice(0, 10), [areas, areaNames]);
 
   const openReport = () => {
     if (!rows) return;
     const html = buildReportHtml({
       purpose, kommun: shownFor, population: KOMMUN_POPULATION[shownFor] ?? 0, from: shownPeriod.from, to: shownPeriod.to,
-      rows, previous, receiver, ownPurpose, ownGroups, made: new Date().toLocaleDateString('sv-SE'),
+      rows, previous, areas, areaNames, receiver, ownPurpose, ownGroups, made: new Date().toLocaleDateString('sv-SE'),
     });
     const page = window.open('', '_blank');
     if (!page) { setError('Webbläsaren stoppade det nya fönstret. Tillåt popup-fönster för crimealert.se.'); return; }
@@ -83,12 +93,12 @@ const ReportedCrimesReport = ({ first, last }: { first: string; last: string }) 
           <datalist id="rapport-kommuner">{KOMMUNER.map((k) => <option key={k} value={k} />)}</datalist>
         </label>
         <label className="text-xs text-muted-foreground">
-          Från lista
+          Från
           <input type="date" value={from} min={first} max={last} onChange={(e) => setFrom(e.target.value)}
             className="mt-1 block h-9 rounded-md border border-border bg-background px-2 text-sm text-foreground" />
         </label>
         <label className="text-xs text-muted-foreground">
-          Till lista
+          Till
           <input type="date" value={to} min={first} max={last} onChange={(e) => setTo(e.target.value)}
             className="mt-1 block h-9 rounded-md border border-border bg-background px-2 text-sm text-foreground" />
         </label>
@@ -104,7 +114,7 @@ const ReportedCrimesReport = ({ first, last }: { first: string; last: string }) 
         <div className="mt-4 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm">
-              <strong>{shownFor}</strong>: {formatCount(total)} anmälda brott på {lists} listor
+              <strong>{shownFor}</strong>: {formatCount(total)} anmälda brott på {lists} dagar
               {perTenK !== null && <>, {perTenK.toLocaleString('sv-SE')} per 10 000 invånare</>}.
             </p>
             <button type="button" onClick={() => downloadText(detailsCsv(rows, shownFor), `anmalda-brott-${shownFor.toLowerCase().replace(/\s+/g, '-')}-${from}-${to}.csv`)}
@@ -153,6 +163,29 @@ const ReportedCrimesReport = ({ first, last }: { first: string; last: string }) 
           </div>
           <WeekTrend weeks={weeklyTotals(rows)} />
           <CategoryDetailList details={details} />
+          {topAreas.length > 0 && (
+            <div>
+              <p className="text-sm font-medium">Områden med flest anmälda brott</p>
+              <p className="text-xs text-muted-foreground">SCB:s statistikområden, ungefär stadsdelar. Bara Polisens månadsfil har områden.</p>
+              <table className="mt-2 w-full text-sm">
+                <thead>
+                  <tr className="text-left text-xs text-muted-foreground">
+                    <th className="py-1 font-medium">Område</th>
+                    <th className="py-1 text-right font-medium">Brott</th><th className="py-1 pl-4 font-medium">Vanligast</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {topAreas.map((a) => (
+                    <tr key={a.id}>
+                      <td className="py-1.5">{a.name}</td>
+                      <td className="py-1.5 text-right font-mono tabular-nums">{formatCount(a.total)}</td>
+                      <td className="py-1.5 pl-4 text-muted-foreground">{a.top}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       ))}
     </div>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { strToU8, zipSync } from 'fflate';
-import { countDygnslista, crimeCategory, isListDate, kommunName, suggestListDate, lanName, listDateFromFileName, parseCrimeTime, parseDygnslista, parseDygnslistaSheets, readXlsxRows } from './reportedCrimes';
+import { countDygnslista, countMonthList, crimeCategory, isListDate, isMonthList, monthRange, readXlsxSheets, kommunName, suggestListDate, lanName, listDateFromFileName, parseCrimeTime, parseDygnslista, parseDygnslistaSheets, readXlsxRows } from './reportedCrimes';
 
 const HEADER = ['Brottskod klartext', 'Län', 'Kommun', 'Brottsdatum tid fr.o.m.', 'Brottsdatum tid t.o.m.'];
 
@@ -55,6 +55,47 @@ describe('reportedCrimes', () => {
     expect(crimeCategory('Olaga hot, ej internetrelaterat, mot man 18 år eller äldre, obekanta')).toBe('Hot och ofredande');
     expect(crimeCategory('Skadegörelse, övrigt klotter')).toBe('Skadegörelse');
     expect(crimeCategory('Tjänstefel inkl. grovt')).toBe('Övrigt');
+    // Murder is violence even when a firearm is named, and arson is damage, not murder
+    expect(crimeCategory('0337 Försök, förberedelse och stämpling till mord eller dråp, med användning av skjutvapen, mot man 18 år eller äldre, obekanta')).toBe('Våld');
+    expect(crimeCategory('0311 Fullbordat mord, dråp eller misshandel med dödlig utgång utan användning av skjutvapen mot man/pojke')).toBe('Våld');
+    expect(crimeCategory('1301 Mordbrand inkl. grov')).toBe('Skadegörelse');
+    expect(crimeCategory('Uppmaning till självmord, mot flicka under 18 år')).toBe('Övrigt');
+    expect(crimeCategory('1703 Våld mot tjänsteman, mot ordningsvakt')).toBe('Våld');
+    expect(crimeCategory('9554 Psykiskt våld mot kvinna 18 år eller äldre, är eller har varit närstående genom parrelation')).toBe('Våld');
+    expect(crimeCategory('0412 Grov kvinnofridskränkning')).toBe('Våld');
+    expect(crimeCategory('9423 Olaga tvång, mot man 18 år eller äldre, obekanta')).toBe('Hot och ofredande');
+    expect(crimeCategory('1704 Våld mot tjänsteman, mot övriga tjänstemän')).toBe('Våld');
+  });
+
+  it('reads Polisen\'s monthly file: per registration day, with the number of crimes and the DeSO area', () => {
+    const header = ['LPO/Sektion nivå 4 brottsplats', 'Län', 'Kommun', 'Kommunkod', 'Deso', 'Brottsområde', 'Brottskod kod/text', 'Brottskod', 'Brottskod text', 'Inskrivningsdatum', 'Brottsdatum från', 'Brottsdatum till', 'Antal brott'];
+    const row = (lan: string, kommun: string, deso: string, crime: string, day: string, n: string) => ['LPO', lan, kommun, '', deso, 'B1', crime, crime.slice(0, 4), crime.slice(5), day, '-', '-', n];
+    const sheet = readXlsxRows(xlsx([
+      header,
+      row('Skåne', 'Malmö', '1280C1010', '9801 Inbrottsstöld, fullbordat, i villa/radhus', '46330', '1'),
+      row('Skåne', 'Malmö', '1280C1010', '9801 Inbrottsstöld, fullbordat, i villa/radhus', '46330', '2'),
+      row('Skåne', 'Malmö', '1280C1020', '9801 Inbrottsstöld, fullbordat, i villa/radhus', '46330', '1'),
+      row('Okänd', 'Okänd', 'Okänd', '0853 Stöld, utan inbrott, från butik', '46355', '4'),
+      row('Skåne', 'Lund', '1281C1010', 'Klotter &amp; annat', '46341', '0'),
+    ]));
+    expect(isMonthList(sheet)).toBe(true);
+    // A dygnslista is not a monthly file
+    expect(isMonthList([HEADER])).toBe(false);
+    const counts = countMonthList(sheet);
+    expect(counts).toEqual([
+      { d: '2026-11-04', crime: '9801 Inbrottsstöld, fullbordat, i villa/radhus', category: 'Inbrott', lan: 'Skåne', kommun: 'Malmö', deso: '1280C1010', reports: 3 },
+      { d: '2026-11-04', crime: '9801 Inbrottsstöld, fullbordat, i villa/radhus', category: 'Inbrott', lan: 'Skåne', kommun: 'Malmö', deso: '1280C1020', reports: 1 },
+      { d: '2026-11-29', crime: '0853 Stöld, utan inbrott, från butik', category: 'Stöld', lan: '', kommun: '', deso: '', reports: 4 },
+    ]);
+    expect(monthRange(counts)).toEqual({ from: '2026-11-01', to: '2026-11-30' });
+    expect(monthRange([])).toBeNull();
+  });
+
+  it('reads inline strings and escaped characters in a sheet', () => {
+    const ns = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"';
+    const sheet = `<?xml version="1.0"?><worksheet ${ns}><sheetData><row r="1"><c r="B1" t="inlineStr"><is><t>R&amp;D &#229;</t></is></c><c r="C1"><v>46330</v></c></row><row r="2"/></sheetData></worksheet>`;
+    const file = zipSync({ 'xl/worksheets/sheet1.xml': new Uint8Array(strToU8(sheet)) });
+    expect(readXlsxSheets(file)).toEqual([[['', 'R&D å', '46330'], []]]);
   });
 
   it('matches municipality and county names to the site', () => {

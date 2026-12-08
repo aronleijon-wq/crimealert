@@ -56,11 +56,12 @@ export function crimeCategory(crime: string): string {
   if (/^(grovt )?rån\b|^rån,/i.test(c)) return 'Rån';
   if (/^(smitning|rattfylleri|olovlig körning|vårdslöshet i trafik|beteendebrott i trafik|hastighetsöverträdelse|övriga vägtrafiksbrott)|i samband med trafikolycka/i.test(c)) return 'Trafikbrott';
   if (/våldtäkt|sexuell|sexuellt|koppleri|köp av sexuell|blottning/i.test(c)) return 'Sexualbrott';
-  if (/^(grov )?misshandel|^mord|^dråp|^försök till mord|vållande till annans död|^våldsamt motstånd/i.test(c)) return 'Våld';
-  if (/olaga hot|^hot |^hot,|ofredande|olaga förföljelse|ärekränkning/i.test(c)) return 'Hot och ofredande';
+  // "Mordbrand" is arson, not murder: \b keeps "mord" from matching it
+  if (/^(grov )?misshandel|\b(mord|dråp)\b|vållande till annans död|^våldsamt motstånd|våld mot tjänsteman|psykiskt våld|fridskränkning/i.test(c)) return 'Våld';
+  if (/olaga hot|^hot |^hot,|ofredande|olaga förföljelse|olaga tvång|ärekränkning/i.test(c)) return 'Hot och ofredande';
   if (/bedrägeri|identitetsanvändning/i.test(c)) return 'Bedrägeri';
   if (/stöld|snatteri|tillgrepp|häleri/i.test(c)) return 'Stöld';
-  if (/skadegörelse|klotter/i.test(c)) return 'Skadegörelse';
+  if (/skadegörelse|klotter|mordbrand/i.test(c)) return 'Skadegörelse';
   if (/narkotika/i.test(c)) return 'Narkotika';
   if (/vapen|knivar/i.test(c)) return 'Vapen';
   return 'Övrigt';
@@ -92,6 +93,38 @@ export function parseCrimeTime(raw: string | null | undefined): { at: string | n
   return { at: `${m[1]}T${m[2].padStart(2, '0')}:${m[3]}:00`, hasTime: true };
 }
 
+const XML_ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+const unescapeXml = (s: string) =>
+  s.replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (_, e: string) =>
+    e[0] === '#' ? String.fromCodePoint(e[1].toLowerCase() === 'x' ? parseInt(e.slice(2), 16) : Number(e.slice(1))) : XML_ENTITIES[e.toLowerCase()]);
+/** The text of a shared or inline string: every <t> in it, without the phonetic hints */
+const xmlText = (xml: string) =>
+  unescapeXml(Array.from(xml.replace(/<rPh\b[\s\S]*?<\/rPh>/g, '').matchAll(/<t\b[^>]*?(?:\/>|>([\s\S]*?)<\/t>)/g), (m) => m[1] ?? '').join(''));
+/** Same letters however the file encodes them (å as one character or a plus a ring), no hard spaces */
+const cleanCell = (cell: string | undefined) => (cell ?? '').normalize('NFC').replace(/\u00a0/g, ' ').trim();
+
+/**
+ * One sheet's rows. Read with patterns instead of an XML parser: Polisen's monthly file is a 75 MB
+ * sheet with over 100 000 rows, which a full XML document in the browser would struggle with.
+ */
+function sheetRows(xml: string, shared: string[]): string[][] {
+  const rows: string[][] = [];
+  for (const row of xml.matchAll(/<row\b[^>]*?(?:\/>|>([\s\S]*?)<\/row>)/g)) {
+    const cells: string[] = [];
+    for (const c of (row[1] ?? '').matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+      const attrs = c[1];
+      const body = c[2] ?? '';
+      const col = attrs.match(/\br="([A-Z]+)/)?.[1];
+      const index = col ? col.split('').reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1 : cells.length;
+      const type = attrs.match(/\bt="(\w+)"/)?.[1];
+      const v = body.match(/<v>([\s\S]*?)<\/v>/)?.[1] ?? '';
+      cells[index] = type === 's' ? shared[Number(v)] ?? '' : type === 'inlineStr' ? xmlText(body) : unescapeXml(v);
+    }
+    rows.push(Array.from(cells, cleanCell));
+  }
+  return rows;
+}
+
 /** Every sheet's cells as rows of text, from an .xlsx file's bytes, in the workbook's order */
 export function readXlsxSheets(bytes: Uint8Array): string[][][] {
   const files = unzipSync(bytes, { filter: (f) => f.name === 'xl/sharedStrings.xml' || /^xl\/worksheets\/sheet\d+\.xml$/.test(f.name) });
@@ -99,26 +132,10 @@ export function readXlsxSheets(bytes: Uint8Array): string[][][] {
     .filter((n) => n.startsWith('xl/worksheets/'))
     .sort((a, b) => Number(a.match(/\d+/)?.[0]) - Number(b.match(/\d+/)?.[0]));
   if (!sheetNames.length) throw new Error('Filen har inget kalkylblad. Är det en Excel-fil (.xlsx)?');
-  const parser = new DOMParser();
-  const text = (el: Element) => Array.from(el.getElementsByTagName('t')).map((t) => t.textContent ?? '').join('');
   const shared = files['xl/sharedStrings.xml']
-    ? Array.from(parser.parseFromString(strFromU8(files['xl/sharedStrings.xml']), 'application/xml').getElementsByTagName('si')).map(text)
+    ? Array.from(strFromU8(files['xl/sharedStrings.xml']).matchAll(/<si\b[^>]*?(?:\/>|>([\s\S]*?)<\/si>)/g), (m) => xmlText(m[1] ?? ''))
     : [];
-  return sheetNames.map((name) => {
-    const sheet = parser.parseFromString(strFromU8(files[name]), 'application/xml');
-    return Array.from(sheet.getElementsByTagName('row')).map((row) => {
-      const cells: string[] = [];
-      for (const c of Array.from(row.getElementsByTagName('c'))) {
-        const col = (c.getAttribute('r') ?? '').replace(/\d+/g, '');
-        const index = col ? col.split('').reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1 : cells.length;
-        const type = c.getAttribute('t');
-        const v = c.getElementsByTagName('v')[0]?.textContent ?? '';
-        cells[index] = type === 's' ? shared[Number(v)] ?? '' : type === 'inlineStr' ? text(c) : v;
-      }
-      // Same letters however the file encodes them (å as one character or a plus a ring), no hard spaces
-      return Array.from(cells, (cell) => (cell ?? '').normalize('NFC').replace(/\u00a0/g, ' ').trim());
-    });
-  });
+  return sheetNames.map((name) => sheetRows(strFromU8(files[name]), shared));
 }
 
 /** The first sheet's rows */
@@ -221,3 +238,79 @@ export const CATEGORY_COLORS: Record<string, string> = {
   Vapen: '#8e8e93',
   Övrigt: '#636366',
 };
+
+// Polisens månadsfil ("Ärendehantering_261208.xlsx"): every crime registered during a month, one
+// row per registration day, crime code and DeSO area (SCB's small areas, 700 to 2 700 people each)
+// with the number of crimes. It is complete, so it replaces the dygnslistor for its days.
+
+export interface MonthCrimeCount {
+  /** The day the report was registered, YYYY-MM-DD: stored as the list date */
+  d: string;
+  crime: string;
+  category: string;
+  lan: string;
+  kommun: string;
+  /** SCB's DeSO code, such as "0180C4040", or '' where Polisen wrote "Okänd" */
+  deso: string;
+  reports: number;
+}
+
+function findMonthColumns(header: string[]) {
+  const h = header.map(fold2);
+  const exact = (name: string) => h.indexOf(name);
+  const code = exact('brottskod kod/text');
+  return {
+    day: h.findIndex((x) => x.startsWith('inskrivningsdatum')),
+    count: h.findIndex((x) => x.startsWith('antal')),
+    crime: code >= 0 ? code : h.findIndex((x) => x.startsWith('brottskod')),
+    kommun: exact('kommun'),
+    lan: exact('lan'),
+    deso: exact('deso'),
+  };
+}
+
+const monthHeaderAt = (rows: string[][]) =>
+  rows.slice(0, 15).findIndex((r) => {
+    const c = findMonthColumns(r);
+    return c.day >= 0 && c.count >= 0 && c.crime >= 0 && c.kommun >= 0;
+  });
+
+/** Whether a sheet is Polisen's monthly file: it has a registration date and a number of crimes on each row */
+export const isMonthList = (rows: string[][]): boolean => monthHeaderAt(rows) >= 0;
+
+/** The monthly file summed per day, municipality, area and crime code, ready for import_reported_month */
+export function countMonthList(rows: string[][]): MonthCrimeCount[] {
+  const at = monthHeaderAt(rows);
+  if (at < 0) throw new Error('Filen ser inte ut som Polisens månadsfil.');
+  const col = findMonthColumns(rows[at]);
+  const cell = (r: string[], i: number) => (i >= 0 ? r[i] ?? '' : '');
+  const counts = new Map<string, MonthCrimeCount>();
+  for (const r of rows.slice(at + 1)) {
+    const crime = cell(r, col.crime);
+    const d = excelDate(cell(r, col.day)).match(/\d{4}-\d{2}-\d{2}/)?.[0];
+    const reports = Math.round(Number(cell(r, col.count)));
+    if (!crime || !isListDate(d) || !(reports > 0)) continue;
+    const lan = /^okänd$/i.test(cell(r, col.lan)) ? '' : lanName(cell(r, col.lan)) ?? '';
+    const kommun = kommunName(cell(r, col.kommun)) ?? '';
+    const deso = /^\d{4}[A-C]\d{4}$/.test(cell(r, col.deso)) ? cell(r, col.deso) : '';
+    const key = `${d}\u0000${kommun}\u0000${lan}\u0000${deso}\u0000${crime}`;
+    const found = counts.get(key);
+    if (found) found.reports += reports;
+    else counts.set(key, { d, crime, category: crimeCategory(crime), lan, kommun, deso, reports });
+  }
+  return [...counts.values()];
+}
+
+/** The whole months a monthly file covers, from the first day of its first month to the last day of its last */
+export function monthRange(counts: MonthCrimeCount[]): { from: string; to: string } | null {
+  if (!counts.length) return null;
+  let first = counts[0].d;
+  let last = counts[0].d;
+  for (const c of counts) {
+    if (c.d < first) first = c.d;
+    if (c.d > last) last = c.d;
+  }
+  const end = new Date(`${last.slice(0, 7)}-01T12:00:00Z`);
+  end.setUTCMonth(end.getUTCMonth() + 1, 0);
+  return { from: `${first.slice(0, 7)}-01`, to: end.toISOString().slice(0, 10) };
+}
