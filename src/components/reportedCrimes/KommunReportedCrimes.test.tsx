@@ -109,6 +109,11 @@ describe('All reported crimes, for Pro', () => {
       { deso: '1281A0020', category: 'Skadegörelse', reports: 10 },
       { deso: '1281A0030', category: 'Stöld', reports: 20 },
     ];
+    answers.reported_crime_area_crimes = [
+      { deso: '1281A0010', category: 'Skadegörelse', crime: '1209 Skadegörelse, övrigt klotter', reports: 30 },
+      { deso: '1281A0010', category: 'Stöld', crime: '9829 Cykelstöld', reports: 10 },
+      { deso: '1281A0010', category: 'Övrigt', crime: '0899', reports: 2 },
+    ];
     try {
       show(<KommunReportedCrimes kommun="Lund" />);
       const area = await screen.findByRole('button', { name: /Genarps omnejd/ });
@@ -117,8 +122,16 @@ describe('All reported crimes, for Pro', () => {
       expect(screen.getByText('Vanligast i Genarps omnejd är skadegörelse: 75 % av anmälningarna här, 8 % i resten av Lund.')).toBeInTheDocument();
       expect(screen.getByText('Vanligare här än i resten av Lund: skadegörelse.')).toBeInTheDocument();
       expect(screen.getByText('Ovanligare här: stöld.')).toBeInTheDocument();
+
+      // Polisen's headings in the area, fetched only when asked for
+      expect(rpc).not.toHaveBeenCalledWith('reported_crime_area_crimes', expect.anything());
+      fireEvent.click(screen.getByRole('button', { name: 'Visa brottsrubriker i Genarps omnejd' }));
+      expect(rpc).toHaveBeenCalledWith('reported_crime_area_crimes', { _kommun: 'Lund', _desos: ['1281A0010'], _from: '2026-11-01', _to: '2026-11-30' });
+      const list = (await screen.findByText('Skadegörelse, övrigt klotter')).closest('ul')!;
+      expect(within(list).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Skadegörelse, övrigt klotter30', 'Cykelstöld10', 'Otydligt2']);
     } finally {
       answers.reported_crime_areas = [];
+      delete answers.reported_crime_area_crimes;
     }
   });
 

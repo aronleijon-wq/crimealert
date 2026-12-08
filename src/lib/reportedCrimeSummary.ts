@@ -66,6 +66,19 @@ export function headingsByGroup(rows: DetailRow[]): Record<string, CrimeHeading[
   ]));
 }
 
+/** All headings in a list of rows, largest first, each with its group; the unclear ones together, last */
+export function allHeadings(rows: { category: string; crime: string; reports: number }[]): (CrimeHeading & { category: string })[] {
+  const byHeading = new Map<string, { category: string; reports: number }>();
+  for (const r of rows) {
+    const heading = crimeHeading(r.crime);
+    const found = byHeading.get(heading);
+    byHeading.set(heading, { category: found?.category ?? r.category, reports: (found?.reports ?? 0) + r.reports });
+  }
+  return [...byHeading.entries()]
+    .map(([crime, { category, reports }]) => ({ crime, category: crime === UNCLEAR ? 'Övrigt' : category, reports }))
+    .sort((a, b) => Number(a.crime === UNCLEAR) - Number(b.crime === UNCLEAR) || b.reports - a.reports || a.crime.localeCompare(b.crime, 'sv'));
+}
+
 /** Weekly totals per group for a trend, weeks starting on Monday */
 export function weeklyTotals(rows: DetailRow[]): { week: string; reports: number }[] {
   const weeks = new Map<string, number>();

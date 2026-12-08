@@ -62,7 +62,7 @@ const TopAreas = ({ kommun, month }: { kommun: string; month: string }) => {
   if (areas.length < 2) return null;
   const detail = (a: AreaSummary) => {
     const area = rows && areaProfile(rows, a.id, names);
-    return area ? <AreaDetail area={area} kommun={kommun} /> : null;
+    return area ? <AreaDetail area={area} kommun={kommun} month={month} /> : null;
   };
   return (
     <div className="mt-5">
