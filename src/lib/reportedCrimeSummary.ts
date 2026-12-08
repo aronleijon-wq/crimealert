@@ -1,14 +1,14 @@
-// Polisens dygnslistor on the site's pages: the sums kommun_reported_week, kommun_reported_month and
-// reported_crime_details return, turned into what the sections show.
+// Polisen's lists of reported crimes on the site's pages (Pro): what reported_crime_months,
+// reported_month_kommuner and reported_crime_details return, turned into what Djupanalys, the
+// municipality pages and the monthly reports show.
 import { KOMMUN_POPULATION } from '@/data/kommunPopulation';
+import { shiftMonth } from '@/lib/monthlyReport';
 
-export interface WeekRow { week_from: string; week_to: string; category: string; reports: number; previous: number; riket: number }
-export interface MonthCountRow { category: string; reports: number; previous: number; lists: number; previous_lists: number }
 export interface DetailRow { list_date: string; category: string; crime: string; reports: number }
 
 export interface CategoryCount { category: string; reports: number }
 
-const SWEDEN_POPULATION = Object.values(KOMMUN_POPULATION).reduce((a, b) => a + b, 0);
+export const SWEDEN_POPULATION = Object.values(KOMMUN_POPULATION).reduce((a, b) => a + b, 0);
 
 const byCount = (a: CategoryCount, b: CategoryCount) => b.reports - a.reports || a.category.localeCompare(b.category, 'sv');
 
@@ -18,65 +18,8 @@ export const perTenThousand = (reports: number, population: number) => (populati
 /** Change in percent, or null when there is nothing to compare with */
 export const changePercent = (now: number, before: number) => (before > 0 ? Math.round(((now - before) / before) * 100) : null);
 
-export interface WeekSummary {
-  from: string;
-  to: string;
-  total: number;
-  previous: number;
-  change: number | null;
-  perTenK: number | null;
-  riketPerTenK: number | null;
-  categories: CategoryCount[];
-}
-
-/** The municipality's newest week of reports, or null when the lists hold nothing for it */
-export function summarizeWeek(rows: WeekRow[], kommun: string): WeekSummary | null {
-  if (!rows.length) return null;
-  const total = rows.reduce((n, r) => n + r.reports, 0);
-  if (!total) return null;
-  const previous = rows.reduce((n, r) => n + r.previous, 0);
-  const riket = rows.reduce((n, r) => n + r.riket, 0);
-  return {
-    from: rows[0].week_from.slice(0, 10),
-    to: rows[0].week_to.slice(0, 10),
-    total,
-    previous,
-    change: changePercent(total, previous),
-    perTenK: perTenThousand(total, KOMMUN_POPULATION[kommun] ?? 0),
-    riketPerTenK: perTenThousand(riket, SWEDEN_POPULATION),
-    categories: rows.filter((r) => r.reports > 0).map((r) => ({ category: r.category, reports: r.reports })).sort(byCount),
-  };
-}
-
-export interface MonthSummary {
-  total: number;
-  previous: number;
-  /** Only when both months are whole: a month with half its lists would look like a fall */
-  change: number | null;
-  perTenK: number | null;
-  lists: number;
-  categories: CategoryCount[];
-}
-
-/** Polisen sends a list each weekday (Monday's holds the weekend): a month has 20 to 23 */
+/** A month of dygnslistor has 20 to 23 days (Monday's list holds the weekend), the monthly file every day */
 export const WHOLE_MONTH_LISTS = 19;
-
-/** A month's reports in the municipality, or null when the lists hold nothing for it */
-export function summarizeMonth(rows: MonthCountRow[], kommun: string): MonthSummary | null {
-  const total = rows.reduce((n, r) => n + r.reports, 0);
-  if (!total) return null;
-  const previous = rows.reduce((n, r) => n + r.previous, 0);
-  const lists = rows[0]?.lists ?? 0;
-  const whole = lists >= WHOLE_MONTH_LISTS && (rows[0]?.previous_lists ?? 0) >= WHOLE_MONTH_LISTS;
-  return {
-    total,
-    previous,
-    change: whole ? changePercent(total, previous) : null,
-    perTenK: perTenThousand(total, KOMMUN_POPULATION[kommun] ?? 0),
-    lists,
-    categories: rows.filter((r) => r.reports > 0).map((r) => ({ category: r.category, reports: r.reports })).sort(byCount),
-  };
-}
 
 export interface CategoryDetail { category: string; reports: number; crimes: { crime: string; reports: number }[] }
 
@@ -127,4 +70,164 @@ export function detailsCsv(rows: DetailRow[], kommun: string): string {
     ['Kommun', 'Listans datum', 'Typ', 'Brottskod', 'Antal anmälningar'].join(';'),
     ...rows.map((r) => [quote(kommun), r.list_date.slice(0, 10), quote(r.category), quote(r.crime), r.reports].join(';')),
   ].join('\n');
+}
+
+/** A month uploaded: how many days it holds, and which (reported_crime_months) */
+export interface MonthInfo { month: string; days: number; first_day: string; last_day: string }
+/**
+ * One municipality in one month (reported_month_kommuner): its reports in all and per group, and
+ * the same for the month before and the same month a year earlier (0 and {} when not uploaded)
+ */
+export interface KommunMonthRow {
+  kommun: string;
+  reports: number;
+  previous: number;
+  last_year: number;
+  categories: Record<string, number>;
+  previous_categories: Record<string, number>;
+  last_year_categories: Record<string, number>;
+}
+
+/** "2026-11" from a month row */
+export const monthKey = (info: Pick<MonthInfo, 'month'>) => info.month.slice(0, 7);
+/** Whether a month holds (nearly) every day, so that it can be compared with another */
+export const isWholeMonth = (info: Pick<MonthInfo, 'days'> | undefined) => (info?.days ?? 0) >= WHOLE_MONTH_LISTS;
+/** First and last day of a month, "2026-11" → ["2026-11-01", "2026-11-30"] */
+export function monthBounds(month: string): [string, string] {
+  const [y, m] = month.split('-').map(Number);
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return [`${month}-01`, `${month}-${String(last).padStart(2, '0')}`];
+}
+
+/** Calendar days in a month, "2026-11" → 30 */
+export const daysInMonth = (month: string) => {
+  const [y, m] = month.split('-').map(Number);
+  return new Date(Date.UTC(y, m, 0)).getUTCDate();
+};
+
+/** The month a month is compared with: the same month a year earlier when it is uploaded, else the month before */
+export interface Baseline {
+  kind: 'year' | 'month';
+  /** "2025-11" */
+  month: string;
+  /** Calendar days in the month shown divided by those in the baseline, so 30 days of November compare fairly with 31 of October */
+  dayRatio: number;
+}
+
+/** Null when the month or both possible baselines are incomplete: part of a month says nothing about change */
+export function baselineFor(month: string, months: MonthInfo[]): Baseline | null {
+  const whole = (key: string) => isWholeMonth(months.find((m) => monthKey(m) === key));
+  if (!whole(month)) return null;
+  const year = shiftMonth(month, -12);
+  const before = shiftMonth(month, -1);
+  const pick = whole(year) ? { kind: 'year' as const, month: year } : whole(before) ? { kind: 'month' as const, month: before } : null;
+  return pick && { ...pick, dayRatio: daysInMonth(month) / daysInMonth(pick.month) };
+}
+
+/** The baseline's total and groups in a row */
+export const baseCount = (r: KommunMonthRow, base: Baseline) => (base.kind === 'year' ? r.last_year : r.previous);
+export const baseGroups = (r: KommunMonthRow, base: Baseline) => (base.kind === 'year' ? r.last_year_categories : r.previous_categories);
+
+/** Change from b to a in percent, per calendar day; null when there is nothing to compare with */
+export const changeOver = (a: number, b: number, dayRatio: number) => (b > 0 ? Math.round((a / (b * dayRatio) - 1) * 100) : null);
+
+/** Municipalities with fewer reports than this are left out of the ranking: a few crimes in a small place say little */
+export const MIN_RANKED_REPORTS = 10;
+
+export interface KommunRank {
+  kommun: string;
+  reports: number;
+  perTenK: number;
+  /** Its commonest group, and that group's share of its reports */
+  top: string;
+  topShare: number;
+  /** The group that is a clearly larger part of its crimes than of the country's, if any */
+  standout: string | null;
+  /** Against the baseline, per day, when there is one */
+  change: number | null;
+  rank: number;
+}
+
+export interface KommunComparison {
+  /** Ranked by reports per 10 000 inhabitants, the most first */
+  ranked: KommunRank[];
+  /** The country's reports per 10 000 inhabitants in the same group */
+  riketPerTenK: number | null;
+  riketReports: number;
+}
+
+/** The municipalities ranked by reports per 10 000 inhabitants, for all crimes or one group */
+export function compareKommuner(rows: KommunMonthRow[], category: string | null, base: Baseline | null): KommunComparison {
+  const count = (r: KommunMonthRow) => (category ? r.categories[category] ?? 0 : r.reports);
+  const before = (r: KommunMonthRow, b: Baseline) => (category ? baseGroups(r, b)[category] ?? 0 : baseCount(r, b));
+  const riketReports = rows.reduce((n, r) => n + count(r), 0);
+  const totals = countryTotals(rows);
+  const ranked = rows
+    .filter((r) => KOMMUN_POPULATION[r.kommun] && count(r) >= MIN_RANKED_REPORTS)
+    .map((r) => {
+      const [top, topCount] = Object.entries(r.categories).filter(([g]) => g !== 'Övrigt').sort((a, b) => b[1] - a[1])[0] ?? ['', 0];
+      return {
+        kommun: r.kommun,
+        reports: count(r),
+        perTenK: perTenThousand(count(r), KOMMUN_POPULATION[r.kommun]) ?? 0,
+        top,
+        topShare: r.reports ? Math.round((topCount / r.reports) * 100) : 0,
+        standout: standout(r, totals)?.category ?? null,
+        change: base ? changeOver(count(r), before(r, base), base.dayRatio) : null,
+        rank: 0,
+      };
+    })
+    .sort((a, b) => b.perTenK - a.perTenK || b.reports - a.reports || a.kommun.localeCompare(b.kommun, 'sv'))
+    .map((r, i) => ({ ...r, rank: i + 1 }));
+  return { ranked, riketPerTenK: perTenThousand(riketReports, SWEDEN_POPULATION), riketReports };
+}
+
+/** The country's reports per group, and in all */
+export function countryTotals(rows: KommunMonthRow[]): { total: number; groups: Record<string, number> } {
+  const groups: Record<string, number> = {};
+  rows.forEach((r) => Object.entries(r.categories).forEach(([g, n]) => { groups[g] = (groups[g] ?? 0) + n; }));
+  return { total: rows.reduce((n, r) => n + r.reports, 0), groups };
+}
+
+/** A group must be at least this much larger a part of a municipality's crimes than of the country's to stand out */
+export const STANDOUT_RATIO = 1.3;
+
+export interface Standout { category: string; share: number; riketShare: number }
+
+/**
+ * What sets a municipality apart: the group that makes up the largest part of its crimes compared
+ * with the country's (12 % of its crimes against 7 % in the country), whatever its level of crime.
+ * Null when nothing stands out clearly, or the group has a handful of reports.
+ */
+export function standout(row: KommunMonthRow, country: { total: number; groups: Record<string, number> }): Standout | null {
+  if (!row.reports || !country.total) return null;
+  let best: Standout | null = null;
+  let bestRatio = STANDOUT_RATIO;
+  for (const [category, n] of Object.entries(row.categories)) {
+    if (category === 'Övrigt' || n < MIN_RANKED_REPORTS || !country.groups[category]) continue;
+    const share = n / row.reports;
+    const riketShare = country.groups[category] / country.total;
+    if (share / riketShare >= bestRatio) {
+      bestRatio = share / riketShare;
+      best = { category, share: Math.round(share * 100), riketShare: Math.round(riketShare * 100) };
+    }
+  }
+  return best;
+}
+
+export interface GroupVsRiket { category: string; reports: number; perTenK: number | null; riketPerTenK: number | null; diff: number | null }
+
+/** Each group in one municipality against the whole country, per 10 000 inhabitants; diff 0.25 = 25 % more */
+export function kommunVsRiket(rows: KommunMonthRow[], kommun: string): GroupVsRiket[] {
+  const own = rows.find((r) => r.kommun === kommun);
+  if (!own) return [];
+  const population = KOMMUN_POPULATION[kommun] ?? 0;
+  return Object.entries(own.categories)
+    .map(([category, reports]) => {
+      const riket = perTenThousand(rows.reduce((n, r) => n + (r.categories[category] ?? 0), 0), SWEDEN_POPULATION);
+      const mine = perTenThousand(reports, population);
+      return { category, reports, perTenK: mine, riketPerTenK: riket, diff: mine !== null && riket ? (mine - riket) / riket : null };
+    })
+    // "Övrigt" says the least, so it comes last
+    .sort((a, b) => Number(a.category === 'Övrigt') - Number(b.category === 'Övrigt') || b.reports - a.reports || a.category.localeCompare(b.category, 'sv'));
 }

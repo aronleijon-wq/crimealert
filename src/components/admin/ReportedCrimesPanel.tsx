@@ -42,7 +42,7 @@ const ReportedCrimesPanel = () => {
   useEffect(() => { void load(); }, [load]);
 
   /** Polisen's monthly file: every day of its months, replacing the dygnslistor for those days */
-  const uploadMonth = async (name: string, sheet: string[][]) => {
+  const uploadMonth = async (name: string, sheet: string[][], touched: string[]) => {
     const counts = countMonthList(sheet);
     const range = monthRange(counts);
     if (!range) throw new Error('filen har inga brott.');
@@ -51,6 +51,8 @@ const ReportedCrimesPanel = () => {
     if (!window.confirm(`${name} är Polisens månadsfil: ${nf.format(total)} brott, ${period}. Den ersätter allt som är uppladdat för de dagarna, även dygnslistor. Fortsätta?`)) {
       throw new Error('avbruten.');
     }
+    // Before the upload, so a stopped upload is counted again too
+    touched.push(range.from, range.to);
     for (let i = 0; i < counts.length; i += MONTH_CHUNK) {
       setStatus(`Laddar upp ${period}: ${Math.round((Math.min(i + MONTH_CHUNK, counts.length) / counts.length) * 100)} %…`);
       const { error } = await rpc<number>('import_reported_month', { _from: range.from, _to: range.to, _rows: counts.slice(i, i + MONTH_CHUNK), _replace: i === 0 });
@@ -68,6 +70,8 @@ const ReportedCrimesPanel = () => {
     setBusy(true);
     const done: string[] = [];
     const failed: string[] = [];
+    // The days uploaded, so the monthly sums behind Djupanalys are counted again for those months
+    const touched: string[] = [];
     // One file that fails does not stop the others
     for (const file of Array.from(files)) {
       try {
@@ -77,7 +81,7 @@ const ReportedCrimesPanel = () => {
         const sheets = readXlsxSheets(new Uint8Array(await file.arrayBuffer()));
         const monthSheet = sheets.find(isMonthList);
         if (monthSheet) {
-          done.push(await uploadMonth(file.name, monthSheet));
+          done.push(await uploadMonth(file.name, monthSheet, touched));
           continue;
         }
         const rows = parseDygnslistaSheets(sheets);
@@ -89,6 +93,7 @@ const ReportedCrimesPanel = () => {
         if (!isListDate(listDate)) throw new Error('inget giltigt datum.');
         // Summed per municipality and crime code first: about half as many rows to send and store
         const counts = countDygnslista(rows);
+        touched.push(listDate);
         for (let i = 0; i < counts.length; i += CHUNK) {
           setStatus(`Laddar upp ${dayLabel(listDate)}: ${Math.round((Math.min(i + CHUNK, counts.length) / counts.length) * 100)} %…`);
           const { error } = await rpc<number>('import_reported_crime_counts', { _list_date: listDate, _rows: counts.slice(i, i + CHUNK), _replace: i === 0 });
@@ -99,7 +104,13 @@ const ReportedCrimesPanel = () => {
         failed.push(`${file.name}: ${e instanceof Error ? e.message : String(e)}`);
       }
     }
-    setStatus([done.length ? `Klart: ${done.join(', ')}.` : '', ...failed.map((f) => `Inte uppladdad: ${f}`)].filter(Boolean).join(' '));
+    if (touched.length) {
+      touched.sort();
+      setStatus('Räknar om månaderna för Djupanalys…');
+      const { error } = await rpc('refresh_reported_crime_sums', { _from: touched[0], _to: touched[touched.length - 1] });
+      if (error) failed.push(`Djupanalys visar inte de nya siffrorna än (${error.message}). Kör databasfilen 20261209090000_reported_crimes_pro.sql i Lovable och ladda upp igen.`);
+    }
+    setStatus([done.length ? `Klart: ${done.join(', ')}.` : '', ...failed.map((f) => (f.startsWith('Djupanalys') ? f : `Inte uppladdad: ${f}`))].filter(Boolean).join(' '));
     setBusy(false);
     void load();
   };

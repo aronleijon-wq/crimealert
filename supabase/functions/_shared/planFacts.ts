@@ -40,15 +40,16 @@ export const trialDays = (now = Date.now()) => (isBlackWeek(now) ? BLACK_WEEK_TR
 /** Whether Pro is offered with a free trial at `now` */
 export const hasTrial = (now = Date.now()) => trialDays(now) > 0;
 
-export type ProFeatureKey = 'live' | 'push' | 'kommuner' | 'description' | 'details' | 'analysis' | 'export' | 'ask' | 'noAds';
+export type ProFeatureKey = 'live' | 'push' | 'kommuner' | 'description' | 'details' | 'reported' | 'analysis' | 'export' | 'ask' | 'noAds';
 
-/** What Pro adds, as the code gates it (police-events, send-push-notifications, IncidentDetail, Analysis, ExportData, ask-crimealert) */
+/** What Pro adds, as the code gates it (police-events, send-push-notifications, IncidentDetail, Analysis, ExportData, ask-crimealert; reported: the database, migration 20261209090000) */
 export const PRO_FEATURE_TEXTS: { key: ProFeatureKey; text: string; short: string }[] = [
   { key: 'live', text: `Polisens händelser direkt, utan ${FREE_DELAY_MINUTES} minuters fördröjning`, short: `Händelser direkt, utan ${FREE_DELAY_MINUTES} min väntan` },
   { key: 'push', text: 'Notiser direkt när något händer i dina kommuner', short: 'Notiser direkt i dina kommuner' },
   { key: 'kommuner', text: `Bevaka fler än ${FREE_KOMMUN_LIMIT} kommuner`, short: `Fler än ${FREE_KOMMUN_LIMIT} kommuner` },
   { key: 'description', text: 'Hela beskrivningen av varje händelse', short: 'Hela beskrivningen av varje händelse' },
   { key: 'details', text: 'Risknivå, status, Polisens kategori och platsens precision', short: 'Risknivå, status och kategori' },
+  { key: 'reported', text: 'Alla anmälda brott per kommun, månad för månad, inte bara Polisens publicerade händelser', short: 'Alla anmälda brott per kommun' },
   { key: 'analysis', text: 'Analys och statistik per kommun, upp till 60 dagar bakåt', short: 'Analys och statistik, 60 dagar bakåt' },
   { key: 'export', text: 'Export till PDF och CSV', short: 'Export till PDF och CSV' },
   { key: 'ask', text: `Fråga AI utan gräns, med utförligare svar (${questionsText(FREE_QUESTIONS_PER_DAY)} per dag utan Pro)`, short: 'Fråga AI utan gräns' },
@@ -61,7 +62,6 @@ export const PREMIUM_MONTHLY_KR = 39;
 /** Premium starts with a free trial too */
 export const PREMIUM_TRIAL_DAYS = 7;
 export const PREMIUM_FEATURE_TEXTS: string[] = [
-  'Alla anmälda brott, inte bara Polisens publicerade händelser (dygnslistorna)',
   'Analys runt din adress, med valfri radie',
   '12 månaders historik och jämförelse med i fjol',
   'Fler utförliga svar från Fråga AI',

@@ -1,9 +1,12 @@
 import { Link } from 'react-router-dom';
-import { Check, Lock, Sparkles } from 'lucide-react';
-import { usePremiumInterest } from '@/hooks/usePremiumInterest';
-import { signupUrl } from '@/lib/afterSignIn';
+import { ArrowDownRight, ArrowUpRight, Lock, Zap } from 'lucide-react';
+import { TRIAL_DAYS } from '@/components/account/plans';
+import { useTrialOffer } from '@/hooks/useTrialOffer';
+import type { AreaSummary } from '@/lib/crimeAreas';
+import { canSellPro } from '@/lib/native';
 import { CATEGORY_COLORS } from '@/lib/reportedCrimes';
-import type { CategoryCount, CategoryDetail } from '@/lib/reportedCrimeSummary';
+import type { CategoryCount, CategoryDetail, GroupVsRiket } from '@/lib/reportedCrimeSummary';
+import type { Insight } from '@/lib/reportedInsights';
 
 const nf = new Intl.NumberFormat('sv-SE');
 export const formatCount = (n: number) => nf.format(n);
@@ -88,40 +91,119 @@ export const signed = (n: number | null) => (n === null ? '–' : `${n > 0 ? '+'
 export const Box = ({ label, value, note }: { label: string; value: string; note?: string }) => (
   <div className="rounded-xl border border-[hsl(var(--ca-line-strong))] bg-card px-3 py-2.5">
     <p className="ca-meta !text-[9px]">{label}</p>
-    <p className="mt-1 truncate font-['Archivo',Inter,sans-serif] text-xl font-extrabold tabular-nums text-foreground">{value}</p>
+    <p className={`mt-1 truncate font-['Archivo',Inter,sans-serif] font-extrabold tabular-nums text-foreground ${value.length > 6 ? 'text-[17px] leading-7' : 'text-xl'}`}>{value}</p>
     {note && <p className="mt-0.5 truncate text-[11px] text-muted-foreground">{note}</p>}
   </div>
 );
 
-/** Premium is not sold yet: what it will show here, and "Anmäl intresse" */
-export const PremiumLock = ({ types }: { types: number }) => {
-  const { signedIn, joined, join, busy, error } = usePremiumInterest();
+/** Without Pro: that the municipality's reported crimes exist, with no numbers, and the way to Pro */
+export const ProLock = ({ kommun, updated }: { kommun: string; updated?: string }) => {
+  const offerTrial = useTrialOffer();
   return (
-    <div className="mt-4 rounded-2xl border border-[#bf5af2]/30 bg-[#bf5af2]/[0.06] p-4">
-      <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-[#d8a6ff]">
-        <Lock className="h-3 w-3" aria-hidden /> Premium, kommer snart
+    <div className="mt-3 rounded-2xl border border-primary/30 bg-primary/[0.06] p-4">
+      <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-primary">
+        <Lock className="h-3 w-3" aria-hidden /> Ingår i Pro
       </p>
       <p className="mt-2 text-sm leading-relaxed text-foreground">
-        Se {types > 3 ? `alla ${types} typer av brott` : 'alla typer av brott'}, Polisens egna brottskoder (till exempel inbrott i villa eller i källare) och hur det
-        utvecklas vecka för vecka.
+        Alla brott som anmälts till Polisen i {kommun}, inte bara de händelser Polisen berättar om. Se vilka brott som är vanligast och hur {kommun} står
+        sig mot andra kommuner.
       </p>
+      {updated && <p className="mt-1 text-xs text-muted-foreground">Uppdateras varje månad. Senast med {updated}.</p>}
       <div className="mt-3">
-        {!signedIn ? (
-          <Link to={signupUrl('/prisplan#premium-kommer')} className="inline-flex h-10 items-center rounded-full bg-[#bf5af2] px-4 text-sm font-semibold text-white">
-            Skapa konto och anmäl intresse
+        {canSellPro() ? (
+          <Link to="/prisplan" className="inline-flex h-10 items-center gap-1.5 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground">
+            <Zap className="h-4 w-4" aria-hidden /> {offerTrial ? `Prova Pro gratis i ${TRIAL_DAYS} dagar` : 'Uppgradera till Pro'}
           </Link>
-        ) : joined ? (
-          <p className="inline-flex h-10 items-center gap-2 text-sm font-semibold text-[#30d158]" role="status">
-            <Check className="h-4 w-4" aria-hidden /> Du står på listan. Vi hör av oss när Premium öppnar.
-          </p>
         ) : (
-          <button type="button" onClick={join} disabled={busy || joined === null}
-            className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#bf5af2] px-4 text-sm font-semibold text-white disabled:opacity-60">
-            <Sparkles className="h-4 w-4" aria-hidden /> {busy ? 'Sparar…' : 'Anmäl intresse'}
-          </button>
+          <p className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary"><Zap className="h-4 w-4" aria-hidden /> Ingår i CrimeAlert Pro</p>
         )}
-        {error && <p role="alert" className="mt-2 text-[13px] text-[#ff453a]">{error}</p>}
       </div>
     </div>
+  );
+};
+
+/** "25 % mer", "som snittet", or for twice as much or more "3,1 gånger" */
+export function diffText(diff: number): string {
+  if (Math.abs(diff) < 0.1) return 'som snittet';
+  if (diff >= 1) return `${(diff + 1).toLocaleString('sv-SE', { maximumFractionDigits: 1 })} gånger snittet`;
+  return `${Math.round(Math.abs(diff) * 100)} % ${diff > 0 ? 'mer' : 'mindre'}`;
+}
+const diffColor = (diff: number) => (Math.abs(diff) < 0.1 ? 'text-muted-foreground' : diff > 0 ? 'text-[#ff453a]' : 'text-[#30d158]');
+
+/** Each group in a municipality, with its rate against the whole country */
+export const GroupsVsRiket = ({ groups }: { groups: GroupVsRiket[] }) => {
+  const max = groups[0]?.reports || 1;
+  return (
+    <ul className="space-y-3">
+      {groups.map((g) => (
+        <li key={g.category}>
+          <div className="flex items-baseline justify-between gap-3 text-[14px]">
+            <span className="flex min-w-0 items-center gap-2 text-foreground">
+              <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: color(g.category) }} aria-hidden />
+              <span className="truncate">{g.category}</span>
+            </span>
+            <span className="shrink-0 font-mono tabular-nums text-foreground">{formatCount(g.reports)}</span>
+          </div>
+          <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted">
+            <div className="h-full rounded-full" style={{ width: `${(g.reports / max) * 100}%`, background: color(g.category) }} />
+          </div>
+          {g.diff !== null && (
+            <p className="mt-0.5 text-[12px] text-muted-foreground">
+              {decimal(g.perTenK)} per 10 000 inv., riket {decimal(g.riketPerTenK)}: <span className={diffColor(g.diff)}>{diffText(g.diff)}</span>
+            </p>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+};
+
+/** The areas with the most reports, with their commonest group */
+export const AreaList = ({ areas }: { areas: AreaSummary[] }) => (
+  <ol className="space-y-1.5">
+    {areas.map((a, i) => (
+      <li key={a.id} className="flex items-baseline gap-3 text-[14px]">
+        <span className="w-5 shrink-0 text-right font-mono text-[12px] text-muted-foreground">{i + 1}</span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-foreground">{a.name}</span>
+          {a.top && <span className="block text-[12px] text-muted-foreground">Vanligast: {a.top.toLowerCase()}</span>}
+        </span>
+        <span className="shrink-0 font-mono tabular-nums text-foreground">{formatCount(a.total)}</span>
+      </li>
+    ))}
+  </ol>
+);
+
+/** A row of pill buttons that scrolls sideways on a phone */
+export const chipClass = (active: boolean) =>
+  `shrink-0 rounded-full px-3 py-1.5 text-[13px] font-medium transition active:opacity-60 ${active ? 'bg-white text-black' : 'bg-[#2c2c2e] text-white'}`;
+
+/** "Alla brott" and each group, the largest first */
+export const CategoryChips = ({ groups, value, onChange }: { groups: string[]; value: string | null; onChange: (g: string | null) => void }) => (
+  <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]" role="group" aria-label="Typ av brott">
+    <button type="button" className={chipClass(value === null)} aria-pressed={value === null} onClick={() => onChange(null)}>Alla brott</button>
+    {groups.map((g) => (
+      <button key={g} type="button" className={chipClass(value === g)} aria-pressed={value === g} onClick={() => onChange(value === g ? null : g)}>{g}</button>
+    ))}
+  </div>
+);
+
+/** One finding: what, how large, the numbers, the months compared, how sure, and what it means */
+export const InsightCard = ({ insight }: { insight: Insight }) => {
+  const up = insight.direction === 'up';
+  const Icon = up ? ArrowUpRight : ArrowDownRight;
+  const tint = up ? '#ff453a' : '#30d158';
+  return (
+    <li className="rounded-xl bg-[#2c2c2e] p-3">
+      <div className="flex items-start justify-between gap-3">
+        <p className="text-[15px] font-semibold leading-snug text-foreground">{insight.title}</p>
+        <span className="inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full px-2 py-0.5 text-[12px] font-semibold tabular-nums" style={{ color: tint, background: `${tint}24` }}>
+          <Icon className="h-3 w-3" strokeWidth={2.6} aria-hidden />{insight.size}
+        </span>
+      </div>
+      <p className="mt-1 text-[13px] leading-snug text-foreground/90">{insight.numbers}</p>
+      <p className="mt-1.5 text-[12px] text-muted-foreground">{insight.period} · Säkerhet: {insight.confidence}</p>
+      <p className="mt-1 text-[12px] leading-snug text-muted-foreground">{insight.explanation}</p>
+    </li>
   );
 };

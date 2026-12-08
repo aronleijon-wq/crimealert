@@ -25,7 +25,7 @@ const PremiumTeaser = ({ tone = 'web' }: { tone?: 'web' | 'app' }) => {
             <Sparkles className="h-3 w-3" aria-hidden /> Kommer snart
           </span>
           <h2 id="premium-kommer" className={`mt-2 text-[22px] font-bold tracking-tight ${app ? '' : 'text-foreground'}`}>Premium</h2>
-          <p className={`mt-0.5 text-[14px] ${app ? 'text-white/60' : 'text-muted-foreground'}`}>Allt i Pro, och riktig brottsstatistik. Cirka {PREMIUM_MONTHLY_KR} kr i månaden, de första {PREMIUM_TRIAL_DAYS} dagarna gratis.</p>
+          <p className={`mt-0.5 text-[14px] ${app ? 'text-white/60' : 'text-muted-foreground'}`}>Allt i Pro, och analys runt din adress. Cirka {PREMIUM_MONTHLY_KR} kr i månaden, de första {PREMIUM_TRIAL_DAYS} dagarna gratis.</p>
         </div>
       </div>
 

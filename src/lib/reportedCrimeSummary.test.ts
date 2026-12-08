@@ -1,38 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { changePercent, dayRange, detailsCsv, groupDetails, perTenThousand, summarizeMonth, summarizeWeek, weeklyTotals } from './reportedCrimeSummary';
+import { changePercent, compareKommuner, countryTotals, standout, dayRange, detailsCsv, groupDetails, isWholeMonth, kommunVsRiket, MIN_RANKED_REPORTS, monthBounds, perTenThousand, weeklyTotals, type KommunMonthRow } from './reportedCrimeSummary';
 import { KOMMUN_POPULATION } from '@/data/kommunPopulation';
 
-const week = (category: string, reports: number, previous: number, riket: number) =>
-  ({ week_from: '2026-11-24', week_to: '2026-11-30', category, reports, previous, riket });
-
 describe('reportedCrimeSummary', () => {
-  it('sums the newest week, compares with the week before and with the country', () => {
-    const s = summarizeWeek([week('Stöld', 30, 40, 4000), week('Inbrott', 10, 10, 1000), week('Rån', 0, 1, 60)], 'Lund')!;
-    expect(s).toMatchObject({ from: '2026-11-24', to: '2026-11-30', total: 40, previous: 51, change: -22 });
-    expect(s.categories).toEqual([{ category: 'Stöld', reports: 30 }, { category: 'Inbrott', reports: 10 }]);
-    expect(s.perTenK).toBe(perTenThousand(40, KOMMUN_POPULATION.Lund));
-    expect(s.riketPerTenK).toBeGreaterThan(4);
-    expect(s.riketPerTenK).toBeLessThan(6);
-  });
-
-  it('has nothing to show when the lists hold nothing for the municipality', () => {
-    expect(summarizeWeek([], 'Lund')).toBeNull();
-    expect(summarizeWeek([week('Stöld', 0, 3, 4000)], 'Lund')).toBeNull();
-    expect(summarizeMonth([], 'Lund')).toBeNull();
-  });
-
-  it('sums a month and says how many lists it rests on', () => {
-    const month = (lists: number, previousLists: number) => [
-      { category: 'Stöld', reports: 5, previous: 0, lists, previous_lists: previousLists },
-      { category: 'Inbrott', reports: 7, previous: 2, lists, previous_lists: previousLists },
-    ];
-    expect(summarizeMonth(month(21, 22), 'Lund'))
-      .toMatchObject({ total: 12, previous: 2, change: 500, lists: 21, categories: [{ category: 'Inbrott', reports: 7 }, { category: 'Stöld', reports: 5 }] });
-    // Half a month is not compared with a whole one
-    expect(summarizeMonth(month(6, 22), 'Lund')!.change).toBeNull();
-    expect(summarizeMonth(month(21, 4), 'Lund')!.change).toBeNull();
-  });
-
   it('counts per 10 000 and in percent', () => {
     expect(perTenThousand(25, 100_000)).toBe(2.5);
     expect(perTenThousand(1, 0)).toBeNull();
@@ -59,5 +29,49 @@ describe('reportedCrimeSummary', () => {
     expect(dayRange('2026-11-28', '2026-12-04')).toBe('28 nov–4 dec');
     expect(detailsCsv([{ list_date: '2026-11-24', category: 'Stöld', crime: 'Stöld, "annan"', reports: 2 }], 'Lund'))
       .toBe('Kommun;Listans datum;Typ;Brottskod;Antal anmälningar\n"Lund";2026-11-24;"Stöld";"Stöld, ""annan""";2');
+  });
+
+  it('knows the days of a month and whether it is whole', () => {
+    expect(monthBounds('2026-11')).toEqual(['2026-11-01', '2026-11-30']);
+    expect(monthBounds('2028-02')).toEqual(['2028-02-01', '2028-02-29']);
+    expect(isWholeMonth({ days: 30 })).toBe(true);
+    expect(isWholeMonth({ days: 6 })).toBe(false);
+    expect(isWholeMonth(undefined)).toBe(false);
+  });
+
+  const row = (r: Pick<KommunMonthRow, 'kommun' | 'reports' | 'previous' | 'categories'>): KommunMonthRow => ({ last_year: 0, previous_categories: {}, last_year_categories: {}, ...r });
+  const kommuner = [
+    row({ kommun: 'Lund', reports: 300, previous: 250, categories: { Stöld: 150, Inbrott: 60, Övrigt: 90 } }),
+    row({ kommun: 'Malmö', reports: 900, previous: 1000, categories: { Stöld: 400, Våld: 200, Övrigt: 300 } }),
+    row({ kommun: 'Bjurholm', reports: MIN_RANKED_REPORTS - 1, previous: 2, categories: { Stöld: MIN_RANKED_REPORTS - 1 } }),
+  ];
+
+  it('ranks the municipalities per 10 000 inhabitants, leaving out those with a handful of reports', () => {
+    const october = { kind: 'month' as const, month: '2026-10', dayRatio: 1 };
+    const all = compareKommuner(kommuner, null, october);
+    expect(all.ranked.map((r) => r.kommun)).toEqual(['Malmö', 'Lund']);
+    expect(all.ranked[0]).toMatchObject({ rank: 1, reports: 900, top: 'Stöld', topShare: 44, change: -10 });
+    expect(all.riketReports).toBe(1209);
+    expect(compareKommuner(kommuner, null, null).ranked[0].change).toBeNull();
+    const inbrott = compareKommuner(kommuner, 'Inbrott', october);
+    expect(inbrott.ranked.map((r) => [r.kommun, r.reports, r.change])).toEqual([['Lund', 60, null]]);
+  });
+
+  it('sets each group in a municipality against the whole country', () => {
+    const lund = kommunVsRiket(kommuner, 'Lund');
+    expect(lund.map((g) => g.category)).toEqual(['Stöld', 'Inbrott', 'Övrigt']);
+    expect(lund[1].diff).toBeGreaterThan(5);
+    expect(kommunVsRiket(kommuner, 'Gotland')).toEqual([]);
+  });
+
+  it('finds what sets a municipality apart from the country, whatever its level of crime', () => {
+    const country = countryTotals(kommuner);
+    // Inbrott is 20 % of Lund's crimes and 5 % of the country's
+    expect(standout(kommuner[0], country)).toEqual({ category: 'Inbrott', share: 20, riketShare: 5 });
+    expect(standout(kommuner[1], country)).toMatchObject({ category: 'Våld' });
+    // Nothing clearly larger than in the country, or too few reports
+    expect(standout(row({ kommun: 'Lund', reports: 100, previous: 0, categories: { Stöld: 50, Övrigt: 50 } }), country)).toBeNull();
+    expect(standout(kommuner[2], country)).toBeNull();
+    expect(compareKommuner(kommuner, null, null).ranked.map((r) => r.standout)).toEqual(['Våld', 'Inbrott']);
   });
 });
