@@ -253,7 +253,13 @@ export interface MonthCrimeCount {
   /** SCB's DeSO code, such as "0180C4040", or '' where Polisen wrote "Okänd" */
   deso: string;
   reports: number;
+  /** Of reports, those with a known crime date, and those registered more than a week after it */
+  dated: number;
+  late: number;
 }
+
+/** Reported more than this many days after the crime date counts as reported late */
+export const LATE_DAYS = 7;
 
 function findMonthColumns(header: string[]) {
   const h = header.map(fold2);
@@ -266,6 +272,7 @@ function findMonthColumns(header: string[]) {
     kommun: exact('kommun'),
     lan: exact('lan'),
     deso: exact('deso'),
+    occurred: h.findIndex((x) => x.startsWith('brottsdatum fr')),
   };
 }
 
@@ -293,10 +300,18 @@ export function countMonthList(rows: string[][]): MonthCrimeCount[] {
     const lan = /^okänd$/i.test(cell(r, col.lan)) ? '' : lanName(cell(r, col.lan)) ?? '';
     const kommun = kommunName(cell(r, col.kommun)) ?? '';
     const deso = /^\d{4}[A-C]\d{4}$/.test(cell(r, col.deso)) ? cell(r, col.deso) : '';
+    // How long after the crime date ("-" when Polisen has none) the report was registered
+    const occurred = excelDate(cell(r, col.occurred)).match(/\d{4}-\d{2}-\d{2}/)?.[0];
+    const days = isListDate(occurred) ? (Date.parse(`${d}T12:00:00Z`) - Date.parse(`${occurred}T12:00:00Z`)) / 86_400_000 : null;
+    const dated = days === null ? 0 : reports;
+    const late = days !== null && days > LATE_DAYS ? reports : 0;
     const key = `${d}\u0000${kommun}\u0000${lan}\u0000${deso}\u0000${crime}`;
     const found = counts.get(key);
-    if (found) found.reports += reports;
-    else counts.set(key, { d, crime, category: crimeCategory(crime), lan, kommun, deso, reports });
+    if (found) {
+      found.reports += reports;
+      found.dated += dated;
+      found.late += late;
+    } else counts.set(key, { d, crime, category: crimeCategory(crime), lan, kommun, deso, reports, dated, late });
   }
   return [...counts.values()];
 }

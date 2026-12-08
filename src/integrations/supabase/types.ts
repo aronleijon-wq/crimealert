@@ -921,23 +921,29 @@ export type Database = {
       reported_crime_area_counts: {
         Row: {
           code_id: number
+          dated: number
           deso: string
           kommun: string
+          late: number
           list_date: string
           reports: number
         }
         ComputedFields: never
         Insert: {
           code_id: number
+          dated?: number
           deso: string
           kommun?: string
+          late?: number
           list_date: string
           reports: number
         }
         Update: {
           code_id?: number
+          dated?: number
           deso?: string
           kommun?: string
+          late?: number
           list_date?: string
           reports?: number
         }
@@ -1427,6 +1433,16 @@ export type Database = {
         Returns: {
           category: string
           deso: string
+          reports: number
+        }[]
+      }
+      reported_crime_delays: {
+        Args: { _from: string; _kommun: string; _to: string }
+        Returns: {
+          category: string
+          crime: string
+          dated: number
+          late: number
           reports: number
         }[]
       }

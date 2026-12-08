@@ -69,11 +69,12 @@ describe('reportedCrimes', () => {
 
   it('reads Polisen\'s monthly file: per registration day, with the number of crimes and the DeSO area', () => {
     const header = ['LPO/Sektion nivå 4 brottsplats', 'Län', 'Kommun', 'Kommunkod', 'Deso', 'Brottsområde', 'Brottskod kod/text', 'Brottskod', 'Brottskod text', 'Inskrivningsdatum', 'Brottsdatum från', 'Brottsdatum till', 'Antal brott'];
-    const row = (lan: string, kommun: string, deso: string, crime: string, day: string, n: string) => ['LPO', lan, kommun, '', deso, 'B1', crime, crime.slice(0, 4), crime.slice(5), day, '-', '-', n];
+    const row = (lan: string, kommun: string, deso: string, crime: string, day: string, n: string, occurred = '-') => ['LPO', lan, kommun, '', deso, 'B1', crime, crime.slice(0, 4), crime.slice(5), day, occurred, '-', n];
     const sheet = readXlsxRows(xlsx([
       header,
-      row('Skåne', 'Malmö', '1280C1010', '9801 Inbrottsstöld, fullbordat, i villa/radhus', '46330', '1'),
-      row('Skåne', 'Malmö', '1280C1010', '9801 Inbrottsstöld, fullbordat, i villa/radhus', '46330', '2'),
+      // Registered on 4 November: one crime the same day, two from 20 October
+      row('Skåne', 'Malmö', '1280C1010', '9801 Inbrottsstöld, fullbordat, i villa/radhus', '46330', '1', '46330'),
+      row('Skåne', 'Malmö', '1280C1010', '9801 Inbrottsstöld, fullbordat, i villa/radhus', '46330', '2', '46315'),
       row('Skåne', 'Malmö', '1280C1020', '9801 Inbrottsstöld, fullbordat, i villa/radhus', '46330', '1'),
       row('Okänd', 'Okänd', 'Okänd', '0853 Stöld, utan inbrott, från butik', '46355', '4'),
       row('Skåne', 'Lund', '1281C1010', 'Klotter &amp; annat', '46341', '0'),
@@ -83,9 +84,9 @@ describe('reportedCrimes', () => {
     expect(isMonthList([HEADER])).toBe(false);
     const counts = countMonthList(sheet);
     expect(counts).toEqual([
-      { d: '2026-11-04', crime: '9801 Inbrottsstöld, fullbordat, i villa/radhus', category: 'Inbrott', lan: 'Skåne', kommun: 'Malmö', deso: '1280C1010', reports: 3 },
-      { d: '2026-11-04', crime: '9801 Inbrottsstöld, fullbordat, i villa/radhus', category: 'Inbrott', lan: 'Skåne', kommun: 'Malmö', deso: '1280C1020', reports: 1 },
-      { d: '2026-11-29', crime: '0853 Stöld, utan inbrott, från butik', category: 'Stöld', lan: '', kommun: '', deso: '', reports: 4 },
+      { d: '2026-11-04', crime: '9801 Inbrottsstöld, fullbordat, i villa/radhus', category: 'Inbrott', lan: 'Skåne', kommun: 'Malmö', deso: '1280C1010', reports: 3, dated: 3, late: 2 },
+      { d: '2026-11-04', crime: '9801 Inbrottsstöld, fullbordat, i villa/radhus', category: 'Inbrott', lan: 'Skåne', kommun: 'Malmö', deso: '1280C1020', reports: 1, dated: 0, late: 0 },
+      { d: '2026-11-29', crime: '0853 Stöld, utan inbrott, från butik', category: 'Stöld', lan: '', kommun: '', deso: '', reports: 4, dated: 0, late: 0 },
     ]);
     expect(monthRange(counts)).toEqual({ from: '2026-11-01', to: '2026-11-30' });
     expect(monthRange([])).toBeNull();

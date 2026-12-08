@@ -6,9 +6,10 @@ import { detailsCsv, groupDetails, perTenThousand, weeklyTotals, type DetailRow 
 import { CategoryDetailList, formatCount, WeekTrend } from '@/components/reportedCrimes/ReportedCrimeParts';
 import { ALL_GROUPS, buildReportHtml, PURPOSES, type PurposeId } from '@/lib/reportPurpose';
 import { loadAreaNames, summarizeAreas, type AreaNames, type AreaRow } from '@/lib/crimeAreas';
+import { monthOptions, previousPeriod } from '@/lib/reportPeriods';
+import type { DelayRow } from '@/lib/reportInsights';
 
 const KOMMUNER = Object.keys(KOMMUN_POPULATION).sort((a, b) => a.localeCompare(b, 'sv'));
-const daysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86_400_000);
 const shiftDay = (day: string, days: number) => {
   const d = new Date(`${day}T12:00:00Z`);
   d.setUTCDate(d.getUTCDate() + days);
@@ -27,6 +28,8 @@ const ReportedCrimesReport = ({ first, last }: { first: string; last: string }) 
   const [rows, setRows] = useState<DetailRow[] | null>(null);
   const [previous, setPrevious] = useState<DetailRow[] | null>(null);
   const [areas, setAreas] = useState<AreaRow[] | null>(null);
+  const [previousAreas, setPreviousAreas] = useState<AreaRow[] | null>(null);
+  const [delays, setDelays] = useState<DelayRow[] | null>(null);
   const [areaNames, setAreaNames] = useState<AreaNames | null>(null);
   const [purpose, setPurpose] = useState<PurposeId>('kommun');
   const [receiver, setReceiver] = useState('');
@@ -38,17 +41,21 @@ const ReportedCrimesReport = ({ first, last }: { first: string; last: string }) 
   const [error, setError] = useState<string | null>(null);
 
   const valid = KOMMUN_POPULATION[kommun] !== undefined && from <= to;
+  const months = useMemo(() => monthOptions(first, last), [first, last]);
   const show = async () => {
     if (!valid) return;
     setBusy(true);
     setError(null);
-    // The same number of days just before, when the lists reach that far, to compare with
-    const prevTo = shiftDay(from, -1);
-    const prevFrom = shiftDay(prevTo, -daysBetween(from, to));
-    const [now, before, inAreas, named] = await Promise.all([
+    // The month before for a whole month, else as many days just before, when the lists reach that far
+    const prev = previousPeriod(from, to);
+    const hasPrev = prev.from >= first;
+    const [now, before, inAreas, beforeAreas, late, named] = await Promise.all([
+      // Each can pass the 1 000 rows of one answer in a large municipality, so fetched in pages
       reportedRpcAll<DetailRow>('reported_crime_details', { _kommun: kommun, _from: from, _to: to }, DETAIL_ORDER),
-      prevFrom >= first ? reportedRpcAll<DetailRow>('reported_crime_details', { _kommun: kommun, _from: prevFrom, _to: prevTo }, DETAIL_ORDER) : Promise.resolve(null),
+      hasPrev ? reportedRpcAll<DetailRow>('reported_crime_details', { _kommun: kommun, _from: prev.from, _to: prev.to }, DETAIL_ORDER) : Promise.resolve(null),
       reportedRpcAll<AreaRow>('reported_crime_areas', { _kommun: kommun, _from: from, _to: to }, AREA_ORDER),
+      hasPrev ? reportedRpcAll<AreaRow>('reported_crime_areas', { _kommun: kommun, _from: prev.from, _to: prev.to }, AREA_ORDER) : Promise.resolve(null),
+      reportedRpcAll<DelayRow>('reported_crime_delays', { _kommun: kommun, _from: from, _to: to }, ['category', 'crime']),
       loadAreaNames().catch(() => null),
     ]);
     setBusy(false);
@@ -57,6 +64,8 @@ const ReportedCrimesReport = ({ first, last }: { first: string; last: string }) 
     setPrevious(before && !before.error ? before.data ?? [] : null);
     // Without the monthly file's migration or areas for the period, the report just has no area table
     setAreas(inAreas.error ? null : inAreas.data ?? []);
+    setPreviousAreas(beforeAreas && !beforeAreas.error ? beforeAreas.data ?? [] : null);
+    setDelays(late.error ? null : late.data ?? []);
     setAreaNames(() => named);
     setShownFor(kommun);
     setShownPeriod({ from, to });
@@ -72,7 +81,7 @@ const ReportedCrimesReport = ({ first, last }: { first: string; last: string }) 
     if (!rows) return;
     const html = buildReportHtml({
       purpose, kommun: shownFor, population: KOMMUN_POPULATION[shownFor] ?? 0, from: shownPeriod.from, to: shownPeriod.to,
-      rows, previous, areas, areaNames, receiver, ownPurpose, ownGroups, made: new Date().toLocaleDateString('sv-SE'),
+      rows, previous, areas, previousAreas, delays, areaNames, receiver, ownPurpose, ownGroups, made: new Date().toLocaleDateString('sv-SE'),
     });
     const page = window.open('', '_blank');
     if (!page) { setError('Webbläsaren stoppade det nya fönstret. Tillåt popup-fönster för crimealert.se.'); return; }
@@ -85,6 +94,17 @@ const ReportedCrimesReport = ({ first, last }: { first: string; last: string }) 
     <div className="rounded-xl border border-border p-4">
       <h3 className="text-base font-semibold">Rapport per kommun</h3>
       <p className="mt-0.5 text-sm text-muted-foreground">För en kommun eller ett företag: alla typer och brottskoder för en period, och en CSV-fil att skicka.</p>
+      {months.length > 0 && (
+        <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs">
+          <span className="text-muted-foreground">Månad:</span>
+          {months.map((m) => (
+            <button key={m.from} type="button" onClick={() => { setFrom(m.from); setTo(m.to); }}
+              className={`rounded-full border px-2.5 py-1 ${from === m.from && to === m.to ? 'border-primary text-primary' : 'border-border text-muted-foreground'}`}>
+              {m.label}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="mt-3 flex flex-wrap items-end gap-2">
         <label className="text-xs text-muted-foreground">
           Kommun
