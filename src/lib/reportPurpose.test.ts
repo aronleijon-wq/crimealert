@@ -42,8 +42,12 @@ describe('reportPurpose', () => {
     const html = buildReportHtml({ purpose: 'fastighet', kommun: 'Lund', population: 130_000, from: '2026-11-01', to: '2026-11-30', rows, previous: null, areas });
     expect(html).toContain('Områden med flest brott i fokus');
     // Ranked by the property company's groups, not by all crimes; areas with under 5 crimes left out
-    expect(html.indexOf('1281C1020')).toBeLessThan(html.indexOf('1281C1010'));
+    expect(html.indexOf('1281C1020, centralort')).toBeLessThan(html.indexOf('1281C1010, centralort'));
     expect(html).not.toContain('1281A0010');
+    // With SCB's names
+    const named = buildReportHtml({ purpose: 'fastighet', kommun: 'Lund', population: 130_000, from: '2026-11-01', to: '2026-11-30', rows, previous: null, areas,
+      areaNames: (deso) => (deso === '1281C1020' ? { id: '1281R001', name: 'Norra Fäladen' } : null) });
+    expect(named).toContain('<td>Norra Fäladen</td>');
     expect(buildReportHtml({ purpose: 'kommun', kommun: 'Lund', population: 130_000, from: '2026-11-01', to: '2026-11-30', rows, previous: null })).not.toContain('Områden med flest');
   });
 });
