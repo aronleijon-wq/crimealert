@@ -10,6 +10,7 @@ vi.mock('@/hooks/useIsPremium', () => ({ useIsPremium: () => ({ isPremium: acces
 vi.mock('@/hooks/useTrialOffer', () => ({ useTrialOffer: () => false }));
 
 import { resetReportedCache } from '@/hooks/useReportedCrimes';
+import { rpcAnswer } from '@/test/rpcAnswer';
 import KommunReportedCrimes from './KommunReportedCrimes';
 import MonthReportedCrimes from './MonthReportedCrimes';
 import ReportedCrimesDeep from './ReportedCrimesDeep';
@@ -45,7 +46,7 @@ describe('All reported crimes, for Pro', () => {
     Object.assign(access, { pro: false, admin: false });
     resetReportedCache();
     rpc.mockReset();
-    rpc.mockImplementation((name: string) => Promise.resolve({ data: answers[name] ?? null, error: null }));
+    rpc.mockImplementation((name: string) => rpcAnswer({ data: answers[name] ?? null, error: null }));
   });
 
   it('shows a free visitor that the reported crimes exist, with no numbers and without asking the database for them', async () => {

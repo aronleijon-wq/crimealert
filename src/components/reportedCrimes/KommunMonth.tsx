@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useMonthKommuner } from '@/hooks/useReportedCrimes';
 import { loadAreaNames, summarizeAreas, type AreaNames, type AreaRow } from '@/lib/crimeAreas';
 import { monthLabel } from '@/lib/monthlyReport';
-import { reportedRpc } from '@/lib/reportedCrimeRpc';
+import { AREA_ORDER, DETAIL_ORDER, reportedRpcAll } from '@/lib/reportedCrimeRpc';
 import {
   baseCount, baselineFor, changeOver, compareKommuner, countryTotals, dayRange, daysInMonth, groupDetails, isWholeMonth, kommunVsRiket, monthBounds, monthKey, perTenThousand, standout,
   SWEDEN_POPULATION, type DetailRow, type MonthInfo,
@@ -21,7 +21,7 @@ const CrimeCodes = ({ kommun, month }: { kommun: string; month: string }) => {
     if (!open || rows) return;
     let live = true;
     const [from, to] = monthBounds(month);
-    reportedRpc<DetailRow[]>('reported_crime_details', { _kommun: kommun, _from: from, _to: to }).then(({ data }) => live && setRows(data ?? []));
+    reportedRpcAll<DetailRow>('reported_crime_details', { _kommun: kommun, _from: from, _to: to }, DETAIL_ORDER).then(({ data }) => live && setRows(data ?? []));
     return () => { live = false; };
   }, [open, rows, kommun, month]);
   return (
@@ -42,7 +42,7 @@ const TopAreas = ({ kommun, month }: { kommun: string; month: string }) => {
     let live = true;
     setRows(null);
     const [from, to] = monthBounds(month);
-    reportedRpc<AreaRow[]>('reported_crime_areas', { _kommun: kommun, _from: from, _to: to }).then(({ data }) => live && setRows(data ?? []));
+    reportedRpcAll<AreaRow>('reported_crime_areas', { _kommun: kommun, _from: from, _to: to }, AREA_ORDER).then(({ data }) => live && setRows(data ?? []));
     return () => { live = false; };
   }, [kommun, month]);
   useEffect(() => {

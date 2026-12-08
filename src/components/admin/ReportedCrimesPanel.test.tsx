@@ -5,6 +5,7 @@ import { strToU8, zipSync } from 'fflate';
 const rpc = vi.fn();
 vi.mock('@/integrations/supabase/client', () => ({ supabase: { rpc: (...a: unknown[]) => rpc(...a) } }));
 
+import { rpcAnswer } from '@/test/rpcAnswer';
 import ReportedCrimesPanel from './ReportedCrimesPanel';
 
 /** A monthly file from Polisen with inline strings: two crimes in Malmö on 4 November */
@@ -34,7 +35,7 @@ const stats = [
 describe('ReportedCrimesPanel', () => {
   beforeEach(() => {
     rpc.mockReset();
-    rpc.mockImplementation((name: string) => Promise.resolve({ data: name === 'reported_crime_lists' ? lists : stats, error: null }));
+    rpc.mockImplementation((name: string) => rpcAnswer({ data: name === 'reported_crime_lists' ? lists : stats, error: null }));
   });
 
   it('sums the uploaded lists and ranks the municipalities, per type when one is picked', async () => {
@@ -48,7 +49,7 @@ describe('ReportedCrimesPanel', () => {
   });
 
   it('asks for the migration when the functions are missing', async () => {
-    rpc.mockResolvedValue({ data: null, error: { message: 'function not found' } });
+    rpc.mockImplementation(() => rpcAnswer({ data: null, error: { message: 'function not found' } }));
     render(<ReportedCrimesPanel />);
     expect(await screen.findByText('Kör migreringen för dygnslistorna först.')).toBeInTheDocument();
   });

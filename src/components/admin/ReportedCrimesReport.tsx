@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Download, FileText, Loader2 } from 'lucide-react';
 import { KOMMUN_POPULATION } from '@/data/kommunPopulation';
-import { downloadText, reportedRpc } from '@/lib/reportedCrimeRpc';
+import { AREA_ORDER, DETAIL_ORDER, downloadText, reportedRpcAll } from '@/lib/reportedCrimeRpc';
 import { detailsCsv, groupDetails, perTenThousand, weeklyTotals, type DetailRow } from '@/lib/reportedCrimeSummary';
 import { CategoryDetailList, formatCount, WeekTrend } from '@/components/reportedCrimes/ReportedCrimeParts';
 import { ALL_GROUPS, buildReportHtml, PURPOSES, type PurposeId } from '@/lib/reportPurpose';
@@ -50,11 +50,12 @@ const ReportedCrimesReport = ({ first, last }: { first: string; last: string }) 
     const prev = previousPeriod(from, to);
     const hasPrev = prev.from >= first;
     const [now, before, inAreas, beforeAreas, late, named] = await Promise.all([
-      reportedRpc<DetailRow[]>('reported_crime_details', { _kommun: kommun, _from: from, _to: to }),
-      hasPrev ? reportedRpc<DetailRow[]>('reported_crime_details', { _kommun: kommun, _from: prev.from, _to: prev.to }) : Promise.resolve(null),
-      reportedRpc<AreaRow[]>('reported_crime_areas', { _kommun: kommun, _from: from, _to: to }),
-      hasPrev ? reportedRpc<AreaRow[]>('reported_crime_areas', { _kommun: kommun, _from: prev.from, _to: prev.to }) : Promise.resolve(null),
-      reportedRpc<DelayRow[]>('reported_crime_delays', { _kommun: kommun, _from: from, _to: to }),
+      // Each can pass the 1 000 rows of one answer in a large municipality, so fetched in pages
+      reportedRpcAll<DetailRow>('reported_crime_details', { _kommun: kommun, _from: from, _to: to }, DETAIL_ORDER),
+      hasPrev ? reportedRpcAll<DetailRow>('reported_crime_details', { _kommun: kommun, _from: prev.from, _to: prev.to }, DETAIL_ORDER) : Promise.resolve(null),
+      reportedRpcAll<AreaRow>('reported_crime_areas', { _kommun: kommun, _from: from, _to: to }, AREA_ORDER),
+      hasPrev ? reportedRpcAll<AreaRow>('reported_crime_areas', { _kommun: kommun, _from: prev.from, _to: prev.to }, AREA_ORDER) : Promise.resolve(null),
+      reportedRpcAll<DelayRow>('reported_crime_delays', { _kommun: kommun, _from: from, _to: to }, ['category', 'crime']),
       loadAreaNames().catch(() => null),
     ]);
     setBusy(false);
