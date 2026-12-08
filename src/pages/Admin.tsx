@@ -131,7 +131,7 @@ export default function Admin() {
         <PanelBoundary name="Översikten"><DashboardPanel /></PanelBoundary>
         <PanelBoundary name="Statistiken per dag"><DailyStatsPanel /></PanelBoundary>
         <PanelBoundary name="Intresse för Premium"><PremiumInterestPanel /></PanelBoundary>
-        <PanelBoundary name="Dygnslistorna"><ReportedCrimesPanel /></PanelBoundary>
+        <PanelBoundary name="Brottslistorna"><ReportedCrimesPanel /></PanelBoundary>
         <PanelBoundary name="Feedback"><FeedbackPanel /></PanelBoundary>
         <PanelBoundary name="Rapporter att granska"><PendingReports /></PanelBoundary>
         <PanelBoundary name="Moderering"><ModerationPanel /></PanelBoundary>

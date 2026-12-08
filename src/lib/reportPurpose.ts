@@ -1,6 +1,7 @@
-// A report from Polisens dygnslistor for one reader: a kommun, a property company, a security
+// A report from Polisens lists of reported crimes for one reader: a kommun, a property company, a security
 // company or a purpose the admin writes. Each picks the groups it cares about and the points to
 // raise, and buildReportHtml makes a page to print or save as PDF (admin, ReportedCrimesReport).
+import { summarizeAreas, type AreaRow } from './crimeAreas';
 import { changePercent, groupDetails, perTenThousand, shortDay, weeklyTotals, type DetailRow } from './reportedCrimeSummary';
 
 export type PurposeId = 'kommun' | 'fastighet' | 'sakerhet' | 'fritt';
@@ -41,6 +42,8 @@ export interface ReportInput {
   /** For "Eget syfte": what the report is for, and the groups chosen */
   ownPurpose?: string;
   ownGroups?: string[];
+  /** Reports per DeSO area and group, from Polisen's monthly file; null or empty when there are none */
+  areas?: AreaRow[] | null;
   made?: string;
 }
 
@@ -129,7 +132,7 @@ function weekChart(rows: DetailRow[]): string {
       <text x="${bx + bw / 2}" y="${y - 4}" text-anchor="middle" class="v">${fmt(x.reports)}</text>
       <text x="${bx + bw / 2}" y="${h - 6}" text-anchor="middle" class="ax">v. ${shortDay(x.week)}</text>`;
   }).join('');
-  return `<h2>Vecka för vecka</h2><p class="sub">Anmälda brott per vecka, efter dagen listan kom.</p><svg viewBox="0 0 ${w} ${h}" width="100%">${bars}</svg>`;
+  return `<h2>Vecka för vecka</h2><p class="sub">Anmälda brott per vecka, efter dagen anmälan registrerades.</p><svg viewBox="0 0 ${w} ${h}" width="100%">${bars}</svg>`;
 }
 
 /** The whole report as a page to print or save as PDF */
@@ -150,6 +153,8 @@ export function buildReportHtml(input: ReportInput): string {
   const points = input.purpose === 'fritt' ? [] : purposePoints(input.purpose, input.rows, input.previous, focus);
   const period = `${shortDay(input.from)} ${input.from.slice(0, 4)} – ${shortDay(input.to)} ${input.to.slice(0, 4)}`;
   const top3 = focused.filter((g) => g.reports > 0).sort((a, b) => b.reports - a.reports).slice(0, 3);
+  const areas = summarizeAreas(input.areas ?? [], focus.length === ALL_GROUPS.length ? [] : focus).slice(0, 10);
+  const areaRows = areas.map((a) => `<tr><td>${esc(a.deso)}</td><td class="l">${esc(a.kind)}</td><td class="me">${fmt(a.focus)}</td><td>${fmt(a.total)}</td><td class="l">${esc(a.top || '–')}</td></tr>`).join('');
   const list = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} och ${xs[xs.length - 1]}`);
 
   const summary = [
@@ -190,7 +195,7 @@ export function buildReportHtml(input: ReportInput): string {
   .box ul { margin: 0; padding-left: 18px; }
   table { width: 100%; border-collapse: collapse; font-size: 9.5pt; }
   th { text-align: right; color: #5f6670; font-weight: 600; border-bottom: 1px solid #1b1f24; padding: 5px 6px; }
-  th:first-child, td:first-child { text-align: left; }
+  th:first-child, td:first-child, th.l, td.l { text-align: left; }
   td { text-align: right; padding: 5px 6px; border-bottom: 1px solid #e7e9ec; font-variant-numeric: tabular-nums; }
   td.me { font-weight: 700; }
   .list { list-style: none; margin: 0; padding: 0; font-size: 9.5pt; }
@@ -218,9 +223,11 @@ ${points.length ? `<h2>${esc(purpose.pointsTitle)}</h2><div class="box"><ul>${po
 <table><tr><th>Typ</th><th>Perioden</th><th>Innan</th><th>Förändring</th></tr>${focused.map(groupRow).join('')}</table></div>
 <div class="block">${weekChart(input.rows)}</div>
 <h2>Vanligaste brotten i fokus</h2><div class="cols">${crimeRows || '<p class="note">Inga anmälda brott i de här typerna.</p>'}</div>
+${areas.length ? `<div class="block"><h2>Områden med flest brott i fokus</h2><p class="sub">De ${areas.length} områdena i kommunen med flest anmälda brott av de typer rapporten fokuserar på. Områdena är SCB:s DeSO-områden, med 700 till 2 700 invånare var. Områden med färre än 5 brott visas inte.</p>
+<table><tr><th>Område</th><th class="l">Typ av område</th><th>I fokus</th><th>Alla brott</th><th class="l">Vanligast</th></tr>${areaRows}</table></div>` : ''}
 ${others.length ? `<div class="block"><h2>Övriga brott</h2><table><tr><th>Typ</th><th>Perioden</th><th>Innan</th><th>Förändring</th></tr>${others.map(groupRow).join('')}</table></div>` : ''}
 <div class="block"><h2>Om underlaget</h2><div class="note">
-<p>Rapporten bygger på Polisens dygnslistor med alla anmälda brott: ${lists} listor för perioden. Brotten räknas efter dagen listan kom. Ett brott kan ha begåtts tidigare än det anmäldes.</p>
+<p>Rapporten bygger på Polisens listor över alla anmälda brott, ${lists} dagar under perioden. Brotten räknas efter dagen anmälan registrerades. Ett brott kan ha begåtts tidigare än det anmäldes.</p>
 <p>Siffrorna gäller anmälda brott. Alla brott anmäls inte, och en anmälan betyder inte att brottet är bevisat. Förändring i procent visas bara när det finns minst ${MIN_COMPARE} brott att jämföra.${input.previous ? '' : ' Det finns inga listor för perioden innan att jämföra med.'}</p>
 <p>Framtagen ${esc(input.made ?? '')} av CrimeAlert.</p></div></div>
 </body></html>`;

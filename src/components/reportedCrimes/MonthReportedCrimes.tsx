@@ -29,7 +29,7 @@ const MonthReportedCrimes = ({ kommun, month }: { kommun: string; month: string 
     <section className="mt-8" aria-labelledby="anmalda">
       <h2 id="anmalda" className="font-['Archivo',Inter,sans-serif] text-lg font-extrabold text-foreground">Anmälda brott i {label}</h2>
       <p className="mt-1 text-[13px] leading-relaxed text-[hsl(var(--ca-text-2))]">
-        Alla brott som anmälts till Polisen i {kommun}, inte bara de händelser Polisen berättar om. Bygger på {summary.lists} av Polisens dygnslistor.
+        Alla brott som anmälts till Polisen i {kommun}, inte bara de händelser Polisen berättar om. Bygger på Polisens listor över anmälda brott, {summary.lists} dagar.
       </p>
       <div className="mt-3 grid grid-cols-3 gap-2">
         <Box label="Anmälningar" value={formatCount(summary.total)} />

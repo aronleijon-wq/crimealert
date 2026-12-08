@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { FileSpreadsheet, Loader2, Upload } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { countDygnslista, isListDate, listDateFromFileName, parseDygnslistaSheets, readXlsxSheets, suggestListDate } from '@/lib/reportedCrimes';
+import { countDygnslista, countMonthList, isListDate, isMonthList, listDateFromFileName, monthRange, parseDygnslistaSheets, readXlsxSheets, suggestListDate } from '@/lib/reportedCrimes';
 import { reportedRpc as rpc } from '@/lib/reportedCrimeRpc';
 import ReportedCrimesReport from './ReportedCrimesReport';
 
@@ -10,6 +10,8 @@ interface ListRow { list_date: string; reports: number }
 interface StatRow { kommun: string | null; category: string; reports: number }
 
 const CHUNK = 2000;
+/** The monthly file's rows carry a date and an area too, so fewer per call */
+const MONTH_CHUNK = 1500;
 const nf = new Intl.NumberFormat('sv-SE');
 const dayLabel = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString('sv-SE', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
 
@@ -39,6 +41,28 @@ const ReportedCrimesPanel = () => {
   }, []);
   useEffect(() => { void load(); }, [load]);
 
+  /** Polisen's monthly file: every day of its months, replacing the dygnslistor for those days */
+  const uploadMonth = async (name: string, sheet: string[][]) => {
+    const counts = countMonthList(sheet);
+    const range = monthRange(counts);
+    if (!range) throw new Error('filen har inga brott.');
+    const total = counts.reduce((n, c) => n + c.reports, 0);
+    const period = `${dayLabel(range.from)} till ${dayLabel(range.to)}`;
+    if (!window.confirm(`${name} är Polisens månadsfil: ${nf.format(total)} brott, ${period}. Den ersätter allt som är uppladdat för de dagarna, även dygnslistor. Fortsätta?`)) {
+      throw new Error('avbruten.');
+    }
+    for (let i = 0; i < counts.length; i += MONTH_CHUNK) {
+      setStatus(`Laddar upp ${period}: ${Math.round((Math.min(i + MONTH_CHUNK, counts.length) / counts.length) * 100)} %…`);
+      const { error } = await rpc<number>('import_reported_month', { _from: range.from, _to: range.to, _rows: counts.slice(i, i + MONTH_CHUNK), _replace: i === 0 });
+      if (error) {
+        throw new Error(/import_reported_month/.test(error.message)
+          ? 'kör databasfilen för månadsfilen i Lovable först (20261208090000_reported_crime_areas.sql).'
+          : `uppladdningen stoppade (${error.message}). Ladda upp filen igen.`);
+      }
+    }
+    return `${period} (${nf.format(total)} brott, med områden)`;
+  };
+
   const upload = async (files: FileList | null) => {
     if (!files?.length) return;
     setBusy(true);
@@ -48,7 +72,15 @@ const ReportedCrimesPanel = () => {
     for (const file of Array.from(files)) {
       try {
         setStatus(`Läser ${file.name}…`);
-        const rows = parseDygnslistaSheets(readXlsxSheets(new Uint8Array(await file.arrayBuffer())));
+        // Let the status show before the browser is busy reading
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        const sheets = readXlsxSheets(new Uint8Array(await file.arrayBuffer()));
+        const monthSheet = sheets.find(isMonthList);
+        if (monthSheet) {
+          done.push(await uploadMonth(file.name, monthSheet));
+          continue;
+        }
+        const rows = parseDygnslistaSheets(sheets);
         // A file named after Polisen's case number has no date: suggest one from its crimes and let the admin confirm
         const listDate = listDateFromFileName(file.name) ?? window.prompt(
           `${file.name} har inget datum i namnet. Vilket datum gäller listan? Skriv som 2026-11-27.`,
@@ -85,8 +117,8 @@ const ReportedCrimesPanel = () => {
         <div className="flex items-center gap-3">
           <FileSpreadsheet className="h-6 w-6 text-primary" />
           <div className="min-w-0 flex-1">
-            <CardTitle className="text-xl">Polisens dygnslistor</CardTitle>
-            <CardDescription>Alla anmälda brott. Ladda upp Excel-filerna från Polisen. En fil som laddas upp igen ersätter den gamla.</CardDescription>
+            <CardTitle className="text-xl">Polisens brottslistor</CardTitle>
+            <CardDescription>Alla anmälda brott. Ladda upp dygnslistor eller Polisens månadsfil (Excel). Månadsfilen ersätter dygnslistorna för samma dagar. En fil som laddas upp igen ersätter den gamla.</CardDescription>
           </div>
           <label className={`inline-flex h-9 cursor-pointer items-center rounded-md border border-border px-3 text-sm font-medium ${busy ? 'pointer-events-none opacity-60' : ''}`}>
             {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />} Ladda upp
@@ -103,7 +135,7 @@ const ReportedCrimesPanel = () => {
         ) : (
           <>
             <p className="text-sm">
-              {lists.length} listor, {dayLabel(lists[lists.length - 1].list_date)} till {dayLabel(lists[0].list_date)}:{' '}
+              {lists.length} dagar, {dayLabel(lists[lists.length - 1].list_date)} till {dayLabel(lists[0].list_date)}:{' '}
               <strong>{nf.format(total)}</strong> anmälda brott (förlustanmälningar och liknande inte medräknade).
             </p>
             <div className="grid gap-6 md:grid-cols-2">
@@ -140,7 +172,7 @@ const ReportedCrimesPanel = () => {
             </div>
             <ReportedCrimesReport first={lists[lists.length - 1].list_date} last={lists[0].list_date} />
             <details className="text-sm">
-              <summary className="cursor-pointer text-muted-foreground">Uppladdade listor</summary>
+              <summary className="cursor-pointer text-muted-foreground">Uppladdade dagar</summary>
               <ul className="mt-2 space-y-1">
                 {lists.map((l) => <li key={l.list_date}>{dayLabel(l.list_date)}: {nf.format(l.reports)} anmälningar</li>)}
               </ul>

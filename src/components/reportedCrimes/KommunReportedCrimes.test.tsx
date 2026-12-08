@@ -63,7 +63,7 @@ describe('Anmälda brott on the kommun pages', () => {
 
   it('adds the month to the monthly report, with what it rests on', async () => {
     show(<MonthReportedCrimes kommun="Lund" month="2026-11" />);
-    expect(await screen.findByText(/Bygger på 21 av Polisens dygnslistor/)).toBeInTheDocument();
+    expect(await screen.findByText(/Bygger på Polisens listor över anmälda brott, 21 dagar/)).toBeInTheDocument();
     expect(screen.getByText('+20 %')).toBeInTheDocument();
     expect(rpc).toHaveBeenCalledWith('kommun_reported_month', { _kommun: 'Lund', _month: '2026-11-01' });
   });
