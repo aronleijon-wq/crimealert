@@ -40,6 +40,32 @@ export function groupDetails(rows: DetailRow[]): CategoryDetail[] {
     .sort(byCount);
 }
 
+export interface CrimeHeading { crime: string; reports: number }
+
+export const UNCLEAR = 'Otydligt';
+
+/** Polisen's heading without its code number: "9381 Misshandel, ej grov" → "Misshandel, ej grov"; a bare number or "Övrigt" → "Otydligt" */
+export function crimeHeading(crime: string): string {
+  const text = crime.trim().replace(/^\d{3,5}\s*/, '').replace(/\s+/g, ' ').trim();
+  if (!text || /^[\d\s.,-]*$/.test(text) || /^(övrigt|övriga|okänd|okänt|annat)\.?$/i.test(text)) return UNCLEAR;
+  return text.charAt(0).toLocaleUpperCase('sv-SE') + text.slice(1);
+}
+
+/** Each group's headings, largest first, the same heading counted once and the unclear ones last */
+export function headingsByGroup(rows: DetailRow[]): Record<string, CrimeHeading[]> {
+  const groups: Record<string, Map<string, number>> = {};
+  for (const r of rows) {
+    const heading = crimeHeading(r.crime);
+    const crimes = (groups[r.category] ??= new Map());
+    crimes.set(heading, (crimes.get(heading) ?? 0) + r.reports);
+  }
+  return Object.fromEntries(Object.entries(groups).map(([category, crimes]) => [
+    category,
+    [...crimes.entries()].map(([crime, reports]) => ({ crime, reports }))
+      .sort((a, b) => Number(a.crime === UNCLEAR) - Number(b.crime === UNCLEAR) || b.reports - a.reports || a.crime.localeCompare(b.crime, 'sv')),
+  ]));
+}
+
 /** Weekly totals per group for a trend, weeks starting on Monday */
 export function weeklyTotals(rows: DetailRow[]): { week: string; reports: number }[] {
   const weeks = new Map<string, number>();

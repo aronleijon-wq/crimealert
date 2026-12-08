@@ -75,3 +75,26 @@ describe('reportedCrimeSummary', () => {
     expect(compareKommuner(kommuner, null, null).ranked.map((r) => r.standout)).toEqual(['Våld', 'Inbrott']);
   });
 });
+
+describe("Polisen's headings in a group", () => {
+  it('leaves out the code number and calls a bare number or "Övrigt" unclear', async () => {
+    const { crimeHeading } = await import('./reportedCrimeSummary');
+    expect(crimeHeading('9381 Misshandel, ej grov, mot kvinna 18 år eller äldre')).toBe('Misshandel, ej grov, mot kvinna 18 år eller äldre');
+    expect(crimeHeading('hemfridsbrott')).toBe('Hemfridsbrott');
+    expect(crimeHeading('0899')).toBe('Otydligt');
+    expect(crimeHeading('4899 Övrigt')).toBe('Otydligt');
+    expect(crimeHeading('')).toBe('Otydligt');
+  });
+
+  it('counts the same heading once per group, largest first and the unclear ones last', async () => {
+    const { headingsByGroup } = await import('./reportedCrimeSummary');
+    const row = (category: string, crime: string, reports: number) => ({ list_date: '2026-11-01', category, crime, reports });
+    expect(headingsByGroup([
+      row('Övrigt', '0899', 9), row('Övrigt', '4801 Hemfridsbrott', 2), row('Övrigt', '4801 Hemfridsbrott', 3),
+      row('Övrigt', '9302 Djurplågeri', 4), row('Inbrott', '9801 Inbrottsstöld, i villa', 1),
+    ])).toEqual({
+      Övrigt: [{ crime: 'Hemfridsbrott', reports: 5 }, { crime: 'Djurplågeri', reports: 4 }, { crime: 'Otydligt', reports: 9 }],
+      Inbrott: [{ crime: 'Inbrottsstöld, i villa', reports: 1 }],
+    });
+  });
+});

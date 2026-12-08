@@ -1,11 +1,12 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowDownRight, ArrowUpRight, Lock, Zap } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, ChevronDown, Lock, Zap } from 'lucide-react';
 import { TRIAL_DAYS } from '@/components/account/plans';
 import { useTrialOffer } from '@/hooks/useTrialOffer';
 import type { AreaSummary } from '@/lib/crimeAreas';
 import { canSellPro } from '@/lib/native';
 import { CATEGORY_COLORS } from '@/lib/reportedCrimes';
-import type { CategoryCount, CategoryDetail, GroupVsRiket } from '@/lib/reportedCrimeSummary';
+import { UNCLEAR, type CategoryCount, type CategoryDetail, type CrimeHeading, type GroupVsRiket } from '@/lib/reportedCrimeSummary';
 import type { Insight } from '@/lib/reportedInsights';
 
 const nf = new Intl.NumberFormat('sv-SE');
@@ -131,29 +132,89 @@ export function diffText(diff: number): string {
 const diffColor = (diff: number) => (Math.abs(diff) < 0.1 ? 'text-muted-foreground' : diff > 0 ? 'text-[#ff453a]' : 'text-[#30d158]');
 
 /** Each group in a municipality, with its rate against the whole country */
-export const GroupsVsRiket = ({ groups }: { groups: GroupVsRiket[] }) => {
+/** Polisen's headings in one group, the largest first; "Otydligt" where the list does not say */
+const HEADINGS_SHOWN = 8;
+const CrimeHeadings = ({ category, headings, failed }: { category: string; headings: CrimeHeading[] | null; failed: boolean }) => {
+  const [all, setAll] = useState(false);
+  if (failed) return <p className="mt-2 text-[13px] text-muted-foreground">Rubrikerna gick inte att hämta just nu.</p>;
+  if (!headings) return <div className="mt-2 h-16 animate-pulse rounded-xl bg-muted" aria-hidden />;
+  if (!headings.length || headings.every((h) => h.crime === UNCLEAR)) {
+    return <p className="mt-2 text-[13px] text-muted-foreground">Otydligt. Polisens lista säger inte vad det är för brott.</p>;
+  }
+  const shown = all ? headings : headings.slice(0, HEADINGS_SHOWN);
+  return (
+    <div className="mt-2 rounded-xl bg-muted/60 px-3 py-2.5">
+      <p className="text-[12px] leading-snug text-muted-foreground">
+        {category === 'Övrigt' ? 'Brott som inte hör till någon av de andra grupperna. Så här står de i Polisens lista:' : 'Så här står de i Polisens lista:'}
+      </p>
+      <ul className="mt-1.5 space-y-1">
+        {shown.map((h) => (
+          <li key={h.crime} className="flex gap-3 text-[13px] leading-snug">
+            <span className={`flex-1 ${h.crime === UNCLEAR ? 'italic text-muted-foreground' : 'text-foreground'}`}>{h.crime}</span>
+            <span className="font-mono tabular-nums text-foreground">{formatCount(h.reports)}</span>
+          </li>
+        ))}
+      </ul>
+      {headings.length > HEADINGS_SHOWN && (
+        <button type="button" onClick={() => setAll((v) => !v)} className="mt-2 text-[13px] font-semibold text-[#0a84ff] active:opacity-60">
+          {all ? 'Visa färre' : `Visa alla ${headings.length} rubriker`}
+        </button>
+      )}
+    </div>
+  );
+};
+
+/** Polisen's headings for the groups, fetched the first time a group is opened */
+export interface GroupHeadings { onOpen: () => void; byGroup: Record<string, CrimeHeading[]> | null; failed: boolean }
+
+/** Every group against the country; with `headings`, a group opens to show Polisen's headings in it */
+export const GroupsVsRiket = ({ groups, headings }: { groups: GroupVsRiket[]; headings?: GroupHeadings }) => {
   const max = groups[0]?.reports || 1;
+  const [open, setOpen] = useState<string | null>(null);
+  const row = (g: GroupVsRiket, opened: boolean) => (
+    <>
+      <div className="flex items-baseline justify-between gap-3 text-[14px]">
+        <span className="flex min-w-0 items-center gap-2 text-foreground">
+          <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: color(g.category) }} aria-hidden />
+          <span className="truncate">{g.category}</span>
+        </span>
+        <span className="flex shrink-0 items-center gap-1 font-mono tabular-nums text-foreground">
+          {formatCount(g.reports)}
+          {headings && <ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform ${opened ? 'rotate-180' : ''}`} aria-hidden />}
+        </span>
+      </div>
+      <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted">
+        <div className="h-full rounded-full" style={{ width: `${(g.reports / max) * 100}%`, background: color(g.category) }} />
+      </div>
+      {g.diff !== null && (
+        <p className="mt-0.5 text-[12px] text-muted-foreground">
+          {decimal(g.perTenK)} per 10 000 inv., riket {decimal(g.riketPerTenK)}: <span className={diffColor(g.diff)}>{diffText(g.diff)}</span>
+        </p>
+      )}
+    </>
+  );
   return (
     <ul className="space-y-3">
-      {groups.map((g) => (
-        <li key={g.category}>
-          <div className="flex items-baseline justify-between gap-3 text-[14px]">
-            <span className="flex min-w-0 items-center gap-2 text-foreground">
-              <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: color(g.category) }} aria-hidden />
-              <span className="truncate">{g.category}</span>
-            </span>
-            <span className="shrink-0 font-mono tabular-nums text-foreground">{formatCount(g.reports)}</span>
-          </div>
-          <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted">
-            <div className="h-full rounded-full" style={{ width: `${(g.reports / max) * 100}%`, background: color(g.category) }} />
-          </div>
-          {g.diff !== null && (
-            <p className="mt-0.5 text-[12px] text-muted-foreground">
-              {decimal(g.perTenK)} per 10 000 inv., riket {decimal(g.riketPerTenK)}: <span className={diffColor(g.diff)}>{diffText(g.diff)}</span>
-            </p>
-          )}
-        </li>
-      ))}
+      {groups.map((g) => {
+        const opened = open === g.category;
+        return (
+          <li key={g.category}>
+            {headings ? (
+              <button
+                type="button"
+                aria-expanded={opened}
+                className="block w-full text-left active:opacity-60"
+                onClick={() => { setOpen(opened ? null : g.category); headings.onOpen(); }}
+              >
+                {row(g, opened)}
+              </button>
+            ) : row(g, false)}
+            {headings && opened && (
+              <CrimeHeadings key={g.category} category={g.category} headings={headings.byGroup ? headings.byGroup[g.category] ?? [] : null} failed={headings.failed} />
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 };

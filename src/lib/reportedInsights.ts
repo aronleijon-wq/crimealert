@@ -330,3 +330,65 @@ export function biggestGap(groups: CompareGroup[]): BiggestGap | null {
   return best;
 }
 
+
+// ── One municipality against the country and municipalities of its size ──
+
+export type Standing = 'högre' | 'lägre' | 'som riket';
+
+export interface GroupStanding {
+  /** null for all crimes together */
+  category: string | null;
+  reports: number;
+  perTenK: number | null;
+  riketPerTenK: number | null;
+  /** Times the country, per inhabitant */
+  ratio: number | null;
+  /** Clearly more or fewer than the country (not chance), about the same, or null when too few to say */
+  standing: Standing | null;
+}
+
+export interface KommunProfile {
+  kommun: string;
+  all: GroupStanding;
+  groups: GroupStanding[];
+}
+
+/** A difference smaller than this is called "about the same", however sure */
+const STANDING_RATIO = 1.15;
+/** Fewer expected than this, and nothing can be said either way */
+const MIN_EXPECTED = 5;
+
+/**
+ * Each group of crimes in one municipality against the rest of the country, per inhabitant:
+ * clearly more, clearly fewer (both tested against chance) or about the same. Nothing guessed.
+ */
+export function kommunProfile(rows: KommunMonthRow[], kommun: string): KommunProfile | null {
+  const own = rows.find((r) => r.kommun === kommun);
+  const people = KOMMUN_POPULATION[kommun];
+  if (!own || !people) return null;
+  const value = (r: KommunMonthRow, category: string | null) => (category ? r.categories[category] ?? 0 : r.reports);
+
+  const standingOf = (category: string | null): GroupStanding => {
+    const reports = value(own, category);
+    const total = rows.reduce((n, r) => n + value(r, category), 0);
+    const restPeople = SWEDEN_POPULATION - people;
+    const riketPerTenK = perTenThousand(total, SWEDEN_POPULATION);
+    const perTenK = perTenThousand(reports, people);
+    const ratio = riketPerTenK ? (reports / people) / (total / SWEDEN_POPULATION) : null;
+    const expected = (total / SWEDEN_POPULATION) * people;
+    let standing: Standing | null = null;
+    if (expected >= MIN_EXPECTED || reports >= MIN_EXPECTED) {
+      const z = zScore(reports, total - reports, people / restPeople);
+      standing = ratio !== null && Math.abs(z) >= SURE && ratio >= STANDING_RATIO ? 'högre'
+        : ratio !== null && Math.abs(z) >= SURE && ratio <= 1 / STANDING_RATIO ? 'lägre' : 'som riket';
+    }
+    return { category, reports, perTenK, riketPerTenK, ratio, standing };
+  };
+
+  const groups = Object.keys(own.categories).concat(
+    // Groups with none here still say something: none where the country has many
+    Object.keys(countryGroups(rows, null).now).filter((g) => !(g in own.categories)),
+  ).filter((g, i, list) => g !== 'Övrigt' && list.indexOf(g) === i).map(standingOf)
+    .sort((a, b) => (b.ratio ?? 0) - (a.ratio ?? 0) || (a.category ?? '').localeCompare(b.category ?? '', 'sv'));
+  return { kommun, all: standingOf(null), groups };
+}

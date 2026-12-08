@@ -1,6 +1,6 @@
 import { withoutSplitSummaries } from '@/lib/summaries';
 import { useState, useMemo } from 'react';
-import { Download, FileText, Table2, Calendar, Loader2 } from 'lucide-react';
+import { ChevronDown, Download, FileText, Table2, Calendar, Loader2 } from 'lucide-react';
 import { Incident } from '@/data/mockIncidents';
 import { useIsPremium } from '@/hooks/useIsPremium';
 import { useIsAdmin } from '@/hooks/useIsAdmin';
@@ -168,13 +168,15 @@ const ExportData = ({ liveIncidents, selectedArea }: ExportDataProps) => {
   const { isPremium } = useIsPremium();
   const isAdmin = useIsAdmin();
   const allowed = isPremium || isAdmin;
+  // Closed until asked for: it sits last on the page and fetches nothing before it is opened
+  const [open, setOpen] = useState(false);
   const [range, setRange] = useState<Range>('24h');
   const [exporting, setExporting] = useState(false);
   const { toast } = useToast();
 
   const needsArchive = range !== '24h';
   const archiveDays = range === 'alla' ? null : range === '60d' ? 60 : range === '30d' ? 30 : 7;
-  const { incidents: archiveIncidents, loading: archiveLoading } = useArchiveEvents(archiveDays, needsArchive && allowed && (range !== 'alla' || isAdmin));
+  const { incidents: archiveIncidents, loading: archiveLoading } = useArchiveEvents(archiveDays, open && needsArchive && allowed && (range !== 'alla' || isAdmin));
 
   const filtered24h = useMemo(() => {
     const cutoff = Date.now() - 24 * 60 * 60 * 1000;
@@ -185,7 +187,7 @@ const ExportData = ({ liveIncidents, selectedArea }: ExportDataProps) => {
   }, [liveIncidents]);
 
   // Medborgarrapporter are exported with Polisen's events; the "Källa" column tells them apart
-  const { reports } = useReportEvents(range === '24h' ? 1 : archiveDays, allowed && (range !== 'alla' || isAdmin));
+  const { reports } = useReportEvents(range === '24h' ? 1 : archiveDays, open && allowed && (range !== 'alla' || isAdmin));
   const timeFiltered = needsArchive ? archiveIncidents : filtered24h;
   const sourceIncidents = useMemo(() => {
     const inArea = areaFilter(selectedArea);
@@ -229,10 +231,23 @@ const ExportData = ({ liveIncidents, selectedArea }: ExportDataProps) => {
   if (!allowed) return null;
 
   return (
-    <div className="rounded-2xl bg-[#1c1c1e] p-4 text-white">
-      <h3 className="text-[17px] font-semibold">Ladda ner händelserna</h3>
-      <p className="mb-3 mt-0.5 text-[13px] text-white/60">Som tabell (CSV) eller utskrift (PDF).</p>
+    <div className="rounded-2xl bg-[#1c1c1e] text-white">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="flex w-full items-center gap-3 p-4 text-left active:opacity-60"
+      >
+        <Download className="h-5 w-5 shrink-0 text-white/60" aria-hidden />
+        <span className="min-w-0 flex-1">
+          <span className="block text-[16px] font-semibold">Ladda ner händelserna</span>
+          <span className="block text-[13px] text-white/60">Som tabell (CSV) eller utskrift (PDF).</span>
+        </span>
+        <ChevronDown className={`h-5 w-5 shrink-0 text-white/60 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden />
+      </button>
 
+      {open && (
+      <div className="px-4 pb-4">
       <div className="mb-3 flex flex-wrap gap-2">
         {RANGES.filter((r) => !r.admin || isAdmin).map(({ value, label }) => (
           <button
@@ -271,6 +286,8 @@ const ExportData = ({ liveIncidents, selectedArea }: ExportDataProps) => {
           PDF
         </button>
       </div>
+      </div>
+      )}
     </div>
   );
 };

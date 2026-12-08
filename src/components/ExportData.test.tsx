@@ -12,11 +12,24 @@ vi.mock('@/hooks/useArchiveEvents', () => ({
 }));
 vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: vi.fn() }) }));
 
+// Closed until the visitor asks for it
+const openIt = () => fireEvent.click(screen.getByRole('button', { name: /Ladda ner händelserna/ }));
+
 describe('ExportData', () => {
   beforeEach(() => { state.premium = true; state.admin = false; state.archive.mockClear(); vi.restoreAllMocks(); });
 
+  it('is closed and fetches nothing until opened', () => {
+    render(<ExportData liveIncidents={[]} />);
+    expect(screen.getByRole('button', { name: /Ladda ner händelserna/ })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('button', { name: /^CSV$/ })).not.toBeInTheDocument();
+    expect(state.archive).toHaveBeenLastCalledWith(7, false);
+    openIt();
+    expect(screen.getByRole('button', { name: /^CSV$/ })).toBeInTheDocument();
+  });
+
   it('offers Pro users up to 60 days, without the whole archive', () => {
     render(<ExportData liveIncidents={[]} />);
+    openIt();
     expect(screen.getByRole('button', { name: /60 dagar/ })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Sedan start/ })).not.toBeInTheDocument();
   });
@@ -24,6 +37,7 @@ describe('ExportData', () => {
   it('lets an admin export the whole archive', () => {
     state.admin = true;
     render(<ExportData liveIncidents={[]} />);
+    openIt();
     fireEvent.click(screen.getByRole('button', { name: /Sedan start/ }));
     expect(state.archive).toHaveBeenLastCalledWith(null, true);
   });
@@ -47,7 +61,8 @@ describe('ExportData', () => {
     Object.assign(URL, { createObjectURL: (b: Blob) => { blob = b; return 'blob:x'; }, revokeObjectURL: () => {} });
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
     render(<ExportData liveIncidents={[incident]} />);
-    fireEvent.click(screen.getByRole('button', { name: /CSV/ }));
+    openIt();
+    fireEvent.click(screen.getByRole('button', { name: /^CSV$/ }));
     return new Promise<string>((resolve) => { const r = new FileReader(); r.onload = () => resolve(String(r.result)); r.readAsText(blob as unknown as Blob); });
   };
 
@@ -70,7 +85,8 @@ describe('ExportData', () => {
     const write = vi.fn();
     vi.spyOn(window, 'open').mockReturnValue({ document: { write, close: vi.fn() }, print: vi.fn() } as unknown as Window);
     render(<ExportData liveIncidents={[incident]} />);
-    fireEvent.click(screen.getByRole('button', { name: /PDF/ }));
+    openIt();
+    fireEvent.click(screen.getByRole('button', { name: /^PDF$/ }));
     expect(write.mock.calls[0][0]).toContain('Polis åker till en adress på Ålidhem.');
   });
 

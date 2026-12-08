@@ -36,7 +36,13 @@ const answers: Record<string, unknown> = {
   reported_month_kommuner: kommuner,
   reported_crime_areas: [],
   reported_crime_series: series,
-  reported_crime_details: [{ list_date: '2026-11-03', category: 'Inbrott', crime: 'Inbrottsstöld, fullbordat, i villa/radhus', reports: 7 }],
+  reported_crime_details: [
+    { list_date: '2026-11-03', category: 'Inbrott', crime: '9801 Inbrottsstöld, fullbordat, i villa/radhus', reports: 7 },
+    { list_date: '2026-11-03', category: 'Övrigt', crime: '4801 Hemfridsbrott', reports: 3 },
+    { list_date: '2026-11-04', category: 'Övrigt', crime: '4801 Hemfridsbrott', reports: 2 },
+    { list_date: '2026-11-04', category: 'Övrigt', crime: '0899', reports: 4 },
+    { list_date: '2026-11-05', category: 'Övrigt', crime: '9302 Djurplågeri', reports: 1 },
+  ],
 };
 
 const show = (ui: React.ReactElement) => render(<MemoryRouter>{ui}</MemoryRouter>);
@@ -75,15 +81,30 @@ describe('All reported crimes, for Pro', () => {
     expect(screen.queryByText('Ingår i Pro')).not.toBeInTheDocument();
   });
 
-  it('opens Polisen\'s crime codes when asked', async () => {
+  it('opens a group, Övrigt too, to show Polisen\'s headings in it, fetched only then', async () => {
     access.admin = true;
     show(<KommunReportedCrimes kommun="Lund" />);
-    const codes = await screen.findByText('Visa Polisens brottskoder');
-    const details = codes.closest('details')!;
-    details.open = true;
-    fireEvent(details, new Event('toggle'));
-    expect(await screen.findByText('Inbrottsstöld, fullbordat, i villa/radhus')).toBeInTheDocument();
+    const other = await screen.findByRole('button', { name: /^Övrigt/ });
+    expect(other).toHaveAttribute('aria-expanded', 'false');
+    expect(rpc).not.toHaveBeenCalledWith('reported_crime_details', expect.anything());
+    fireEvent.click(other);
+    expect(other).toHaveAttribute('aria-expanded', 'true');
+    expect(await screen.findByText(/Brott som inte hör till någon av de andra grupperna/)).toBeInTheDocument();
+    // Without the code number, the same heading once, and a bare number as unclear, last
+    const list = screen.getByText('Hemfridsbrott').closest('ul')!;
+    expect(within(list).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Hemfridsbrott5', 'Djurplågeri1', 'Otydligt4']);
     expect(rpc).toHaveBeenCalledWith('reported_crime_details', { _kommun: 'Lund', _from: '2026-11-01', _to: '2026-11-30' });
+
+    fireEvent.click(screen.getByRole('button', { name: /^Inbrott/ }));
+    expect(screen.getByText('Inbrottsstöld, fullbordat, i villa/radhus')).toBeInTheDocument();
+    expect(screen.queryByText('Hemfridsbrott')).toBeNull();
+  });
+
+  it('says Otydligt when a group has no headings', async () => {
+    access.admin = true;
+    show(<KommunReportedCrimes kommun="Lund" />);
+    fireEvent.click(await screen.findByRole('button', { name: /^Bedrägeri/ }));
+    expect(await screen.findByText('Otydligt. Polisens lista säger inte vad det är för brott.')).toBeInTheDocument();
   });
 
   it('shows nothing before any month is uploaded, and nothing in a monthly report without its month', async () => {
@@ -106,7 +127,7 @@ describe('All reported crimes, for Pro', () => {
     const ranked = () => within(screen.getByRole('list', { name: 'Kommunerna i ordning' })).queryAllByRole('listitem')
       .map((li) => li.textContent?.match(/^\d+([A-ZÅÄÖ][a-zåäö-]+?)(mest|\d)/)?.[1]);
     await vi.waitFor(() => expect(ranked()).toEqual(['Malmö', 'Lund']));
-    expect(screen.getByRole('img', { name: /Karta över Sveriges kommuner/ })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: /Karta över Sveriges kommuner/ })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Inbrott' }));
     expect(ranked()).toEqual(['Lund', 'Malmö']);
     fireEvent.click(screen.getByRole('button', { name: 'Alla brott' }));
@@ -122,6 +143,8 @@ describe('All reported crimes, for Pro', () => {
     expect(await screen.findByText('5 204')).toBeInTheDocument();
     expect(screen.getByText('Hela Sverige · november 2026')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: 'Upptäckter' }));
+    expect(screen.getByText('Upptäckter · Hela Sverige · november 2026')).toBeInTheDocument();
+    expect(screen.getByText('Välj en kommun överst för att se om den är lugnare eller oroligare än snittet.')).toBeInTheDocument();
     expect(screen.getByText(/Uträknat ur Polisens siffror, inte gissat/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: 'Trender' }));
     await vi.waitFor(() => expect(rpc).toHaveBeenCalledWith('reported_crime_series', { _kommun: null, _from: '2021-12-01', _to: '2026-11-30' }));
@@ -136,7 +159,12 @@ describe('All reported crimes, for Pro', () => {
     expect(screen.queryByText('5 204')).toBeNull();
 
     fireEvent.click(screen.getByRole('tab', { name: 'Upptäckter' }));
+    // In one card: what the month says about living in Lund, then crime by crime, then what changed
     expect(screen.getByText('Upptäckter · Lund · november 2026')).toBeInTheDocument();
+    expect(screen.getByText(/^Lund har fler anmälda vardagsbrott per invånare än Sverige i stort/)).toBeInTheDocument();
+    expect(screen.getByText('Brott för brott mot riket')).toBeInTheDocument();
+    expect(screen.getByText('Förändringar')).toBeInTheDocument();
+    expect(screen.getByText('Anmälningarna ökade i Lund, mer än i riket')).toBeInTheDocument();
     expect(screen.queryByText('I hela landet')).toBeNull();
 
     fireEvent.click(screen.getByRole('tab', { name: 'Trender' }));
