@@ -2,6 +2,7 @@
 // company or a purpose the admin writes. Each picks the groups it cares about and the points to
 // raise, and buildReportHtml makes a page to print or save as PDF (admin, ReportedCrimesReport).
 import { summarizeAreas, type AreaNames, type AreaRow } from './crimeAreas';
+import { concentration, delaysFor, lateShare, policeFound, risingAreas, type DelayRow } from './reportInsights';
 import { changePercent, groupDetails, perTenThousand, shortDay, weeklyTotals, type DetailRow } from './reportedCrimeSummary';
 
 export type PurposeId = 'kommun' | 'fastighet' | 'sakerhet' | 'fritt';
@@ -44,8 +45,12 @@ export interface ReportInput {
   ownGroups?: string[];
   /** Reports per DeSO area and group, from Polisen's monthly file; null or empty when there are none */
   areas?: AreaRow[] | null;
+  /** The areas the period before, to find areas that rise */
+  previousAreas?: AreaRow[] | null;
   /** SCB's names for the areas (loadAreaNames); without them the areas show their DeSO codes */
   areaNames?: AreaNames | null;
+  /** How late the period's crimes were reported, per crime code (monthly file only) */
+  delays?: DelayRow[] | null;
   made?: string;
 }
 
@@ -120,9 +125,17 @@ export function purposePoints(purpose: PurposeId, rows: DetailRow[], previous: D
   return texts;
 }
 
-function weekChart(rows: DetailRow[]): string {
+function weekChart(rows: DetailRow[], from: string, to: string): string {
   const weeks = weeklyTotals(rows);
   if (weeks.length < 2) return '';
+  // A week the period only partly covers is drawn lighter, so it does not read as a fall
+  const daysIn = (monday: string) => {
+    const start = Date.parse(`${monday}T12:00:00Z`);
+    const first = Math.max(start, Date.parse(`${from}T12:00:00Z`));
+    const last = Math.min(start + 6 * 86_400_000, Date.parse(`${to}T12:00:00Z`));
+    return Math.round((last - first) / 86_400_000) + 1;
+  };
+  const partial = weeks.some((x) => daysIn(x.week) < 7);
   const w = 680, h = 150, bottom = 22, top = 16;
   const max = Math.max(...weeks.map((x) => x.reports), 1);
   const step = w / weeks.length, bw = Math.min(56, step - 10);
@@ -130,11 +143,12 @@ function weekChart(rows: DetailRow[]): string {
     const bx = i * step + (step - bw) / 2;
     const ht = Math.max(((h - top - bottom) * x.reports) / max, 4);
     const y = h - bottom - ht;
-    return `<path d="M${bx},${h - bottom} v${-(ht - 4)} q0,-4 4,-4 h${bw - 8} q4,0 4,4 v${ht - 4} z" fill="#257de0"/>
+    const days = daysIn(x.week);
+    return `<path d="M${bx},${h - bottom} v${-(ht - 4)} q0,-4 4,-4 h${bw - 8} q4,0 4,4 v${ht - 4} z" fill="${days < 7 ? '#a9cbf2' : '#257de0'}"/>
       <text x="${bx + bw / 2}" y="${y - 4}" text-anchor="middle" class="v">${fmt(x.reports)}</text>
-      <text x="${bx + bw / 2}" y="${h - 6}" text-anchor="middle" class="ax">v. ${shortDay(x.week)}</text>`;
+      <text x="${bx + bw / 2}" y="${h - 6}" text-anchor="middle" class="ax">v. ${shortDay(x.week)}${days < 7 ? ` (${days} d)` : ''}</text>`;
   }).join('');
-  return `<h2>Vecka för vecka</h2><p class="sub">Anmälda brott per vecka, efter dagen anmälan registrerades.</p><svg viewBox="0 0 ${w} ${h}" width="100%">${bars}</svg>`;
+  return `<h2>Vecka för vecka</h2><p class="sub">Anmälda brott per vecka, efter dagen anmälan registrerades.${partial ? ' Ljusa staplar är veckor som bara delvis ligger i perioden.' : ''}</p><svg viewBox="0 0 ${w} ${h}" width="100%">${bars}</svg>`;
 }
 
 /** The whole report as a page to print or save as PDF */
@@ -155,19 +169,44 @@ export function buildReportHtml(input: ReportInput): string {
   const points = input.purpose === 'fritt' ? [] : purposePoints(input.purpose, input.rows, input.previous, focus);
   const period = `${shortDay(input.from)} ${input.from.slice(0, 4)} – ${shortDay(input.to)} ${input.to.slice(0, 4)}`;
   const top3 = focused.filter((g) => g.reports > 0).sort((a, b) => b.reports - a.reports).slice(0, 3);
-  const areas = summarizeAreas(input.areas ?? [], focus.length === ALL_GROUPS.length ? [] : focus, input.areaNames).slice(0, 10);
-  const areaRows = areas.map((a) => `<tr><td>${esc(a.name)}</td><td class="me">${fmt(a.focus)}</td><td>${fmt(a.total)}</td><td class="l">${esc(a.top || '–')}</td></tr>`).join('');
+  const areaFocus = focus.length === ALL_GROUPS.length ? [] : focus;
+  const allAreas = summarizeAreas(input.areas ?? [], areaFocus, input.areaNames, 1);
+  const areas = summarizeAreas(input.areas ?? [], areaFocus, input.areaNames).slice(0, 10);
+  const maxArea = Math.max(1, ...areas.map((a) => a.focus));
+  const areaRows = areas.map((a) => `<tr><td>${esc(a.name)}</td><td class="bar"><span style="width:${Math.round((a.focus / maxArea) * 100)}%"></span></td><td class="me">${fmt(a.focus)}</td><td>${fmt(a.total)}</td><td class="l">${esc(a.top || '–')}</td></tr>`).join('');
+  const gathered = concentration(allAreas);
+  const rising = input.previousAreas?.length ? risingAreas(allAreas, summarizeAreas(input.previousAreas, areaFocus, input.areaNames, 1)) : [];
+  const delays = input.delays?.length ? delaysFor(input.purpose, input.delays).slice(0, 6) : [];
+  const late = input.delays?.length ? lateShare(input.delays) : null;
+  const found = policeFound(input.rows);
+  const foundShare = total ? Math.round((found / total) * 100) : 0;
   const list = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} och ${xs[xs.length - 1]}`);
+  const inFocusWord = areaFocus.length ? 'brotten i fokus' : 'brotten';
+
+  // What the new data says goes first among the points: where to act, what rises, what is found late
+  const advice = delays.filter((d) => d.advice && d.share >= 30);
+  if (input.purpose !== 'fritt') {
+    points.unshift(
+      ...(gathered ? [`${gathered.share} procent av ${inFocusWord} skedde i ${gathered.top} av kommunens ${gathered.areas} områden, främst ${list(gathered.names)}. Insatser där når en stor del av problemet.`] : []),
+      ...rising.slice(0, 2).map((a) => `${a.name} ökade från ${fmt(a.before)} till ${fmt(a.now)} brott i fokus mot perioden innan.`),
+      ...advice.slice(0, 2).map((d) => `${d.share} procent av ${lower(d.label)} anmäldes mer än en vecka efter brottet. ${d.advice}`),
+    );
+  }
 
   const summary = [
     `${fmt(total)} brott anmäldes i ${input.kommun} under perioden${per10k !== null ? `, ${per10k.toLocaleString('sv-SE')} per 10 000 invånare` : ''}.`,
     totalChange !== null ? (Math.abs(totalChange) < 5 ? 'Det är ungefär lika många som perioden innan.' : `Det är ${Math.abs(totalChange)} procent ${totalChange > 0 ? 'fler' : 'färre'} än perioden innan.`) : '',
     focusTotal ? `${fmt(focusTotal)} av dem hör till de typer rapporten fokuserar på. Störst var ${list(top3.map((g) => lower(g.category)))}.` : '',
+    gathered ? `${gathered.share} procent av ${inFocusWord} skedde i de ${gathered.top} mest drabbade av ${gathered.areas} områden.` : '',
+    input.purpose !== 'fastighet' && foundShare >= 5 ? `${fmt(found)} brott (${foundShare} procent) är sådana som oftast upptäcks av Polisen själv, som narkotika, rattfylleri och vapenbrott. De ökar när Polisen arbetar mer och säger mindre om tryggheten.` : '',
   ].filter(Boolean);
 
+  // Without a period before, the tables have no columns to compare in
+  const groupHead = input.previous ? '<tr><th>Typ</th><th>Perioden</th><th>Innan</th><th>Förändring</th></tr>' : '<tr><th>Typ</th><th>Perioden</th></tr>';
   const groupRow = (g: { category: string; reports: number }) => {
-    const b = input.previous ? before.get(g.category) ?? 0 : null;
-    return `<tr><td>${esc(g.category)}</td><td class="me">${fmt(g.reports)}</td><td>${b === null ? '–' : fmt(b)}</td><td>${signed(change(g.reports, b)) || '–'}</td></tr>`;
+    if (!input.previous) return `<tr><td>${esc(g.category)}</td><td class="me">${fmt(g.reports)}</td></tr>`;
+    const b = before.get(g.category) ?? 0;
+    return `<tr><td>${esc(g.category)}</td><td class="me">${fmt(g.reports)}</td><td>${fmt(b)}</td><td>${signed(change(g.reports, b)) || '–'}</td></tr>`;
   };
   const crimeRows = focused.filter((g) => g.reports > 0).map((g) => `
     <div class="block"><h3>${esc(g.category)} <span class="muted">${fmt(g.reports)}</span></h3>
@@ -188,7 +227,7 @@ export function buildReportHtml(input: ReportInput): string {
   .brand { display: flex; justify-content: space-between; border-bottom: 3px solid #1b1f24; padding-bottom: 10px; margin-bottom: 16px; font-size: 9pt; color: #5f6670; }
   .brand b { color: #1b1f24; font-size: 11pt; letter-spacing: 0.02em; }
   .lead { color: #5f6670; font-size: 11pt; margin: 6px 0 0; }
-  .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 16px 0 8px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin: 16px 0 8px; }
   .tile { border: 1px solid #e7e9ec; border-radius: 8px; padding: 10px 12px; }
   .tile .n { font-size: 19pt; font-weight: 700; }
   .tile .t { color: #5f6670; font-size: 8.5pt; }
@@ -200,6 +239,9 @@ export function buildReportHtml(input: ReportInput): string {
   th:first-child, td:first-child, th.l, td.l { text-align: left; }
   td { text-align: right; padding: 5px 6px; border-bottom: 1px solid #e7e9ec; font-variant-numeric: tabular-nums; }
   td.me { font-weight: 700; }
+  td.bar { width: 28%; }
+  td.bar span { display: block; height: 8px; border-radius: 4px; background: #257de0; min-width: 2px; }
+  .pct { display: inline-block; min-width: 42px; font-weight: 700; }
   .list { list-style: none; margin: 0; padding: 0; font-size: 9.5pt; }
   .list li { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; border-bottom: 1px solid #e7e9ec; }
   .cols { columns: 2; column-gap: 24px; }
@@ -217,19 +259,27 @@ export function buildReportHtml(input: ReportInput): string {
 <div class="tiles">
   <div class="tile"><div class="n">${fmt(total)}</div><div class="t">anmälda brott</div></div>
   <div class="tile"><div class="n">${per10k !== null ? per10k.toLocaleString('sv-SE') : '–'}</div><div class="t">per 10 000 invånare</div></div>
-  <div class="tile"><div class="n">${totalChange !== null ? signed(totalChange) : '–'}</div><div class="t">mot perioden innan</div></div>
+  ${input.previous || late === null
+    ? `<div class="tile"><div class="n">${totalChange !== null ? signed(totalChange) : '–'}</div><div class="t">mot perioden innan</div></div>`
+    : `<div class="tile"><div class="n">${late} %</div><div class="t">anmäldes mer än en vecka efter brottet</div></div>`}
+  ${gathered ? `<div class="tile"><div class="n">${gathered.share} %</div><div class="t">av ${esc(inFocusWord)} i ${gathered.top} av ${gathered.areas} områden</div></div>` : ''}
 </div>
 <div class="box">${summary.map((s) => `<p>${esc(s)}</p>`).join('')}</div>
 ${points.length ? `<h2>${esc(purpose.pointsTitle)}</h2><div class="box"><ul>${points.map((p) => `<li>${esc(p)}</li>`).join('')}</ul></div>` : ''}
-<div class="block"><h2>I fokus</h2><p class="sub">Antal anmälda brott${input.previous ? ', jämfört med lika många dagar innan' : ''}.</p>
-<table><tr><th>Typ</th><th>Perioden</th><th>Innan</th><th>Förändring</th></tr>${focused.map(groupRow).join('')}</table></div>
-<div class="block">${weekChart(input.rows)}</div>
+<div class="block"><h2>I fokus</h2><p class="sub">Antal anmälda brott${input.previous ? ', jämfört med perioden innan' : ''}.</p>
+<table>${groupHead}${focused.map(groupRow).join('')}</table></div>
+<div class="block">${weekChart(input.rows, input.from, input.to)}</div>
 <h2>Vanligaste brotten i fokus</h2><div class="cols">${crimeRows || '<p class="note">Inga anmälda brott i de här typerna.</p>'}</div>
-${areas.length ? `<div class="block"><h2>Områden med flest brott i fokus</h2><p class="sub">De ${areas.length} områdena i kommunen med flest anmälda brott av de typer rapporten fokuserar på. Områdena är SCB:s statistikområden (RegSO), ungefär stadsdelar eller delar av orter. Områden med färre än 5 brott visas inte.</p>
-<table><tr><th>Område</th><th>I fokus</th><th>Alla brott</th><th class="l">Vanligast</th></tr>${areaRows}</table></div>` : ''}
-${others.length ? `<div class="block"><h2>Övriga brott</h2><table><tr><th>Typ</th><th>Perioden</th><th>Innan</th><th>Förändring</th></tr>${others.map(groupRow).join('')}</table></div>` : ''}
+${areas.length ? `<div class="block"><h2>Var brotten sker</h2><p class="sub">${gathered ? `${gathered.share} procent av ${esc(inFocusWord)} skedde i de ${gathered.top} mest drabbade av kommunens ${gathered.areas} områden. ` : ''}Här är de ${areas.length} områdena med flest. Områdena är SCB:s statistikområden (RegSO), ungefär stadsdelar eller delar av orter. Områden med färre än 5 brott visas inte.</p>
+<table><tr><th>Område</th><th></th><th>${areaFocus.length ? 'I fokus' : 'Brott'}</th><th>Alla brott</th><th class="l">Vanligast</th></tr>${areaRows}</table></div>` : ''}
+${rising.length ? `<div class="block"><h2>Områden som ökar</h2><p class="sub">Områden med minst 10 brott${areaFocus.length ? ' i fokus' : ''} och klart fler än perioden innan.</p>
+<table><tr><th>Område</th><th>Perioden</th><th>Innan</th><th>Förändring</th></tr>${rising.map((a) => `<tr><td>${esc(a.name)}</td><td class="me">${fmt(a.now)}</td><td>${fmt(a.before)}</td><td>${a.change === null ? 'nytt' : signed(a.change)}</td></tr>`).join('')}</table></div>` : ''}
+${delays.length ? `<div class="block"><h2>Hur sent brotten anmäls</h2><p class="sub">Andel som anmäldes mer än en vecka efter brottsdagen.${late !== null ? ` För alla brott i kommunen var det ${late} procent.` : ''} Brott som anmäls sent har ofta upptäckts sent.</p>
+<table><tr><th>Typ av brott</th><th></th><th>Anmälda sent</th><th>Med brottsdag</th></tr>${delays.map((d) => `<tr><td>${esc(d.label)}</td><td class="bar"><span style="width:${d.share}%"></span></td><td class="me">${d.share} %</td><td>${fmt(d.dated)}</td></tr>`).join('')}</table></div>` : ''}
+${others.length ? `<div class="block"><h2>Övriga brott</h2><table>${groupHead}${others.map(groupRow).join('')}</table></div>` : ''}
 <div class="block"><h2>Om underlaget</h2><div class="note">
-<p>Rapporten bygger på Polisens listor över alla anmälda brott, ${lists} dagar under perioden. Brotten räknas efter dagen anmälan registrerades. Ett brott kan ha begåtts tidigare än det anmäldes.</p>
+<p>Rapporten bygger på Polisens listor över alla anmälda brott, ${lists} dagar under perioden. Brotten räknas efter dagen anmälan registrerades. Ett brott kan ha begåtts tidigare än det anmäldes.${late !== null ? ` I ${esc(input.kommun)} anmäldes ${late} procent av brotten mer än en vecka efter brottsdagen.` : ''}</p>
+${areas.length ? '<p>Områdena bygger på Polisens uppgift om var brottet skedde, på SCB:s minsta nivå (DeSO), sammanslagen till SCB:s statistikområden (RegSO). Polisen lämnar inte ut adresser.</p>' : ''}
 <p>Siffrorna gäller anmälda brott. Alla brott anmäls inte, och en anmälan betyder inte att brottet är bevisat. Förändring i procent visas bara när det finns minst ${MIN_COMPARE} brott att jämföra.${input.previous ? '' : ' Det finns inga listor för perioden innan att jämföra med.'}</p>
 <p>Framtagen ${esc(input.made ?? '')} av CrimeAlert.</p></div></div>
 </body></html>`;
