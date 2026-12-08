@@ -6,7 +6,7 @@ import {
   baselineFor, changeOver, countryTotals, dayRange, isWholeMonth, monthKey, perTenThousand, SWEDEN_POPULATION,
   type Baseline, type KommunMonthRow, type MonthInfo,
 } from '@/lib/reportedCrimeSummary';
-import { findInsights, type Insight } from '@/lib/reportedInsights';
+import { findInsights, kommunInsights, type Insight } from '@/lib/reportedInsights';
 import CompareKommuner from './CompareKommuner';
 import KommunMap from './KommunMap';
 import KommunMonth from './KommunMonth';
@@ -62,8 +62,8 @@ const INSIGHT_GROUPS: { group: Insight['group']; title: string }[] = [
   { group: 'nivå', title: 'Kommuner med mycket av ett brott' },
 ];
 
-/** Every finding, grouped, with how they are found */
-const Discoveries = ({ insights, base }: { insights: Insight[]; base: Baseline | null }) => (
+/** Every finding, grouped, with how they are found; one kommun's in one list */
+const Discoveries = ({ insights, base, kommun }: { insights: Insight[]; base: Baseline | null; kommun: string | null }) => (
   <div>
     <p className="text-[13px] leading-snug text-muted-foreground">
       Uträknat ur Polisens siffror, inte gissat. Varje upptäckt visar siffrorna, vilka månader som jämförs, hur stor skillnaden är och hur säker den är.
@@ -71,7 +71,10 @@ const Discoveries = ({ insights, base }: { insights: Insight[]; base: Baseline |
     {!base && (
       <p className="mt-2 text-[13px] leading-snug text-muted-foreground">Förändringar visas när det finns två hela månader att jämföra.</p>
     )}
-    {INSIGHT_GROUPS.map(({ group, title }) => {
+    {kommun && insights.length > 0 && (
+      <ul className="mt-4 space-y-2">{insights.map((i) => <InsightCard key={i.id} insight={i} />)}</ul>
+    )}
+    {!kommun && INSIGHT_GROUPS.map(({ group, title }) => {
       const list = insights.filter((i) => i.group === group);
       return list.length ? (
         <div key={group} className="mt-5">
@@ -86,8 +89,9 @@ const Discoveries = ({ insights, base }: { insights: Insight[]; base: Baseline |
 
 /**
  * Djupanalys (Pro): every crime reported to Polisen, month by month, from Polisen's lists, in five
- * tabs: the country and the chosen municipality, what stands out, trends, the municipalities on a
- * map and ranked, and two or three side by side. Shows nothing until a month is uploaded.
+ * tabs: the chosen municipality (or the whole country when none is chosen at the top), what stands
+ * out there, its trends, the municipalities on a map and ranked, and two or three side by side.
+ * Shows nothing until a month is uploaded.
  */
 const ReportedCrimesDeep = ({ kommun, onSelectKommun }: { kommun: string | null; onSelectKommun: (kommun: string) => void }) => {
   const months = useReportedMonths();
@@ -97,7 +101,11 @@ const ReportedCrimesDeep = ({ kommun, onSelectKommun }: { kommun: string | null;
   const month = months?.length ? (picked && months.some((m) => monthKey(m) === picked) ? picked : monthKey(months[0])) : null;
   const { rows, failed } = useMonthKommuner(month, true);
   const base = useMemo(() => (month && months ? baselineFor(month, months) : null), [month, months]);
-  const insights = useMemo(() => (rows && month ? findInsights(rows, month, base) : []), [rows, month, base]);
+  // A chosen kommun is all that is shown of it: its own findings, not the country's
+  const insights = useMemo(
+    () => (rows && month ? (kommun ? kommunInsights(rows, kommun, month, base) : findInsights(rows, month, base)) : []),
+    [rows, month, base, kommun],
+  );
 
   if (!months?.length || !month) return null;
   const info = months.find((m) => monthKey(m) === month) as MonthInfo;
@@ -138,36 +146,32 @@ const ReportedCrimesDeep = ({ kommun, onSelectKommun }: { kommun: string | null;
       )}
 
       <div role="tabpanel" aria-label={TABS.find((t) => t.value === tab)?.label}>
-        {tab === 'oversikt' && (
+        {tab === 'oversikt' && (kommun ? (
+          <Card title={`${kommun} · ${monthLabel(month)}`} footer={partial ? `${partial} ${SOURCE}` : SOURCE}>
+            <KommunMonth kommun={kommun} month={month} months={months} />
+          </Card>
+        ) : (
           <div className="lg:grid lg:grid-cols-2 lg:gap-x-2">
-            <div>
-              <Card title={`Hela Sverige · ${monthLabel(month)}`} footer={partial}>
-                {failed ? <Failed /> : rows ? <CountryMonth rows={rows} base={base} /> : <Loading />}
-              </Card>
-              {insights.length > 0 && (
-                <Card title="Viktigaste upptäckterna">
-                  <ul className="space-y-2">{insights.slice(0, 3).map((i) => <InsightCard key={i.id} insight={i} />)}</ul>
-                  {insights.length > 3 && (
-                    <button type="button" onClick={() => setTab('upptackter')} className="mt-3 h-11 w-full rounded-xl bg-[#2c2c2e] text-[15px] font-semibold text-[#0a84ff] active:opacity-60">
-                      Visa alla {insights.length} upptäckter
-                    </button>
-                  )}
-                </Card>
-              )}
-            </div>
-            <Card title={kommun ? `${kommun} · ${monthLabel(month)}` : 'Din kommun'} footer={SOURCE}>
-              {kommun ? (
-                <KommunMonth kommun={kommun} month={month} months={months} />
-              ) : (
-                <p className={`text-[15px] ${MUTED}`}>Välj en kommun ovan, eller under Kommuner, för att se dess brott jämfört med riket, dess områden och Polisens brottskoder.</p>
-              )}
+            <Card title={`Hela Sverige · ${monthLabel(month)}`} footer={partial}>
+              {failed ? <Failed /> : rows ? <CountryMonth rows={rows} base={base} /> : <Loading />}
+              <p className={`mt-4 text-[13px] ${MUTED}`}>Välj en kommun överst för att bara se den.</p>
             </Card>
+            {insights.length > 0 && (
+              <Card title="Viktigaste upptäckterna">
+                <ul className="space-y-2">{insights.slice(0, 3).map((i) => <InsightCard key={i.id} insight={i} />)}</ul>
+                {insights.length > 3 && (
+                  <button type="button" onClick={() => setTab('upptackter')} className="mt-3 h-11 w-full rounded-xl bg-[#2c2c2e] text-[15px] font-semibold text-[#0a84ff] active:opacity-60">
+                    Visa alla {insights.length} upptäckter
+                  </button>
+                )}
+              </Card>
+            )}
           </div>
-        )}
+        ))}
 
         {tab === 'upptackter' && (
-          <Card title={`Upptäckter · ${monthLabel(month)}`} footer="Säkerhet hög: slumpen ger nästan aldrig en så stor skillnad. Medel: tydlig, men en liten del kan vara slump. Förändringar räknas per dag.">
-            {failed ? <Failed /> : rows ? <Discoveries insights={insights} base={base} /> : <Loading />}
+          <Card title={`Upptäckter · ${kommun ?? 'Hela Sverige'} · ${monthLabel(month)}`} footer="Säkerhet hög: slumpen ger nästan aldrig en så stor skillnad. Medel: tydlig, men en liten del kan vara slump. Förändringar räknas per dag.">
+            {failed ? <Failed /> : rows ? <Discoveries insights={insights} base={base} kommun={kommun} /> : <Loading />}
           </Card>
         )}
 
