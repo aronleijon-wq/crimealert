@@ -7,7 +7,7 @@ vi.mock('@/integrations/supabase/client', () => ({ supabase: { functions: { invo
 import MonthlyEmailPanel from './MonthlyEmailPanel';
 
 const plain = (s: string | null) => (s ?? '').replace(/[\u00a0\u202f]/g, ' ');
-const count = { month: '2026-11', recipients: 2500, done: 0, pro: 40, withKommun: 2100 };
+const count = { month: '2026-11', recipients: 344, done: 200, pro: 10, withKommun: 68, queued: false, perDay: 60, days: 6 };
 
 describe('MonthlyEmailPanel', () => {
   beforeEach(() => invoke.mockReset());
@@ -16,7 +16,7 @@ describe('MonthlyEmailPanel', () => {
   it('shows how many will get the month, and sends the test to the admin', async () => {
     invoke.mockResolvedValueOnce({ data: count, error: null });
     render(<MonthlyEmailPanel />);
-    await waitFor(() => expect(plain(document.body.textContent)).toContain('November 2026: 2 500 konton har inte fått mejlet än (40 med Pro, 400 utan kommun).'));
+    await waitFor(() => expect(plain(document.body.textContent)).toContain('November 2026: 344 konton har inte fått mejlet än (10 med Pro, 276 utan kommun). 200 har redan fått det.'));
     expect(invoke).toHaveBeenCalledWith('lifecycle-emails', { body: { monthly: { count: true } } });
 
     invoke.mockResolvedValueOnce({ data: { sent: 3, to: 'admin@test.se', kommun: 'Lund' }, error: null });
@@ -25,34 +25,35 @@ describe('MonthlyEmailPanel', () => {
     expect(invoke).toHaveBeenLastCalledWith('lifecycle-emails', { body: { monthly: { preview: true, month: '2026-11' } } });
   });
 
-  it('sends to everyone in rounds until nobody is left, after a yes', async () => {
+  it('puts the month in line after a yes, and can stop it', async () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
     invoke
       .mockResolvedValueOnce({ data: count, error: null })
-      .mockResolvedValueOnce({ data: { month: '2026-11', sent: 1500, failed: 0, left: 1000, done: 1500 }, error: null })
-      .mockResolvedValueOnce({ data: { month: '2026-11', sent: 1000, failed: 0, left: 0, done: 2500 }, error: null })
-      .mockResolvedValueOnce({ data: { ...count, recipients: 0, done: 2500 }, error: null });
+      .mockResolvedValueOnce({ data: { month: '2026-11', queued: true, sent: 50 }, error: null })
+      .mockResolvedValueOnce({ data: { ...count, recipients: 294, done: 250, queued: true, days: 5 }, error: null });
     render(<MonthlyEmailPanel />);
     const button = await screen.findByRole('button', { name: /Skicka till alla/ });
     await waitFor(() => expect(button).toBeEnabled());
     fireEvent.click(button);
-    await waitFor(() => expect(plain(screen.getByRole('status').textContent)).toBe('Klart. 2 500 mejl skickade.'));
-    expect(plain(confirm.mock.calls[0][0] as string)).toContain('november 2026 till 2 500 konton');
-    expect(invoke.mock.calls.filter(([, o]) => o.body.monthly.send)).toHaveLength(2);
+    expect(plain(confirm.mock.calls[0][0] as string)).toContain('november 2026 till 344 konton? Det går ut av sig självt, högst 60 om dagen, så det tar ungefär 6 dagar.');
+    expect(invoke).toHaveBeenCalledWith('lifecycle-emails', { body: { monthly: { start: true, month: '2026-11' } } });
+    await waitFor(() => expect(plain(screen.getByRole('status').textContent)).toBe('Startat. 50 mejl skickade nu, resten går ut av sig självt.'));
+    await waitFor(() => expect(plain(document.body.textContent)).toContain('Utskicket pågår: högst 60 om dagen'));
+
+    invoke.mockResolvedValueOnce({ data: { stopped: true }, error: null }).mockResolvedValueOnce({ data: count, error: null });
+    fireEvent.click(screen.getByRole('button', { name: /Stoppa utskicket/ }));
+    expect(await screen.findByText(/Utskicket är stoppat/)).toBeInTheDocument();
+    expect(invoke).toHaveBeenCalledWith('lifecycle-emails', { body: { monthly: { stop: true } } });
   });
 
-  it('stops when Resend takes nothing, and says a new try only sends to the rest', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
-    invoke
-      .mockResolvedValueOnce({ data: count, error: null })
-      .mockResolvedValueOnce({ data: { month: '2026-11', sent: 0, failed: 100, left: 2500, done: 0 }, error: null })
-      .mockResolvedValue({ data: count, error: null });
+  it('does nothing without a yes', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(false);
+    invoke.mockResolvedValueOnce({ data: count, error: null });
     render(<MonthlyEmailPanel />);
     const button = await screen.findByRole('button', { name: /Skicka till alla/ });
     await waitFor(() => expect(button).toBeEnabled());
     fireEvent.click(button);
-    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Resend tog inte emot mejlen'));
-    expect(screen.getByRole('status')).toHaveTextContent('bara till dem som inte fått mejlet');
+    expect(invoke).toHaveBeenCalledTimes(1);
   });
 
   it('says so when the function is not there', async () => {

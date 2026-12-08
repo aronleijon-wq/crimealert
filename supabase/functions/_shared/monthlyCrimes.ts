@@ -135,3 +135,29 @@ export function monthFacts(rows: SumRow[], month: string, kommun: string | null,
     ranked: ranking.length,
   };
 }
+
+// ── Sending a little a day ──
+
+/**
+ * Resend's free plan takes 100 e-mails a day. The month's e-mail goes out at most this many a
+ * day, and only while all the day's e-mails stay under DAILY_CAP, so the welcome e-mails to new
+ * accounts, which go first every hour, always have room.
+ */
+export const MONTHLY_PER_DAY = 60;
+export const DAILY_CAP = 90;
+
+/** How many of the month's e-mails may go now, from what was sent today in all and of the month's */
+export const monthlyBudget = (sentToday: number, monthlyToday: number) =>
+  Math.max(0, Math.min(MONTHLY_PER_DAY - monthlyToday, DAILY_CAP - sentToday));
+
+/** Sent in the day, not at night: from 8 to 19, Swedish winter time (7 to 18 UTC) */
+export const inSendingHours = (now: number) => {
+  const hour = new Date(now).getUTCHours();
+  return hour >= 7 && hour < 18;
+};
+
+/** The start of the day in UTC, when Resend counts a new day */
+export const dayStart = (now: number) => new Date(Math.floor(now / 86_400_000) * 86_400_000).toISOString();
+
+/** Days left for this many e-mails at MONTHLY_PER_DAY a day */
+export const daysLeft = (left: number) => Math.ceil(left / MONTHLY_PER_DAY);
