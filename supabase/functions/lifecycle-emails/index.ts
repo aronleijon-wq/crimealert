@@ -6,17 +6,25 @@
 // only notes those who already have it, so existing members get nothing).
 // { preview: true } from a signed-in admin (the admin page's button) sends all five, marked
 // [Test], to the admin's own address, with a real week from their kommun, and logs nothing.
+// { monthly: { count | preview | send: true, month? } } from a signed-in admin is the month's
+// reported crimes (_shared/monthlyCrimes) to every account: count says to how many, preview sends
+// the three versions to the admin, send sends for about a minute and says how many are left, so the
+// admin page calls again until none are. Each is logged as monthly:YYYY-MM, so nobody gets two.
 //
 // Needs RESEND_API_KEY (as admin-alerts); LIFECYCLE_FROM picks the sender, else
 // CrimeAlert <hej@crimealert.se>. Without the key it does nothing.
 import { createClient } from 'npm:@supabase/supabase-js@2.97.0';
-import { RESEND_API } from '../_shared/newsletter.ts';
-import { proUntilActive } from '../_shared/premium.ts';
+import { listable, RESEND_API } from '../_shared/newsletter.ts';
+import { FREE_PREMIUM_EMAILS, proUntilActive } from '../_shared/premium.ts';
 import { kommunSlug } from '../_shared/kommunSlug.ts';
 import { summarizeKommun, type SummaryEvent } from '../_shared/weeklySummary.ts';
 import {
-  dueEmail, lifecycleEmail, logKind, optOutToken, readOptOutToken, type Candidate, type KommunWeekLite, type LifecycleKind,
+  dueEmail, lifecycleEmail, logKind, monthlyEmail, optOutToken, readOptOutToken, type Candidate, type KommunWeekLite, type LifecycleKind,
 } from '../_shared/lifecycleEmails.ts';
+import {
+  monthFacts, monthRange, newestWholeMonth, previousMonth, publishedPerKommun, WHOLE_MONTH_DAYS,
+  type ArchiveEvent, type DayRow, type MonthFacts, type SumRow,
+} from '../_shared/monthlyCrimes.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SECRET = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -60,20 +68,49 @@ async function optOut(token: string | null): Promise<boolean> {
 }
 
 const fromAddress = () => Deno.env.get('LIFECYCLE_FROM') || 'CrimeAlert <hej@crimealert.se>';
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** Apple's private relay addresses only take mail from senders registered with Apple */
+const privateRelay = (email: string) => /@privaterelay\.appleid\.com$/i.test(email);
+const unsubscribeFor = async (userId: string) => `${FN_URL}?optout=${encodeURIComponent(await optOutToken(userId, SECRET))}`;
+
+type Mail = { subject: string; html: string; text: string };
+type Kind = LifecycleKind | 'monthly';
+
+const mailBody = (to: string, kind: Kind, mail: Mail, unsubscribeUrl: string) => ({
+  from: fromAddress(), to: [to], reply_to: 'kontakt@crimealert.se', subject: mail.subject, html: mail.html, text: mail.text,
+  headers: { 'List-Unsubscribe': `<${unsubscribeUrl}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
+  tags: [{ name: 'lifecycle', value: kind }],
+});
 
 /** One e-mail through Resend; true when it was taken */
-async function sendMail(resendKey: string, to: string, kind: LifecycleKind, mail: { subject: string; html: string; text: string }, unsubscribeUrl: string): Promise<boolean> {
+async function sendMail(resendKey: string, to: string, kind: Kind, mail: Mail, unsubscribeUrl: string): Promise<boolean> {
   const res = await fetch(`${RESEND_API}/emails`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${resendKey}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      from: fromAddress(), to: [to], reply_to: 'kontakt@crimealert.se', subject: mail.subject, html: mail.html, text: mail.text,
-      headers: { 'List-Unsubscribe': `<${unsubscribeUrl}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
-      tags: [{ name: 'lifecycle', value: kind }],
-    }),
+    body: JSON.stringify(mailBody(to, kind, mail, unsubscribeUrl)),
   });
   if (!res.ok) console.error('[lifecycle-emails] Resend', res.status, (await res.text()).slice(0, 300));
   return res.ok;
+}
+
+/** Up to 100 e-mails in one request to Resend; for each, whether it was taken */
+async function sendBatch(resendKey: string, kind: Kind, mails: { to: string; mail: Mail; unsubscribeUrl: string }[]): Promise<boolean[]> {
+  const res = await fetch(`${RESEND_API}/emails/batch`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${resendKey}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(mails.map((m) => mailBody(m.to, kind, m.mail, m.unsubscribeUrl))),
+  });
+  if (res.ok) return mails.map(() => true);
+  console.error('[lifecycle-emails] Resend batch', res.status, (await res.text()).slice(0, 300));
+  // Too many, or Resend is down: try again later
+  if (res.status === 429 || res.status >= 500) return mails.map(() => false);
+  // One address Resend does not take stops the whole batch: then one at a time
+  const taken: boolean[] = [];
+  for (const m of mails) {
+    taken.push(await sendMail(resendKey, m.to, kind, m.mail, m.unsubscribeUrl));
+    await wait(550);
+  }
+  return taken;
 }
 
 const lastTwoWeeks = (now: number) => readAll<SummaryEvent>((f, t) => db.from('police_events_archive').select('area, original_type, time')
@@ -110,39 +147,197 @@ async function proWelcomes(resendKey: string, now: number): Promise<number> {
     if (error) throw new Error(error.message);
     if (!claimed?.length) continue;
     const email = (await db.auth.admin.getUserById(id)).data.user?.email;
-    if (!email || /@privaterelay\.appleid\.com$/i.test(email)) continue;
-    const unsubscribeUrl = `${FN_URL}?optout=${encodeURIComponent(await optOutToken(id, SECRET))}`;
+    if (!email || privateRelay(email)) continue;
+    const unsubscribeUrl = await unsubscribeFor(id);
     const mail = lifecycleEmail('pro_welcome', { now, week: null, unsubscribeUrl });
     if (await sendMail(resendKey, email, 'pro_welcome', mail, unsubscribeUrl)) sent++;
     else await db.from('lifecycle_email_log').delete().eq('user_id', id).eq('kind', 'pro_welcome');
-    await new Promise((r) => setTimeout(r, 550));
+    await wait(550);
   }
   await db.from('ingest_state').upsert({ key: STATE, last_run_at: new Date(now).toISOString() }, { onConflict: 'key' });
   return sent;
 }
 
-/** All five e-mails to the admin who asked, as a new account in their kommun would get them */
-async function preview(req: Request, now: number): Promise<Response> {
-  const resendKey = Deno.env.get('RESEND_API_KEY');
-  if (!resendKey) return json({ error: 'RESEND_API_KEY saknas' }, 503);
+/** The signed-in admin who called, or the answer that says why not */
+async function adminOf(req: Request): Promise<{ id: string; email: string } | Response> {
   const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
   const { data: auth } = await db.auth.getUser(token);
   const user = auth?.user;
   if (!user?.email) return json({ error: 'Inte inloggad' }, 401);
   const { data: role } = await db.from('user_roles').select('role').eq('user_id', user.id).eq('role', 'admin').maybeSingle();
   if (!role) return json({ error: 'Bara för admin' }, 403);
+  return { id: user.id, email: user.email };
+}
 
-  const { data: pref } = await db.from('notification_preferences').select('kommun').eq('user_id', user.id).order('created_at').limit(1).maybeSingle();
-  const kommun = (pref as { kommun?: string } | null)?.kommun || 'Stockholm';
+/** The first kommun an account watches, or null */
+async function firstKommun(userId: string): Promise<string | null> {
+  const { data: pref } = await db.from('notification_preferences').select('kommun').eq('user_id', userId).order('created_at').limit(1).maybeSingle();
+  return (pref as { kommun?: string } | null)?.kommun || null;
+}
+
+/** All five e-mails to the admin who asked, as a new account in their kommun would get them */
+async function preview(req: Request, now: number): Promise<Response> {
+  const resendKey = Deno.env.get('RESEND_API_KEY');
+  if (!resendKey) return json({ error: 'RESEND_API_KEY saknas' }, 503);
+  const user = await adminOf(req);
+  if (user instanceof Response) return user;
+
+  const kommun = (await firstKommun(user.id)) ?? 'Stockholm';
   const week = { ...summarizeKommun(await lastTwoWeeks(now), kommun, now), slug: kommunSlug(kommun) };
-  const unsubscribeUrl = `${FN_URL}?optout=${encodeURIComponent(await optOutToken(user.id, SECRET))}`;
+  const unsubscribeUrl = await unsubscribeFor(user.id);
   const sent: string[] = [];
   for (const kind of ['welcome', 'day3', 'day7', 'comeback', 'pro_welcome'] as const) {
     const mail = lifecycleEmail(kind, { now, week, unsubscribeUrl });
     if (await sendMail(resendKey, user.email, kind, { ...mail, subject: `[Test] ${mail.subject}` }, unsubscribeUrl)) sent.push(kind);
-    await new Promise((r) => setTimeout(r, 550));
+    await wait(550);
   }
   return json({ sent: sent.length, to: user.email, kommun });
+}
+
+// ── The month's reported crimes ──
+
+/** E-mails in one request to Resend, at most 100 */
+const MONTHLY_BATCH = 100;
+/** A call stops starting new batches after this long, well within the function's time limit */
+const MONTHLY_BUDGET_MS = 60_000;
+
+/** The month's numbers: the sums of the month and the month before, and Polisen's published events */
+async function monthData(asked: unknown) {
+  const days = await readAll<DayRow>((f, t) => db.from('reported_crime_month_days').select('month, days').order('month').range(f, t));
+  const uploaded = new Set(days.map((d) => d.month.slice(0, 7)));
+  const month = typeof asked === 'string' && uploaded.has(asked) ? asked : newestWholeMonth(days);
+  if (!month) return null;
+  const previous = previousMonth(month);
+  const sums = await readAll<SumRow>((f, t) => db.from('reported_crime_month_sums').select('month, kommun, category, reports')
+    .in('month', [`${month}-01`, `${previous}-01`]).order('month').order('kommun').order('category').range(f, t));
+  const { from, to } = monthRange(month);
+  const events = await readAll<ArchiveEvent>((f, t) => db.from('police_events_archive').select('area, original_type')
+    .gte('time', from).lt('time', to).order('id').range(f, t));
+  const whole = new Set(days.filter((d) => d.days >= WHOLE_MONTH_DAYS).map((d) => d.month.slice(0, 7)));
+  return { month, sums, events, whole };
+}
+
+/** Each place's facts, worked out once: a kommun, or '' for the whole country */
+function factsOf(data: NonNullable<Awaited<ReturnType<typeof monthData>>>, kommuner: string[]) {
+  const published = publishedPerKommun(data.events, kommuner);
+  const cache = new Map<string, MonthFacts>();
+  return (kommun: string | null): MonthFacts => {
+    const key = kommun ?? '';
+    if (!cache.has(key)) cache.set(key, monthFacts(data.sums, data.month, kommun, published, data.whole));
+    return cache.get(key)!;
+  };
+}
+
+interface Recipient { id: string; email: string; kommun: string | null; pro: boolean }
+
+/** Everyone who should get the month's e-mail and has not yet; and how many already have */
+async function monthlyRecipients(month: string, now: number): Promise<{ todo: Recipient[]; done: number }> {
+  const users: { id: string; email?: string | null; email_confirmed_at?: string | null }[] = [];
+  for (let page = 1; ; page++) {
+    const { data, error } = await db.auth.admin.listUsers({ page, perPage: 1000 });
+    if (error) throw new Error(error.message);
+    users.push(...data.users);
+    if (data.users.length < 1000) break;
+  }
+  const at = new Date(now).toISOString();
+  const [optouts, logs, prefs, pros, apple, invites] = await Promise.all([
+    readAll<{ user_id: string }>((f, t) => db.from('email_optouts').select('user_id').order('user_id').range(f, t)),
+    readAll<{ user_id: string }>((f, t) => db.from('lifecycle_email_log').select('user_id').eq('kind', `monthly:${month}`).order('user_id').range(f, t)),
+    readAll<{ user_id: string; kommun: string }>((f, t) => db.from('notification_preferences').select('user_id, kommun').order('created_at').order('user_id').order('kommun').range(f, t)),
+    readAll<{ user_id: string; pro_until: string | null }>((f, t) => db.from('pro_status').select('user_id, pro_until').order('user_id').range(f, t)),
+    readAll<{ user_id: string | null }>((f, t) => db.from('apple_subscriptions').select('user_id').gt('expires_at', at).order('original_transaction_id').range(f, t)),
+    readAll<{ user_id: string }>((f, t) => db.from('invite_codes').select('user_id').gt('pro_until', at).order('user_id').range(f, t)),
+  ]);
+  const opted = new Set(optouts.map((o) => o.user_id));
+  const sent = new Set(logs.map((l) => l.user_id));
+  const kommunOf = new Map<string, string>();
+  for (const p of prefs) if (!kommunOf.has(p.user_id)) kommunOf.set(p.user_id, p.kommun);
+  const pro = new Set([
+    ...pros.filter((p) => proUntilActive(p.pro_until, now)).map((p) => p.user_id),
+    ...apple.map((a) => a.user_id).filter((id): id is string => !!id),
+    ...invites.map((i) => i.user_id),
+  ]);
+
+  const todo: Recipient[] = [];
+  let done = 0;
+  for (const u of users) {
+    if (!listable(u) || privateRelay(u.email!) || opted.has(u.id)) continue;
+    if (sent.has(u.id)) { done++; continue; }
+    const email = u.email!;
+    todo.push({ id: u.id, email, kommun: kommunOf.get(u.id) ?? null, pro: pro.has(u.id) || FREE_PREMIUM_EMAILS.includes(email.toLowerCase()) });
+  }
+  return { todo, done };
+}
+
+async function monthly(req: Request, body: { month?: unknown; count?: boolean; preview?: boolean; send?: boolean }, now: number): Promise<Response> {
+  const user = await adminOf(req);
+  if (user instanceof Response) return user;
+  const resendKey = Deno.env.get('RESEND_API_KEY');
+  if (!resendKey && !body.count) return json({ error: 'RESEND_API_KEY saknas' }, 503);
+
+  const data = await monthData(body.month);
+  if (!data) return json({ error: 'Ingen hel månad är uppladdad' }, 409);
+  const { month } = data;
+
+  if (body.preview) {
+    const kommun = (await firstKommun(user.id)) ?? 'Stockholm';
+    const facts = factsOf(data, [kommun]);
+    const unsubscribeUrl = await unsubscribeFor(user.id);
+    const versions = [
+      { label: 'Pro', facts: facts(kommun), pro: true },
+      { label: 'Utan Pro', facts: facts(kommun), pro: false },
+      { label: 'Utan kommun', facts: facts(null), pro: false },
+    ];
+    let sent = 0;
+    for (const v of versions) {
+      const mail = monthlyEmail({ now, facts: v.facts, pro: v.pro, unsubscribeUrl });
+      if (await sendMail(resendKey!, user.email, 'monthly', { ...mail, subject: `[Test, ${v.label}] ${mail.subject}` }, unsubscribeUrl)) sent++;
+      await wait(550);
+    }
+    return json({ month, sent, to: user.email, kommun });
+  }
+
+  const { todo, done } = await monthlyRecipients(month, now);
+  const kommuner = [...new Set(todo.map((r) => r.kommun).filter((k): k is string => !!k))];
+  const facts = factsOf(data, kommuner);
+  // A kommun without a single reported crime is a name Polisen's list does not use: the country then
+  const factsFor = (r: Recipient) => (r.kommun && facts(r.kommun).reports > 0 ? facts(r.kommun) : facts(null));
+
+  if (!body.send) {
+    return json({ month, recipients: todo.length, done, pro: todo.filter((r) => r.pro).length, withKommun: todo.filter((r) => r.kommun).length });
+  }
+
+  const kind = `monthly:${month}`;
+  const started = Date.now();
+  let sent = 0;
+  let failed = 0;
+  let taken = 0;
+  for (let i = 0; i < todo.length && Date.now() - started < MONTHLY_BUDGET_MS; i += MONTHLY_BATCH) {
+    const part = todo.slice(i, i + MONTHLY_BATCH);
+    // Claimed first, so two calls at once never send the same e-mail
+    const { data: claimed, error } = await db.from('lifecycle_email_log')
+      .upsert(part.map((r) => ({ user_id: r.id, kind })), { onConflict: 'user_id,kind', ignoreDuplicates: true }).select('user_id');
+    if (error) throw new Error(error.message);
+    const ours = new Set((claimed ?? []).map((c: { user_id: string }) => c.user_id));
+    taken += part.length - ours.size;
+    const batch = part.filter((r) => ours.has(r.id));
+    if (!batch.length) continue;
+
+    const mails = await Promise.all(batch.map(async (r) => {
+      const unsubscribeUrl = await unsubscribeFor(r.id);
+      return { to: r.email, mail: monthlyEmail({ now, facts: factsFor(r), pro: r.pro, unsubscribeUrl }), unsubscribeUrl };
+    }));
+    const results = await sendBatch(resendKey!, 'monthly', mails);
+    const lost = batch.filter((_, j) => !results[j]).map((r) => r.id);
+    sent += batch.length - lost.length;
+    failed += lost.length;
+    // A claim whose e-mail was not taken is given back, for the next call
+    for (const ids of chunks(lost)) await db.from('lifecycle_email_log').delete().eq('kind', kind).in('user_id', ids);
+    // Resend said no to all of them: stop, and let the admin try again later
+    if (lost.length === batch.length) break;
+    await wait(600);
+  }
+  return json({ month, sent, failed, left: Math.max(0, todo.length - sent - taken), done: done + sent + taken });
 }
 
 async function run(now: number) {
@@ -156,7 +351,7 @@ async function run(now: number) {
   if (error) return { sent: 0, proWelcomed, reason: `lifecycle_candidates: ${error.message}` };
   // Apple's private relay addresses only take mail from senders registered with Apple
   const accounts = ((rows ?? []) as { id: string; email: string; created_at: string; last_used: string | null }[])
-    .filter((r) => r.email && !/@privaterelay\.appleid\.com$/i.test(r.email));
+    .filter((r) => r.email && !privateRelay(r.email));
   if (!accounts.length) return { sent: 0, proWelcomed, reason: 'nothing_due' };
   const ids = accounts.map((a) => a.id);
 
@@ -214,7 +409,7 @@ async function run(now: number) {
       failed.push(d.kind);
       await db.from('lifecycle_email_log').delete().eq('user_id', d.id).eq('kind', key);
     }
-    await new Promise((r) => setTimeout(r, 550));
+    await wait(550);
   }
   const byKind = due.reduce<Record<string, number>>((acc, d) => ({ ...acc, [d.kind]: (acc[d.kind] ?? 0) + 1 }), {});
   return { sent, proWelcomed, due: byKind, failed: failed.length };
@@ -236,6 +431,7 @@ Deno.serve(async (req) => {
     if (req.method !== 'POST') return json({ error: 'POST' }, 405);
     const body = await req.clone().json().catch(() => ({}));
     if (body?.preview === true) return await preview(req, Date.now());
+    if (body?.monthly && typeof body.monthly === 'object') return await monthly(req, body.monthly, Date.now());
     return json(await run(Date.now()));
   } catch (e) {
     console.error('[lifecycle-emails]', e);

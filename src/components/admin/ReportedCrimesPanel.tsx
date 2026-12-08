@@ -4,6 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { countDygnslista, countMonthList, isListDate, isMonthList, listDateFromFileName, monthRange, parseDygnslistaSheets, readXlsxSheets, suggestListDate } from '@/lib/reportedCrimes';
 import { reportedRpc as rpc, reportedRpcAll } from '@/lib/reportedCrimeRpc';
+import MonthlyEmailPanel from './MonthlyEmailPanel';
 import ReportedCrimesReport from './ReportedCrimesReport';
 
 interface ListRow { list_date: string; reports: number }
@@ -183,6 +184,7 @@ const ReportedCrimesPanel = () => {
               </div>
             </div>
             <ReportedCrimesReport first={lists[lists.length - 1].list_date} last={lists[0].list_date} />
+            <MonthlyEmailPanel />
             <details className="text-sm">
               <summary className="cursor-pointer text-muted-foreground">Uppladdade dagar</summary>
               <ul className="mt-2 space-y-1">
