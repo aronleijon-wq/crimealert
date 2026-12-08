@@ -45,6 +45,8 @@ const ROWS: { group: string; rows: Row[] }[] = [
   {
     group: 'Pro',
     rows: [
+      { feature: 'Alla anmälda brott per kommun, inte bara Polisens publicerade händelser', free: false, pro: 'Varje månad' },
+      { feature: 'Jämför kommuner och se vad som sticker ut', free: false, pro: true },
       { feature: 'Analys och statistik per kommun', free: false, pro: 'Upp till 60 dagar' },
       { feature: 'Export till PDF och CSV', free: false, pro: true },
       ...(FREE_PLAN_HAS_ADS ? [{ feature: 'Reklam', free: 'Visas', pro: 'Ingen' }] : []),
@@ -81,7 +83,7 @@ const PlanComparison = ({ signedIn, isPremium, trialEligible, billingCycle, onBi
         <p className="ca-eyebrow">Medlemskap</p>
         <h1 id="planer-rubrik" className="ca-display mt-2 text-4xl uppercase text-foreground sm:text-5xl">Gratis eller Pro</h1>
         <p className="mt-2 max-w-lg text-sm leading-relaxed text-[hsl(var(--ca-text-2))]">
-          Det viktigaste är gratis. Pro är för dig som vill se händelser direkt, läsa hela beskrivningen och {FREE_PLAN_HAS_ADS ? 'slippa reklam' : 'följa statistiken'}.
+          Det viktigaste är gratis. Pro är för dig som vill se händelser direkt, läsa hela beskrivningen och {FREE_PLAN_HAS_ADS ? 'slippa reklam' : 'se alla anmälda brott där du bor'}.
         </p>
       </div>
 
