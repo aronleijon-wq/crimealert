@@ -1460,6 +1460,15 @@ export type Database = {
           title: string
         }[]
       }
+      reported_crime_area_crimes: {
+        Args: { _desos: string[]; _from: string; _kommun: string; _to: string }
+        Returns: {
+          category: string
+          crime: string
+          deso: string
+          reports: number
+        }[]
+      }
       reported_crime_areas: {
         Args: { _from: string; _kommun: string; _to: string }
         Returns: {
