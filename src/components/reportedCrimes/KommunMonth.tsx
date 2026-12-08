@@ -1,0 +1,113 @@
+import { useEffect, useMemo, useState } from 'react';
+import { useMonthKommuner } from '@/hooks/useReportedCrimes';
+import { loadAreaNames, summarizeAreas, type AreaNames, type AreaRow } from '@/lib/crimeAreas';
+import { monthLabel, shiftMonth } from '@/lib/monthlyReport';
+import { reportedRpc } from '@/lib/reportedCrimeRpc';
+import {
+  changePercent, compareKommuner, countryTotals, dayRange, groupDetails, isWholeMonth, kommunVsRiket, monthBounds, monthKey, perTenThousand, standout, SWEDEN_POPULATION,
+  type DetailRow, type MonthInfo,
+} from '@/lib/reportedCrimeSummary';
+import { KOMMUN_POPULATION } from '@/data/kommunPopulation';
+import { AreaList, Box, CategoryDetailList, decimal, formatCount, GroupsVsRiket, signed } from './ReportedCrimeParts';
+
+const AREAS_SHOWN = 5;
+
+/** Polisen's own crime codes in the month, fetched when opened */
+const CrimeCodes = ({ kommun, month }: { kommun: string; month: string }) => {
+  const [open, setOpen] = useState(false);
+  const [rows, setRows] = useState<DetailRow[] | null>(null);
+  useEffect(() => {
+    if (!open || rows) return;
+    let live = true;
+    const [from, to] = monthBounds(month);
+    reportedRpc<DetailRow[]>('reported_crime_details', { _kommun: kommun, _from: from, _to: to }).then(({ data }) => live && setRows(data ?? []));
+    return () => { live = false; };
+  }, [open, rows, kommun, month]);
+  return (
+    <details className="mt-5" onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
+      <summary className="cursor-pointer text-sm font-semibold text-primary">Visa Polisens brottskoder</summary>
+      <div className="mt-2">
+        {rows === null ? <div className="h-20 animate-pulse rounded-xl bg-muted" aria-hidden /> : <CategoryDetailList details={groupDetails(rows)} />}
+      </div>
+    </details>
+  );
+};
+
+/** The areas of the municipality with the most reports; only months from Polisen's monthly file have areas */
+const TopAreas = ({ kommun, month }: { kommun: string; month: string }) => {
+  const [rows, setRows] = useState<AreaRow[] | null>(null);
+  const [names, setNames] = useState<AreaNames | null>(null);
+  useEffect(() => {
+    let live = true;
+    setRows(null);
+    const [from, to] = monthBounds(month);
+    reportedRpc<AreaRow[]>('reported_crime_areas', { _kommun: kommun, _from: from, _to: to }).then(({ data }) => live && setRows(data ?? []));
+    return () => { live = false; };
+  }, [kommun, month]);
+  useEffect(() => {
+    if (!rows?.length) return;
+    let live = true;
+    loadAreaNames().then((n) => live && setNames(() => n)).catch(() => undefined);
+    return () => { live = false; };
+  }, [rows]);
+  const areas = useMemo(() => (rows ? summarizeAreas(rows, [], names).slice(0, AREAS_SHOWN) : []), [rows, names]);
+  if (areas.length < 2) return null;
+  return (
+    <div className="mt-5">
+      <h3 className="ca-meta !text-[10px]">Områden med flest anmälningar</h3>
+      <div className="mt-2"><AreaList areas={areas} /></div>
+      <p className="mt-1.5 text-[11px] text-muted-foreground">SCB:s områden. Områden med färre än 5 anmälningar visas inte.</p>
+    </div>
+  );
+};
+
+/**
+ * One municipality in one month, for Pro: its reported crimes, the month before, its rank among
+ * the municipalities, each group against the whole country, its areas and Polisen's crime codes.
+ */
+const KommunMonth = ({ kommun, month, months }: { kommun: string; month: string; months: MonthInfo[] }) => {
+  const { rows, failed } = useMonthKommuner(month, true);
+  const info = months.find((m) => monthKey(m) === month);
+  const previousInfo = months.find((m) => monthKey(m) === shiftMonth(month, -1));
+  const whole = isWholeMonth(info) && isWholeMonth(previousInfo);
+
+  const own = rows?.find((r) => r.kommun === kommun);
+  const groups = useMemo(() => (rows ? kommunVsRiket(rows, kommun) : []), [rows, kommun]);
+  const ranking = useMemo(() => (rows ? compareKommuner(rows, null, whole) : null), [rows, whole]);
+
+  if (failed) return <p className="mt-3 text-sm text-muted-foreground">Siffrorna gick inte att hämta just nu. Försök igen om en stund.</p>;
+  if (!rows) return <div className="mt-3 h-40 animate-pulse rounded-xl bg-muted" aria-hidden />;
+  if (!own || !own.reports) return <p className="mt-3 text-sm text-muted-foreground">Inga anmälda brott i {kommun} i {monthLabel(month)}.</p>;
+
+  const rank = ranking?.ranked.find((r) => r.kommun === kommun);
+  const apart = standout(own, countryTotals(rows));
+  const riketTotal = rows.reduce((n, r) => n + r.reports, 0);
+  return (
+    <div>
+      <div className="mt-3 grid grid-cols-3 gap-2">
+        <Box label="Anmälningar" value={formatCount(own.reports)} note={info && !isWholeMonth(info) ? dayRange(info.first_day, info.last_day) : 'Hela månaden'} />
+        <Box label="Mot månaden innan" value={signed(whole ? changePercent(own.reports, own.previous) : null)} note={whole ? `${formatCount(own.previous)} då` : 'När båda är hela'} />
+        <Box label="Per 10 000 inv." value={decimal(perTenThousand(own.reports, KOMMUN_POPULATION[kommun] ?? 0))} note={`Riket: ${decimal(perTenThousand(riketTotal, SWEDEN_POPULATION))}`} />
+      </div>
+      {rank && ranking && (
+        <p className="mt-2 text-[13px] text-muted-foreground">
+          Plats {rank.rank} av {ranking.ranked.length} kommuner räknat per invånare, där 1 har flest anmälningar.
+        </p>
+      )}
+      {apart && (
+        <p className="mt-3 rounded-xl bg-muted px-3 py-2 text-[13px] leading-snug text-foreground">
+          <span className="font-semibold">Sticker ut:</span> {apart.category.toLowerCase()} är {apart.share} % av brotten i {kommun}, mot {apart.riketShare} % i riket.
+        </p>
+      )}
+      {info && !isWholeMonth(info) && (
+        <p className="mt-1 text-[13px] text-muted-foreground">Månaden är inte komplett: bara anmälningar registrerade {dayRange(info.first_day, info.last_day)}.</p>
+      )}
+      <h3 className="ca-meta mt-5 !text-[10px]">Typ av brott jämfört med riket</h3>
+      <div className="mt-2"><GroupsVsRiket groups={groups} /></div>
+      <TopAreas kommun={kommun} month={month} />
+      <CrimeCodes key={`${kommun}-${month}`} kommun={kommun} month={month} />
+    </div>
+  );
+};
+
+export default KommunMonth;

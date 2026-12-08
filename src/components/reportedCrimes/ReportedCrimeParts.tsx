@@ -1,9 +1,11 @@
 import { Link } from 'react-router-dom';
-import { Check, Lock, Sparkles } from 'lucide-react';
-import { usePremiumInterest } from '@/hooks/usePremiumInterest';
-import { signupUrl } from '@/lib/afterSignIn';
+import { Lock, Zap } from 'lucide-react';
+import { TRIAL_DAYS } from '@/components/account/plans';
+import { useTrialOffer } from '@/hooks/useTrialOffer';
+import type { AreaSummary } from '@/lib/crimeAreas';
+import { canSellPro } from '@/lib/native';
 import { CATEGORY_COLORS } from '@/lib/reportedCrimes';
-import type { CategoryCount, CategoryDetail } from '@/lib/reportedCrimeSummary';
+import type { CategoryCount, CategoryDetail, GroupVsRiket } from '@/lib/reportedCrimeSummary';
 
 const nf = new Intl.NumberFormat('sv-SE');
 export const formatCount = (n: number) => nf.format(n);
@@ -93,35 +95,80 @@ export const Box = ({ label, value, note }: { label: string; value: string; note
   </div>
 );
 
-/** Premium is not sold yet: what it will show here, and "Anmäl intresse" */
-export const PremiumLock = ({ types }: { types: number }) => {
-  const { signedIn, joined, join, busy, error } = usePremiumInterest();
+/** Without Pro: that the municipality's reported crimes exist, with no numbers, and the way to Pro */
+export const ProLock = ({ kommun, updated }: { kommun: string; updated?: string }) => {
+  const offerTrial = useTrialOffer();
   return (
-    <div className="mt-4 rounded-2xl border border-[#bf5af2]/30 bg-[#bf5af2]/[0.06] p-4">
-      <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-[#d8a6ff]">
-        <Lock className="h-3 w-3" aria-hidden /> Premium, kommer snart
+    <div className="mt-3 rounded-2xl border border-primary/30 bg-primary/[0.06] p-4">
+      <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-primary">
+        <Lock className="h-3 w-3" aria-hidden /> Ingår i Pro
       </p>
       <p className="mt-2 text-sm leading-relaxed text-foreground">
-        Se {types > 3 ? `alla ${types} typer av brott` : 'alla typer av brott'}, Polisens egna brottskoder (till exempel inbrott i villa eller i källare) och hur det
-        utvecklas vecka för vecka.
+        Alla brott som anmälts till Polisen i {kommun}, inte bara de händelser Polisen berättar om. Se vilka brott som är vanligast och hur {kommun} står
+        sig mot andra kommuner.
       </p>
+      {updated && <p className="mt-1 text-xs text-muted-foreground">Uppdateras varje månad. Senast med {updated}.</p>}
       <div className="mt-3">
-        {!signedIn ? (
-          <Link to={signupUrl('/prisplan#premium-kommer')} className="inline-flex h-10 items-center rounded-full bg-[#bf5af2] px-4 text-sm font-semibold text-white">
-            Skapa konto och anmäl intresse
+        {canSellPro() ? (
+          <Link to="/prisplan" className="inline-flex h-10 items-center gap-1.5 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground">
+            <Zap className="h-4 w-4" aria-hidden /> {offerTrial ? `Prova Pro gratis i ${TRIAL_DAYS} dagar` : 'Uppgradera till Pro'}
           </Link>
-        ) : joined ? (
-          <p className="inline-flex h-10 items-center gap-2 text-sm font-semibold text-[#30d158]" role="status">
-            <Check className="h-4 w-4" aria-hidden /> Du står på listan. Vi hör av oss när Premium öppnar.
-          </p>
         ) : (
-          <button type="button" onClick={join} disabled={busy || joined === null}
-            className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#bf5af2] px-4 text-sm font-semibold text-white disabled:opacity-60">
-            <Sparkles className="h-4 w-4" aria-hidden /> {busy ? 'Sparar…' : 'Anmäl intresse'}
-          </button>
+          <p className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary"><Zap className="h-4 w-4" aria-hidden /> Ingår i CrimeAlert Pro</p>
         )}
-        {error && <p role="alert" className="mt-2 text-[13px] text-[#ff453a]">{error}</p>}
       </div>
     </div>
   );
 };
+
+/** "25 % mer", "som snittet", or for twice as much or more "3,1 gånger" */
+export function diffText(diff: number): string {
+  if (Math.abs(diff) < 0.1) return 'som snittet';
+  if (diff >= 1) return `${(diff + 1).toLocaleString('sv-SE', { maximumFractionDigits: 1 })} gånger snittet`;
+  return `${Math.round(Math.abs(diff) * 100)} % ${diff > 0 ? 'mer' : 'mindre'}`;
+}
+const diffColor = (diff: number) => (Math.abs(diff) < 0.1 ? 'text-muted-foreground' : diff > 0 ? 'text-[#ff453a]' : 'text-[#30d158]');
+
+/** Each group in a municipality, with its rate against the whole country */
+export const GroupsVsRiket = ({ groups }: { groups: GroupVsRiket[] }) => {
+  const max = groups[0]?.reports || 1;
+  return (
+    <ul className="space-y-3">
+      {groups.map((g) => (
+        <li key={g.category}>
+          <div className="flex items-baseline justify-between gap-3 text-[14px]">
+            <span className="flex min-w-0 items-center gap-2 text-foreground">
+              <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: color(g.category) }} aria-hidden />
+              <span className="truncate">{g.category}</span>
+            </span>
+            <span className="shrink-0 font-mono tabular-nums text-foreground">{formatCount(g.reports)}</span>
+          </div>
+          <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted">
+            <div className="h-full rounded-full" style={{ width: `${(g.reports / max) * 100}%`, background: color(g.category) }} />
+          </div>
+          {g.diff !== null && (
+            <p className="mt-0.5 text-[12px] text-muted-foreground">
+              {decimal(g.perTenK)} per 10 000 inv., riket {decimal(g.riketPerTenK)}: <span className={diffColor(g.diff)}>{diffText(g.diff)}</span>
+            </p>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+};
+
+/** The areas with the most reports, with their commonest group */
+export const AreaList = ({ areas }: { areas: AreaSummary[] }) => (
+  <ol className="space-y-1.5">
+    {areas.map((a, i) => (
+      <li key={a.id} className="flex items-baseline gap-3 text-[14px]">
+        <span className="w-5 shrink-0 text-right font-mono text-[12px] text-muted-foreground">{i + 1}</span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-foreground">{a.name}</span>
+          {a.top && <span className="block text-[12px] text-muted-foreground">Vanligast: {a.top.toLowerCase()}</span>}
+        </span>
+        <span className="shrink-0 font-mono tabular-nums text-foreground">{formatCount(a.total)}</span>
+      </li>
+    ))}
+  </ol>
+);

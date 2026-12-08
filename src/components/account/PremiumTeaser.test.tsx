@@ -17,10 +17,10 @@ const show = () => render(<MemoryRouter><PremiumTeaser /></MemoryRouter>);
 beforeEach(() => { auth.user = null; saved = false; upsert.mockClear(); });
 
 describe('Premium, coming', () => {
-  it('says what Premium adds, the daily lists first, and asks those signed out to make an account', () => {
+  it('says what Premium adds, the address analysis first, and asks those signed out to make an account', () => {
     show();
     expect(screen.getByRole('heading', { name: 'Premium' })).toBeInTheDocument();
-    expect(screen.getAllByRole('listitem')[0]).toHaveTextContent(/dygnslistorna/);
+    expect(screen.getAllByRole('listitem')[0]).toHaveTextContent(/runt din adress/);
     expect(screen.getAllByRole('listitem')).toHaveLength(PREMIUM_FEATURE_TEXTS.length);
     expect(screen.getByRole('link', { name: /Skapa konto och anmäl intresse/ })).toHaveAttribute('href', expect.stringContaining('/auth?mode=signup'));
   });

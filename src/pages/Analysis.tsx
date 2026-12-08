@@ -30,6 +30,7 @@ import { kommunRates, peerRates, perCapita, similarKommuner, textFacts } from '@
 import { neighbourKommuner } from '@/lib/kommunPages';
 import { areaNames } from '@/lib/placeEvents';
 import { AreasCard, CompareCard, FocusChips, InsightsCard, TextFactsCard, WeekHeatmap } from '@/components/analysis/DeepCards';
+import ReportedCrimesDeep from '@/components/reportedCrimes/ReportedCrimesDeep';
 
 /**
  * On the website, above the full analysis: the app's statistics, trends where you live and
@@ -60,7 +61,7 @@ const Overview = () => (
           Djupanalys
           <span className="rounded-full bg-[hsl(var(--ca-red)/0.15)] px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-[hsl(var(--ca-red))]">Pro</span>
         </span>
-        <span className="block text-sm text-muted-foreground">Riskindex, mest aktiva tider, trender och jämförelser per kommun, upp till 60 dagar bakåt.</span>
+        <span className="block text-sm text-muted-foreground">Alla anmälda brott per kommun, månad för månad, och vilka brott som är vanligast var. Dessutom riskindex, mest aktiva tider och trender.</span>
       </span>
       <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
     </Link>
@@ -251,7 +252,7 @@ function latestByDay(list: Incident[], now = new Date()): { day: string; items: 
 const Analysis = ({ deep = false }: { deep?: boolean }) => {
   useSEO(deep ? {
     title: 'Djupanalys — CrimeAlert',
-    description: 'Riskindex, mest aktiva tider, trender och jämförelser per kommun, upp till 60 dagar bakåt.',
+    description: 'Alla anmälda brott per kommun, månad för månad, riskindex, mest aktiva tider, trender och jämförelser per kommun.',
     canonical: 'https://crimealert.se/djupanalys',
   } : {
     title: 'Brottsanalys & statistik — CrimeAlert',
@@ -266,7 +267,11 @@ const Analysis = ({ deep = false }: { deep?: boolean }) => {
 
   const [lastUpdated, setLastUpdated] = useState<Date>(new Date());
   const [timeRange, setTimeRange] = useState<TimeRange>('24h');
-  const [selectedArea, setSelectedArea] = useState<string | null>(null);
+  // A link can name the kommun: /djupanalys?kommun=Lund, from the municipality pages
+  const [selectedArea, setSelectedArea] = useState<string | null>(() => {
+    const wanted = new URLSearchParams(window.location.search).get('kommun');
+    return wanted && SWEDISH_KOMMUNER.includes(wanted) ? wanted : null;
+  });
   // The kommun's event history shows the latest first, the rest on request
   const [showAllHistory, setShowAllHistory] = useState(false);
   useEffect(() => setShowAllHistory(false), [selectedArea, timeRange]);
@@ -510,7 +515,7 @@ const Analysis = ({ deep = false }: { deep?: boolean }) => {
       {!showDeep ? null : !isPremium ?
       <PremiumGate
         title="Riskanalys & Statistik"
-        description="Med Pro ser du trender, mest aktiva tider, riskindex och säkerhetsindex per kommun, upp till 60 dagar bakåt, och kan exportera till PDF och CSV."
+        description="Med Pro ser du alla anmälda brott per kommun, månad för månad, och hur kommunerna skiljer sig åt. Dessutom trender, mest aktiva tider och riskindex upp till 60 dagar bakåt, och export till PDF och CSV."
         free={{ to: '/statistik', label: 'Se brottsutvecklingen i hela Sverige gratis' }} /> :
 
 
@@ -677,6 +682,8 @@ const Analysis = ({ deep = false }: { deep?: boolean }) => {
               </div>
             </div>
           )}
+
+          <ReportedCrimesDeep kommun={areaKommun} onSelectKommun={setSelectedArea} />
 
           <p className={`mx-6 mt-6 text-center text-[12px] leading-snug ${FAINT}`}>
             Källa: Polisens händelser på polisen.se. Inga personuppgifter visas.
