@@ -8,6 +8,7 @@ import ShareButton from '@/components/ShareButton';
 import { REACTION_TYPES } from '@/hooks/useIncidentReactions';
 import type { FeedItem } from '@/lib/feed';
 import { sourceName } from '@/lib/externalEvents';
+import { trackEventView } from '@/lib/monitoring';
 import { formatTimeAgo } from '@/lib/timeAgo';
 import { incidentTypeIcon } from '@/lib/typeIcons';
 import CommentThread from './CommentThread';
@@ -57,6 +58,8 @@ const FeedCard = ({ item, engagement, onToggleReaction, onCommentCount }: FeedCa
   const [expanded, setExpanded] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [showLoginNudge, setShowLoginNudge] = useState(false);
+  // Reading on or opening the comments counts as opening the event (lib/monitoring); news are other sites' articles
+  const countOpen = () => { if (item.kind !== 'news') trackEventView(item.id); };
   const handleCommentCount = useCallback((count: number) => onCommentCount(item.id, count), [item.id, onCommentCount]);
 
   const kind = item.kind === 'police' && item.incidentType
@@ -131,7 +134,7 @@ const FeedCard = ({ item, engagement, onToggleReaction, onCommentCount }: FeedCa
           </p>
         )}
         {isLongBody && (
-          <button type="button" onClick={() => setExpanded((v) => !v)} className="mt-1 text-xs font-medium text-primary hover:underline">
+          <button type="button" onClick={() => { if (!expanded) countOpen(); setExpanded((v) => !v); }} className="mt-1 text-xs font-medium text-primary hover:underline">
             {expanded ? 'Visa mindre' : 'Läs mer'}
           </button>
         )}
@@ -228,7 +231,7 @@ const FeedCard = ({ item, engagement, onToggleReaction, onCommentCount }: FeedCa
           )}
           <button
             type="button"
-            onClick={() => setCommentsOpen((v) => !v)}
+            onClick={() => { if (!commentsOpen) countOpen(); setCommentsOpen((v) => !v); }}
             aria-expanded={commentsOpen}
             aria-label={engagement?.commentCount ? `${engagement.commentCount} kommentarer` : 'Kommentera'}
             className={`ml-auto inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs transition ${

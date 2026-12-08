@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Activity, AlertTriangle, Gauge, Loader2, Share2 } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { supabase } from '@/integrations/supabase/client';
+import { sourceLabel } from '@/lib/monitoring';
 
 interface Summary {
   views_by_day: { day: string; mobile: number | null; desktop: number | null }[];
@@ -23,13 +24,6 @@ const verdict = (name: string, value: number) => {
   const limit = LIMITS[name];
   if (!limit) return 'text-foreground';
   return value <= limit.good ? 'text-[hsl(var(--cr-green))]' : value <= limit.poor ? 'text-[hsl(var(--cr-orange))]' : 'text-destructive';
-};
-
-// Names for the sources monitoring.ts records; any other is the linking site's address
-const SOURCE_NAMES: Record<string, string> = {
-  direkt: 'Direkt (adress, bokmärke, app)', chatgpt: 'ChatGPT', google: 'Google', bing: 'Bing', meta: 'Meta (Facebook, Instagram)',
-  tiktok: 'TikTok', perplexity: 'Perplexity', gemini: 'Gemini', claude: 'Claude', copilot: 'Copilot', duckduckgo: 'DuckDuckGo',
-  reddit: 'Reddit', flashback: 'Flashback', x: 'X', youtube: 'YouTube', linkedin: 'LinkedIn',
 };
 
 const formatVital = (name: string, value: number) => (name === 'CLS' ? value.toFixed(2) : `${(value / 1000).toFixed(2)} s`);
@@ -121,7 +115,7 @@ const HealthPanel = () => {
                   <ul className="mt-3 space-y-1.5 text-sm">
                     {sources.map((s) => (
                       <li key={s.source} className="flex items-center gap-3">
-                        <span className="w-44 shrink-0 truncate text-xs text-muted-foreground" title={s.source}>{SOURCE_NAMES[s.source] ?? s.source}</span>
+                        <span className="w-44 shrink-0 truncate text-xs text-muted-foreground" title={s.source}>{sourceLabel(s.source)}</span>
                         <span className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
                           <span className="block h-full rounded-full bg-primary" style={{ width: `${(s.visits / sources[0].visits) * 100}%` }} />
                         </span>

@@ -1507,6 +1507,14 @@ export type Database = {
         Args: { _device: string; _page: string }
         Returns: undefined
       }
+      top_event_views: {
+        Args: { _days: number; _limit?: number }
+        Returns: Json
+      }
+      track_event_view: {
+        Args: { _incident_id: string; _source: string }
+        Returns: undefined
+      }
       track_visit_source: { Args: { _source: string }; Returns: undefined }
       traffic_sources_summary: { Args: { _days: number }; Returns: Json }
       unblock_report_author: {
