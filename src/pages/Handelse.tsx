@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { ChevronRight, ExternalLink, Lock, Map as MapIcon } from 'lucide-react';
 import Discussion from '@/components/community/Discussion';
@@ -10,9 +10,9 @@ import ShareButton from '@/components/ShareButton';
 import ShareCardButton from '@/components/ShareCardButton';
 import SwedenLocator from '@/components/SwedenLocator';
 import { SWEDISH_KOMMUNER } from '@/data/kommuner';
-import { incidentTypeConfig } from '@/data/mockIncidents';
+import { incidentTypeConfig, type Incident } from '@/data/mockIncidents';
 import { useIsPremium } from '@/hooks/useIsPremium';
-import { usePoliceEvents } from '@/hooks/usePoliceEvents';
+import { fetchPoliceEvent, usePoliceEvents } from '@/hooks/usePoliceEvents';
 import { useTrafikverketEvents } from '@/hooks/useTrafikverketEvents';
 import { useSEO } from '@/hooks/useSEO';
 import { cleanPoliceTitle } from '@/lib/feed';
@@ -40,9 +40,20 @@ const Handelse = () => {
   // Trafikverket's disruptions (ids "tv-…") open here too, from the same live list as the map
   const isTraffic = id.startsWith('tv-');
   const { incidents: traffic, loading: trafficLoading } = useTrafikverketEvents();
-  const loading = isTraffic ? trafficLoading : policeLoading;
   const { isPremium } = useIsPremium();
-  const incident = useMemo(() => (isTraffic ? traffic : incidents).find((i) => i.id === id) ?? null, [isTraffic, traffic, incidents, id]);
+  const listed = useMemo(() => (isTraffic ? traffic : incidents).find((i) => i.id === id) ?? null, [isTraffic, traffic, incidents, id]);
+  // Opened from a notification the event is new: fetched on its own at once, not after the whole list
+  const [single, setSingle] = useState<{ id: string; incident: Incident | null } | null>(null);
+  useEffect(() => {
+    if (isTraffic || listed || !id) return;
+    let live = true;
+    fetchPoliceEvent(id).catch(() => null).then((found) => { if (live) setSingle({ id, incident: found }); });
+    return () => { live = false; };
+  }, [id, isTraffic, listed]);
+  const incident = listed ?? (single?.id === id ? single.incident : null);
+  // Waiting, until the event is here or neither the list nor the single fetch has it
+  const singlePending = !isTraffic && !listed && single?.id !== id;
+  const loading = !incident && ((isTraffic ? trafficLoading : policeLoading) || singlePending);
   const kommun = incident ? watchedKommunFor(incident.area, SWEDISH_KOMMUNER) : null;
   const title = incident ? cleanPoliceTitle(incident.title) : '';
   // The kommun at a glance under the event (components/community/KommunGlance)

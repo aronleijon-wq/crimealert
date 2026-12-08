@@ -1733,6 +1733,48 @@ async function persistBackfilledSummaryDescriptions(summaryScrapeResults: Map<st
   }
 }
 
+const isSummaryText = (incident: PoliceIncident) =>
+  `${incident.originalType || incident.original_type || ''} ${incident.title || ''}`.toLowerCase().includes('sammanfattning');
+
+/**
+ * What a viewer may see of these events: without Pro, 15 minutes late and the description cut
+ * (none signed out, the night summaries whole); each marker spread from its place, never in the sea
+ * (_shared/seaMask), only in the answer, as the archive keeps the place itself.
+ */
+function forViewer(incidents: PoliceIncident[], isPremium: boolean, signedIn: boolean): PoliceIncident[] {
+  let result = incidents;
+  if (!isPremium) {
+    const delayCutoff = Date.now() - DELAY_MS;
+    result = incidents
+      .filter((i) => {
+        const t = new Date(i.time).getTime();
+        return !isNaN(t) && t <= delayCutoff;
+      })
+      .map((i) => {
+        if (!signedIn) return i.description ? { ...i, description: '', descriptionLocked: true } : i;
+        if (isSummaryText(i)) return { ...i, description: i.description || '' };
+        const preview = descriptionPreview(i.description);
+        return { ...i, description: preview.text, descriptionTruncated: preview.truncated };
+      });
+  }
+  return result.map((i) =>
+    i.lat != null && i.lng != null ? { ...i, ...markerPoint(i.id, i.lat, i.lng, nearbyPlaces(i)), spread: true } : i);
+}
+
+/** One event from the archive by id, or null */
+async function oneArchivedIncident(id: string): Promise<PoliceIncident | null> {
+  const cached = [...(cachedIncidents ?? []), ...(cachedArchive ?? [])].find((i) => i.id === id);
+  if (cached) return cached;
+  const { data, error } = await supabase.from('police_events_archive').select('*').eq('id', id).maybeSingle();
+  if (error || !data) return null;
+  const r = data as ArchiveRow;
+  return {
+    id: r.id, type: r.type, title: r.title, description: r.description, lat: r.lat, lng: r.lng,
+    area: r.area, time: r.time, status: r.status, risk: r.risk, source: r.source,
+    originalType: r.original_type, url: r.url, location_precision: r.location_precision,
+  };
+}
+
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
@@ -1747,6 +1789,17 @@ serve(async (req) => {
 
     const url = new URL(req.url);
     const location = url.searchParams.get('location') || '';
+
+    // One event by id, for its page (pages/Handelse) opened from a notification: read straight from
+    // the archive, so it shows at once instead of after the whole list. The same rules as the list.
+    const oneId = url.searchParams.get('id');
+    if (oneId) {
+      const one = await oneArchivedIncident(oneId);
+      const shown = one ? forViewer([one], isPremium, signedIn) : [];
+      return new Response(JSON.stringify({ success: true, data: shown, premium: isPremium }), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
 
     // Use cached incidents if still fresh (avoids re-scraping polisen.se for every user)
     let freshIncidents: PoliceIncident[];
@@ -1871,32 +1924,7 @@ serve(async (req) => {
     // An event whose text names a place is shown in that place
     allIncidents = placeAllByText(allIncidents);
 
-    // Apply premium filtering per-user
-    let resultIncidents = allIncidents;
-    if (!isPremium) {
-      const delayCutoff = Date.now() - DELAY_MS;
-      resultIncidents = allIncidents
-        .filter((i) => {
-          try {
-            const t = new Date(i.time).getTime();
-            return !isNaN(t) && t <= delayCutoff;
-          } catch { return false; }
-        })
-        // The night summaries whole; of other events about the first half, the rest with Pro
-        .map((i) => {
-          // Signed out: the title, place and time, the text with a free account
-          if (!signedIn) return i.description ? { ...i, description: '', descriptionLocked: true } : i;
-          if (isSummaryIncident(i)) return { ...i, description: i.description || '' };
-          const preview = descriptionPreview(i.description);
-          return { ...i, description: preview.text, descriptionTruncated: preview.truncated };
-        });
-      console.log(`Premium filter applied: ${resultIncidents.length} incidents after 15min delay`);
-    }
-
-    // Each marker's position on the map: spread from its place, never in the sea (_shared/seaMask).
-    // Only in the answer; the archive keeps the place itself.
-    resultIncidents = resultIncidents.map((i) =>
-      i.lat != null && i.lng != null ? { ...i, ...markerPoint(i.id, i.lat, i.lng, nearbyPlaces(i)), spread: true } : i);
+    const resultIncidents = forViewer(allIncidents, isPremium, signedIn);
 
     return new Response(JSON.stringify({ success: true, data: resultIncidents, premium: isPremium, fetchedAt: await polisenFetchedAt(), stale }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },

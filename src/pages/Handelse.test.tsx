@@ -10,11 +10,14 @@ const event = (id: string, area: string, h: number, extra: Partial<Incident> = {
   url: '/aktuellt/handelser/2026/oktober/3/brand-malmo/', ...extra,
 });
 
-const state = { incidents: [] as Incident[], traffic: [] as Incident[], loading: false, isPremium: false };
+const state = { incidents: [] as Incident[], traffic: [] as Incident[], loading: false, isPremium: false, single: null as Incident | null };
 vi.mock('@/integrations/supabase/client', () => ({ supabase: {} }));
 vi.mock('@/components/Header', () => ({ default: () => null }));
 vi.mock('@/hooks/useSEO', () => ({ useSEO: () => {} }));
-vi.mock('@/hooks/usePoliceEvents', () => ({ usePoliceEvents: () => ({ incidents: state.incidents, loading: state.loading }) }));
+vi.mock('@/hooks/usePoliceEvents', () => ({
+  usePoliceEvents: () => ({ incidents: state.incidents, loading: state.loading }),
+  fetchPoliceEvent: vi.fn(async () => state.single),
+}));
 vi.mock('@/hooks/useTrafikverketEvents', () => ({ useTrafikverketEvents: () => ({ incidents: state.traffic ?? [], loading: false }) }));
 vi.mock('@/hooks/useIsPremium', () => ({ useIsPremium: () => ({ isPremium: state.isPremium, isLoggedIn: false }) }));
 
@@ -27,10 +30,16 @@ const renderAt = (path: string) =>
   );
 
 beforeEach(() => {
-  Object.assign(state, { incidents: [event('e1', 'Malmö', 1), event('e2', 'Malmö', 3, { type: 'police', title: '03 oktober 08.00, Rån, Malmö' }), event('e3', 'Lund', 2)], loading: false, isPremium: false });
+  Object.assign(state, { incidents: [event('e1', 'Malmö', 1), event('e2', 'Malmö', 3, { type: 'police', title: '03 oktober 08.00, Rån, Malmö' }), event('e3', 'Lund', 2)], loading: false, isPremium: false, single: null });
 });
 
 describe('event page', () => {
+  it('shows an event from a notification at once, before the whole list has loaded', async () => {
+    Object.assign(state, { incidents: [], loading: true, single: event('new1', 'Stockholm', 0, { title: '08 december 20.16, Misshandel, grov, Stockholm' }) });
+    renderAt('/handelse/new1');
+    expect(await screen.findByRole('heading', { level: 1, name: /Misshandel, grov, Stockholm/ })).toBeInTheDocument();
+  });
+
   it('opens a Trafikverket disruption too, with its link and without the police parts', () => {
     state.traffic = [event('tv-SE_STA_TRISSID_1_123', 'Väg 686 vid Norrfjärden', 1, {
       type: 'trafikverket', title: 'Väg 686 — Vägen avstängd', description: 'Väg 686 vid Norrfjärden, i båda riktningar.',
@@ -94,9 +103,9 @@ describe('event page', () => {
     expect(screen.getByRole('link', { name: /Polisen.se/ })).toHaveAttribute('href', 'https://polisen.se/aktuellt/handelser/2026/oktober/3/brand-malmo/');
   });
 
-  it('explains when the event is not in the data', () => {
+  it('explains when the event is not in the data, once the single fetch found nothing either', async () => {
     renderAt('/handelse/gammal');
-    expect(screen.getByText('Händelsen visas inte')).toBeInTheDocument();
+    expect(await screen.findByText('Händelsen visas inte')).toBeInTheDocument();
     expect(screen.getByText(/utan Pro syns Polisens händelser efter 15 minuter/)).toBeInTheDocument();
   });
 });
