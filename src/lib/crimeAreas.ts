@@ -61,7 +61,14 @@ export interface AreaGroup {
   standing: 'vanligare' | 'ovanligare' | null;
 }
 
-export interface AreaProfile { id: string; name: string; total: number; groups: AreaGroup[] }
+export interface AreaProfile {
+  id: string;
+  name: string;
+  total: number;
+  groups: AreaGroup[];
+  /** The DeSO areas it is made of, for fetching Polisen's headings there */
+  desos: string[];
+}
 
 /** At |z| ≥ 3 chance alone gives a difference like this about once in 400 tries */
 const SURE = 3;
@@ -76,12 +83,16 @@ const APART = 1.25;
 export function areaProfile(rows: AreaRow[], id: string, areaNames?: AreaNames | null): AreaProfile | null {
   const here = new Map<string, number>();
   const rest = new Map<string, number>();
+  const desos = new Set<string>();
   let name: string | null = null;
   for (const r of rows) {
     if (!isDeso(r.deso)) continue;
     const named = areaNames?.(r.deso);
     const inArea = (named?.id ?? r.deso) === id;
-    if (inArea) name ??= named?.name ?? `${r.deso}, ${areaKind(r.deso)}`;
+    if (inArea) {
+      name ??= named?.name ?? `${r.deso}, ${areaKind(r.deso)}`;
+      desos.add(r.deso);
+    }
     const into = inArea ? here : rest;
     into.set(r.category, (into.get(r.category) ?? 0) + r.reports);
   }
@@ -99,7 +110,7 @@ export function areaProfile(rows: AreaRow[], id: string, areaNames?: AreaNames |
       return { category, reports, share: percent(reports, total), restShare: percent(other, restTotal), standing };
     })
     .sort((a, b) => Number(a.category === 'Övrigt') - Number(b.category === 'Övrigt') || b.reports - a.reports || a.category.localeCompare(b.category, 'sv'));
-  return { id, name, total, groups };
+  return { id, name, total, groups, desos: [...desos].sort() };
 }
 
 /** The areas ranked by reports in the focused groups (all groups when focus is empty), the largest first */

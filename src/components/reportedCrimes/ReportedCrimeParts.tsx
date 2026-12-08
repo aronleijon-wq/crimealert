@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowDownRight, ArrowUpRight, ChevronDown, Lock, Zap } from 'lucide-react';
 import { TRIAL_DAYS } from '@/components/account/plans';
@@ -6,7 +6,8 @@ import { useTrialOffer } from '@/hooks/useTrialOffer';
 import type { AreaGroup, AreaProfile, AreaSummary } from '@/lib/crimeAreas';
 import { canSellPro } from '@/lib/native';
 import { CATEGORY_COLORS } from '@/lib/reportedCrimes';
-import { UNCLEAR, type CategoryCount, type CategoryDetail, type CrimeHeading, type GroupVsRiket } from '@/lib/reportedCrimeSummary';
+import { allHeadings, monthBounds, UNCLEAR, type CategoryCount, type CategoryDetail, type CrimeHeading, type GroupVsRiket } from '@/lib/reportedCrimeSummary';
+import { reportedRpcAll } from '@/lib/reportedCrimeRpc';
 import { groupWord, type Insight } from '@/lib/reportedInsights';
 
 const nf = new Intl.NumberFormat('sv-SE');
@@ -256,8 +257,58 @@ export const AreaList = ({ areas, detail }: { areas: AreaSummary[]; detail?: (ar
 
 const list = (groups: AreaGroup[]) => groups.map((g) => groupWord(g.category)).join(', ');
 
-/** What is reported in one area, group by group, against the rest of the municipality */
-export const AreaDetail = ({ area, kommun }: { area: AreaProfile; kommun: string }) => {
+interface AreaCrimeRow { deso: string; category: string; crime: string; reports: number }
+
+/** Polisen's headings in one area, fetched the first time they are opened */
+const AreaHeadings = ({ area, kommun, month }: { area: AreaProfile; kommun: string; month: string }) => {
+  const [open, setOpen] = useState(false);
+  const [rows, setRows] = useState<AreaCrimeRow[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [all, setAll] = useState(false);
+  useEffect(() => {
+    if (!open || rows || failed) return;
+    let live = true;
+    const [from, to] = monthBounds(month);
+    reportedRpcAll<AreaCrimeRow>('reported_crime_area_crimes', { _kommun: kommun, _desos: area.desos, _from: from, _to: to }, ['deso', 'category', 'crime'])
+      .then(({ data, error }) => { if (!live) return; if (error || !data) setFailed(true); else setRows(data); });
+    return () => { live = false; };
+  }, [open, rows, failed, area.desos, kommun, month]);
+  const headings = rows ? allHeadings(rows) : null;
+  const shown = headings && (all ? headings : headings.slice(0, HEADINGS_SHOWN));
+  return (
+    <div className="mt-3 border-t border-border pt-2.5">
+      <button type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)} className="flex w-full items-center justify-between gap-3 text-left text-[14px] font-semibold text-[#0a84ff] active:opacity-60">
+        Visa brottsrubriker i {area.name}
+        <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden />
+      </button>
+      {open && (failed ? <p className="mt-2 text-[13px] text-muted-foreground">Rubrikerna gick inte att hämta just nu.</p>
+        : !shown ? <div className="mt-2 h-16 animate-pulse rounded-xl bg-muted" aria-hidden />
+        : !shown.length || shown.every((h) => h.crime === UNCLEAR) ? <p className="mt-2 text-[13px] text-muted-foreground">Otydligt. Polisens lista säger inte vad det är för brott.</p>
+        : (
+          <>
+            <p className="mt-2 text-[12px] text-muted-foreground">Så här står brotten i Polisens lista:</p>
+            <ul className="mt-1.5 space-y-1">
+              {shown.map((h) => (
+                <li key={h.crime} className="flex items-baseline gap-2 text-[13px] leading-snug">
+                  <span className="h-2 w-2 shrink-0 self-center rounded-full" style={{ background: color(h.category) }} aria-hidden />
+                  <span className={`flex-1 ${h.crime === UNCLEAR ? 'italic text-muted-foreground' : 'text-foreground'}`}>{h.crime}</span>
+                  <span className="font-mono tabular-nums text-foreground">{formatCount(h.reports)}</span>
+                </li>
+              ))}
+            </ul>
+            {headings!.length > HEADINGS_SHOWN && (
+              <button type="button" onClick={() => setAll((v) => !v)} className="mt-2 text-[13px] font-semibold text-[#0a84ff] active:opacity-60">
+                {all ? 'Visa färre' : `Visa alla ${headings!.length} rubriker`}
+              </button>
+            )}
+          </>
+        ))}
+    </div>
+  );
+};
+
+/** What is reported in one area, group by group, against the rest of the municipality, and Polisen's headings there */
+export const AreaDetail = ({ area, kommun, month }: { area: AreaProfile; kommun: string; month: string }) => {
   const top = area.groups.find((g) => g.category !== 'Övrigt');
   const more = area.groups.filter((g) => g.standing === 'vanligare');
   const less = area.groups.filter((g) => g.standing === 'ovanligare');
@@ -297,6 +348,7 @@ export const AreaDetail = ({ area, kommun }: { area: AreaProfile; kommun: string
         ))}
       </ul>
       {area.total < 30 && <p className="mt-2.5 text-[12px] text-muted-foreground">Få anmälningar. En enda händelse kan ändra bilden.</p>}
+      <AreaHeadings key={`${area.id}-${month}`} area={area} kommun={kommun} month={month} />
     </div>
   );
 };
