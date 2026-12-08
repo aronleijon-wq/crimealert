@@ -4,37 +4,38 @@ import { loadAreaNames, summarizeAreas, type AreaNames, type AreaRow } from '@/l
 import { monthLabel } from '@/lib/monthlyReport';
 import { AREA_ORDER, DETAIL_ORDER, reportedRpcAll } from '@/lib/reportedCrimeRpc';
 import {
-  baseCount, baselineFor, changeOver, compareKommuner, countryTotals, dayRange, daysInMonth, groupDetails, isWholeMonth, kommunVsRiket, monthBounds, monthKey, perTenThousand, standout,
+  baseCount, baselineFor, changeOver, compareKommuner, countryTotals, dayRange, daysInMonth, headingsByGroup, isWholeMonth, kommunVsRiket, monthBounds, monthKey, perTenThousand, standout,
   SWEDEN_POPULATION, type DetailRow, type MonthInfo,
 } from '@/lib/reportedCrimeSummary';
 import { kommunConclusions } from '@/lib/reportedConclusions';
 import { kommunInsights } from '@/lib/reportedInsights';
 import { VerdictBox } from './ConclusionsView';
 import { KOMMUN_POPULATION } from '@/data/kommunPopulation';
-import { AreaList, Box, CategoryDetailList, decimal, formatCount, GroupsVsRiket, InsightCard, signed } from './ReportedCrimeParts';
+import { AreaList, Box, decimal, formatCount, GroupsVsRiket, InsightCard, signed, type GroupHeadings } from './ReportedCrimeParts';
 
 const AREAS_SHOWN = 5;
 
-/** Polisen's own crime codes in the month, fetched when opened */
-const CrimeCodes = ({ kommun, month }: { kommun: string; month: string }) => {
-  const [open, setOpen] = useState(false);
+/** Polisen's headings in the month, group by group, fetched the first time a group is opened */
+function useHeadings(kommun: string, month: string): GroupHeadings {
+  const [wanted, setWanted] = useState(false);
   const [rows, setRows] = useState<DetailRow[] | null>(null);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
-    if (!open || rows) return;
+    setRows(null);
+    setFailed(false);
+    if (!wanted) return;
     let live = true;
     const [from, to] = monthBounds(month);
-    reportedRpcAll<DetailRow>('reported_crime_details', { _kommun: kommun, _from: from, _to: to }, DETAIL_ORDER).then(({ data }) => live && setRows(data ?? []));
+    reportedRpcAll<DetailRow>('reported_crime_details', { _kommun: kommun, _from: from, _to: to }, DETAIL_ORDER).then(({ data, error }) => {
+      if (!live) return;
+      if (error || !data) setFailed(true);
+      else setRows(data);
+    });
     return () => { live = false; };
-  }, [open, rows, kommun, month]);
-  return (
-    <details className="mt-5" onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
-      <summary className="cursor-pointer text-sm font-semibold text-primary">Visa Polisens brottskoder</summary>
-      <div className="mt-2">
-        {rows === null ? <div className="h-20 animate-pulse rounded-xl bg-muted" aria-hidden /> : <CategoryDetailList details={groupDetails(rows)} />}
-      </div>
-    </details>
-  );
-};
+  }, [wanted, kommun, month]);
+  const byGroup = useMemo(() => (rows ? headingsByGroup(rows) : null), [rows]);
+  return useMemo(() => ({ onOpen: () => setWanted(true), byGroup, failed }), [byGroup, failed]);
+}
 
 /** The areas of the municipality with the most reports; only months from Polisen's monthly file have areas */
 const TopAreas = ({ kommun, month }: { kommun: string; month: string }) => {
@@ -66,7 +67,7 @@ const TopAreas = ({ kommun, month }: { kommun: string; month: string }) => {
 
 /**
  * One municipality in one month, for Pro: its reported crimes, the month before, its rank among
- * the municipalities, each group against the whole country, its areas and Polisen's crime codes.
+ * the municipalities, each group against the whole country (opened, Polisen's headings in it) and its areas.
  */
 const KommunMonth = ({ kommun, month, months }: { kommun: string; month: string; months: MonthInfo[] }) => {
   const { rows, failed } = useMonthKommuner(month, true);
@@ -79,6 +80,7 @@ const KommunMonth = ({ kommun, month, months }: { kommun: string; month: string;
   // The changes: what stands out against the country is in the verdict and under Upptäckter
   const changes = useMemo(() => (rows ? kommunInsights(rows, kommun, month, base).filter((i) => i.group === 'förändring') : []), [rows, kommun, month, base]);
   const verdict = useMemo(() => (rows ? kommunConclusions(rows, kommun, month, info, base)?.verdict ?? null : null), [rows, kommun, month, info, base]);
+  const headings = useHeadings(kommun, month);
 
   if (failed) return <p className="mt-3 text-sm text-muted-foreground">Siffrorna gick inte att hämta just nu. Försök igen om en stund.</p>;
   if (!rows) return <div className="mt-3 h-40 animate-pulse rounded-xl bg-muted" aria-hidden />;
@@ -124,9 +126,9 @@ const KommunMonth = ({ kommun, month, months }: { kommun: string; month: string;
         </>
       )}
       <h3 className="ca-meta mt-5 !text-[10px]">Typ av brott jämfört med riket</h3>
-      <div className="mt-2"><GroupsVsRiket groups={groups} /></div>
+      <p className="mt-1 text-[12px] text-muted-foreground">Tryck på en grupp för att se vilka brott den innehåller.</p>
+      <div className="mt-2"><GroupsVsRiket groups={groups} headings={headings} /></div>
       <TopAreas kommun={kommun} month={month} />
-      <CrimeCodes key={`${kommun}-${month}`} kommun={kommun} month={month} />
     </div>
   );
 };

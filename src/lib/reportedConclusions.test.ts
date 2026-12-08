@@ -63,7 +63,7 @@ describe('Slutsatser for a municipality', () => {
     const c = kommunConclusions(sweden(), 'Nacka', '2026-11', november, null)!;
     expect(c.verdict).toMatchObject({ tone: 'neutral', title: 'Ungefär som snittet i Sverige' });
     expect(c.verdict!.text).toMatch(/varken lugnare eller oroligare/);
-    expect(c.points).toContain('Inget slags brott skiljer sig tydligt från riket.');
+    expect(c.points.some((p) => p.startsWith('Det som sticker ut mest'))).toBe(false);
   });
 
   it('does not call a small place busier on a few reports', () => {

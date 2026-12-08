@@ -158,7 +158,6 @@ export function kommunConclusions(rows: KommunMonthRow[], kommun: string, month:
     points.push(`Det som sticker ut mest är ${groupWord(high.g)}: ${formatTimes(high.ratio!)} gånger riket per invånare.${POLICE_FOUND.has(high.g) ? ' Det upptäcks oftast när Polisen själv letar, så det visar också hur mycket Polisen arbetar där.' : ''}`);
   }
   if (low) points.push(`Ovanligast jämfört med riket är ${groupWord(low.g)}: ${formatTimes(low.ratio!)} gånger riket per invånare.`);
-  if (!high && !low) points.push('Inget slags brott skiljer sig tydligt från riket.');
 
   const fraud = own.categories.Bedrägeri ?? 0;
   if (percent(fraud, own.reports) >= 15) {

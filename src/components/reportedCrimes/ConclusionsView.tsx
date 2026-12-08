@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Shield, ShieldAlert, ShieldCheck } from 'lucide-react';
 import type { Conclusions, Tone, Verdict } from '@/lib/reportedConclusions';
 import { Box } from './ReportedCrimeParts';
@@ -22,8 +23,8 @@ export const VerdictBox = ({ verdict, className = '' }: { verdict: Verdict; clas
   );
 };
 
-/** The verdict, the key numbers, what follows from them and what they do not say */
-const ConclusionsView = ({ conclusions }: { conclusions: Conclusions }) => {
+/** The verdict, the key numbers, what follows from them, anything more (children) and last what they do not say */
+const ConclusionsView = ({ conclusions, children }: { conclusions: Conclusions; children?: ReactNode }) => {
   const { verdict, facts, points, caveats } = conclusions;
   return (
     <div>
@@ -38,7 +39,8 @@ const ConclusionsView = ({ conclusions }: { conclusions: Conclusions }) => {
           </li>
         ))}
       </ul>
-      <div className="mt-4 space-y-1">
+      {children}
+      <div className="mt-6 space-y-1">
         {caveats.map((c) => <p key={c} className="text-[12px] leading-snug text-muted-foreground">{c}</p>)}
       </div>
     </div>
