@@ -6,14 +6,15 @@ const download = vi.fn();
 vi.mock('@/integrations/supabase/client', () => ({ supabase: { rpc: (...a: unknown[]) => rpc(...a) } }));
 vi.mock('@/lib/reportedCrimeRpc', async (original) => ({ ...(await original<object>()), downloadText: (...a: unknown[]) => download(...a) }));
 
+import { rpcAnswer } from '@/test/rpcAnswer';
 import ReportedCrimesReport from './ReportedCrimesReport';
 
 describe('ReportedCrimesReport', () => {
   it('builds a report for one municipality and period and downloads it as CSV', async () => {
-    rpc.mockResolvedValue({ data: [
+    rpc.mockImplementation(() => rpcAnswer({ data: [
       { list_date: '2026-11-24', category: 'Inbrott', crime: 'Inbrottsstöld, fullbordat, i villa/radhus', reports: 7 },
       { list_date: '2026-11-25', category: 'Stöld', crime: 'Stöld, utan inbrott, annan stöld', reports: 3 },
-    ], error: null });
+    ], error: null }));
     render(<ReportedCrimesReport first="2026-11-23" last="2026-11-30" />);
     const button = screen.getByRole('button', { name: /Visa rapport/ });
     expect(button).toBeDisabled();

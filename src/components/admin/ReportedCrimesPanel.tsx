@@ -3,7 +3,7 @@ import { FileSpreadsheet, Loader2, Upload } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { countDygnslista, countMonthList, isListDate, isMonthList, listDateFromFileName, monthRange, parseDygnslistaSheets, readXlsxSheets, suggestListDate } from '@/lib/reportedCrimes';
-import { reportedRpc as rpc } from '@/lib/reportedCrimeRpc';
+import { reportedRpc as rpc, reportedRpcAll } from '@/lib/reportedCrimeRpc';
 import ReportedCrimesReport from './ReportedCrimesReport';
 
 interface ListRow { list_date: string; reports: number }
@@ -31,12 +31,13 @@ const ReportedCrimesPanel = () => {
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
-    const { data, error } = await rpc<ListRow[]>('reported_crime_lists');
+    const { data, error } = await reportedRpcAll<ListRow>('reported_crime_lists', {}, ['-list_date']);
     if (error) { setStatus('Kör migreringen för dygnslistorna först.'); setLists([]); return; }
     const rows = data ?? [];
     setLists(rows);
     if (!rows.length) { setStats([]); return; }
-    const { data: s } = await rpc<StatRow[]>('reported_crime_stats', { _from: rows[rows.length - 1].list_date, _to: rows[0].list_date });
+    // One row per municipality and group: several thousand for a month, so fetched in pages
+    const { data: s } = await reportedRpcAll<StatRow>('reported_crime_stats', { _from: rows[rows.length - 1].list_date, _to: rows[0].list_date }, ['kommun', 'category']);
     setStats(s ?? []);
   }, []);
   useEffect(() => { void load(); }, [load]);

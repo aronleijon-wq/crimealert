@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Download, FileText, Loader2 } from 'lucide-react';
 import { KOMMUN_POPULATION } from '@/data/kommunPopulation';
-import { downloadText, reportedRpc } from '@/lib/reportedCrimeRpc';
+import { AREA_ORDER, DETAIL_ORDER, downloadText, reportedRpcAll } from '@/lib/reportedCrimeRpc';
 import { detailsCsv, groupDetails, perTenThousand, weeklyTotals, type DetailRow } from '@/lib/reportedCrimeSummary';
 import { CategoryDetailList, formatCount, WeekTrend } from '@/components/reportedCrimes/ReportedCrimeParts';
 import { ALL_GROUPS, buildReportHtml, PURPOSES, type PurposeId } from '@/lib/reportPurpose';
@@ -46,9 +46,9 @@ const ReportedCrimesReport = ({ first, last }: { first: string; last: string }) 
     const prevTo = shiftDay(from, -1);
     const prevFrom = shiftDay(prevTo, -daysBetween(from, to));
     const [now, before, inAreas, named] = await Promise.all([
-      reportedRpc<DetailRow[]>('reported_crime_details', { _kommun: kommun, _from: from, _to: to }),
-      prevFrom >= first ? reportedRpc<DetailRow[]>('reported_crime_details', { _kommun: kommun, _from: prevFrom, _to: prevTo }) : Promise.resolve(null),
-      reportedRpc<AreaRow[]>('reported_crime_areas', { _kommun: kommun, _from: from, _to: to }),
+      reportedRpcAll<DetailRow>('reported_crime_details', { _kommun: kommun, _from: from, _to: to }, DETAIL_ORDER),
+      prevFrom >= first ? reportedRpcAll<DetailRow>('reported_crime_details', { _kommun: kommun, _from: prevFrom, _to: prevTo }, DETAIL_ORDER) : Promise.resolve(null),
+      reportedRpcAll<AreaRow>('reported_crime_areas', { _kommun: kommun, _from: from, _to: to }, AREA_ORDER),
       loadAreaNames().catch(() => null),
     ]);
     setBusy(false);

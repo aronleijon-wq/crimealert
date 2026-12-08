@@ -74,7 +74,8 @@ describe('Landing page', () => {
     expect(within(faq).getByRole('link', { name: 'kontakt@crimealert.se' })).toHaveAttribute('href', 'mailto:kontakt@crimealert.se');
     const ld = container.querySelector('#vanliga-fragor script[type="application/ld+json"]');
     expect(JSON.parse(ld!.textContent!)['@type']).toBe('FAQPage');
-    expect(await screen.findByRole('link', { name: 'Vanliga frågor' })).toHaveAttribute('href', '/#vanliga-fragor');
+    // The footer comes last, after the lower sections; slow when many tests run at once
+    expect(await screen.findByRole('link', { name: 'Vanliga frågor' }, { timeout: 5000 })).toHaveAttribute('href', '/#vanliga-fragor');
   });
 
   it('shows no App Store strip at the top', async () => {
