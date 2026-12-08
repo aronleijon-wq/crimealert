@@ -3,6 +3,8 @@
 // raise, and buildReportHtml makes a page to print or save as PDF (admin, ReportedCrimesReport).
 import { summarizeAreas, type AreaNames, type AreaRow } from './crimeAreas';
 import { concentration, delaysFor, lateShare, policeFound, risingAreas, type DelayRow } from './reportInsights';
+import { compareKommun, standOut, type StatRow } from './kommunCompare';
+import { eventKinds, eventsIn, eventTiming, notableEvents, WEEKDAYS, type EventRow } from './policeTiming';
 import { changePercent, groupDetails, perTenThousand, shortDay, weeklyTotals, type DetailRow } from './reportedCrimeSummary';
 
 export type PurposeId = 'kommun' | 'fastighet' | 'sakerhet' | 'fritt';
@@ -51,6 +53,10 @@ export interface ReportInput {
   areaNames?: AreaNames | null;
   /** How late the period's crimes were reported, per crime code (monthly file only) */
   delays?: DelayRow[] | null;
+  /** Every kommun's reports per group for the period (reported_crime_stats), to compare with */
+  stats?: StatRow[] | null;
+  /** Polisen's published events in the kommun for the period (report_events) */
+  events?: EventRow[] | null;
   made?: string;
 }
 
@@ -151,6 +157,23 @@ function weekChart(rows: DetailRow[], from: string, to: string): string {
   return `<h2>Vecka för vecka</h2><p class="sub">Anmälda brott per vecka, efter dagen anmälan registrerades.${partial ? ' Ljusa staplar är veckor som bara delvis ligger i perioden.' : ''}</p><svg viewBox="0 0 ${w} ${h}" width="100%">${bars}</svg>`;
 }
 
+const dec = (n: number) => n.toLocaleString('sv-SE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+/** "över" or "under" with how much, against Sverige's rate */
+const compareWord = (index: number | null) =>
+  index === null ? 'jämfört med' : index >= 1.05 ? `${Math.round((index - 1) * 100)} procent över` : index <= 0.95 ? `${Math.round((1 - index) * 100)} procent under` : 'ungefär som';
+
+/** Events per hour of the day, 24 columns */
+function hourChart(hours: number[]): string {
+  const w = 680, h = 120, bottom = 18, top = 8;
+  const max = Math.max(1, ...hours);
+  const step = w / 24, bw = step - 4;
+  const bars = hours.map((n, i) => {
+    const ht = Math.max(((h - top - bottom) * n) / max, n ? 2 : 0);
+    return `<rect x="${i * step + 2}" y="${h - bottom - ht}" width="${bw}" height="${ht}" rx="2" fill="${i >= 22 || i < 6 ? '#1b1f24' : '#257de0'}"/>${i % 3 === 0 ? `<text x="${i * step + step / 2}" y="${h - 4}" text-anchor="middle" class="ax">${String(i).padStart(2, '0')}</text>` : ''}`;
+  }).join('');
+  return `<p class="sub" style="margin-top:10px">Händelser per timme. Mörka staplar är natt.</p><svg viewBox="0 0 ${w} ${h}" width="100%">${bars}</svg>`;
+}
+
 /** The whole report as a page to print or save as PDF */
 export function buildReportHtml(input: ReportInput): string {
   const purpose = purposeById(input.purpose);
@@ -181,6 +204,14 @@ export function buildReportHtml(input: ReportInput): string {
   const found = policeFound(input.rows);
   const foundShare = total ? Math.round((found / total) * 100) : 0;
   const list = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} och ${xs[xs.length - 1]}`);
+  const compared = input.stats?.length ? compareKommun(input.stats, input.kommun, focus.filter((g) => g !== 'Övrigt')) : null;
+  const odd = compared ? standOut(compared) : { above: [], below: [] };
+  const events = input.events?.length ? eventsIn(input.kommun, input.events) : [];
+  const timing = eventTiming(events);
+  const notable = notableEvents(events);
+  const kinds = eventKinds(events);
+  const hh = (h: number) => String(h % 24).padStart(2, '0');
+  const times = (x: number | null) => (x === null ? '–' : `${x.toLocaleString('sv-SE')} ×`);
   const inFocusWord = areaFocus.length ? 'brotten i fokus' : 'brotten';
 
   // What the new data says goes first among the points: where to act, what rises, what is found late
@@ -190,6 +221,8 @@ export function buildReportHtml(input: ReportInput): string {
       ...(gathered ? [`${gathered.share} procent av ${inFocusWord} skedde i ${gathered.top} av kommunens ${gathered.areas} områden, främst ${list(gathered.names)}. Insatser där når en stor del av problemet.`] : []),
       ...rising.slice(0, 2).map((a) => `${a.name} ökade från ${fmt(a.before)} till ${fmt(a.now)} brott i fokus mot perioden innan.`),
       ...advice.slice(0, 2).map((d) => `${d.share} procent av ${lower(d.label)} anmäldes mer än en vecka efter brottet. ${d.advice}`),
+      ...odd.above.slice(0, 3).map((g) => `${g.category}: ${g.index!.toLocaleString('sv-SE')} gånger så många anmälningar per invånare som i riket.`),
+      ...(timing && input.purpose === 'sakerhet' ? [`Polisens händelser i ${input.kommun} skedde oftast mellan kl ${hh(timing.busiest.from)} och ${hh(timing.busiest.from + 6)} (${timing.busiest.share} procent). Lägg ronder och bevakning där.`] : []),
     );
   }
 
@@ -197,6 +230,7 @@ export function buildReportHtml(input: ReportInput): string {
     `${fmt(total)} brott anmäldes i ${input.kommun} under perioden${per10k !== null ? `, ${per10k.toLocaleString('sv-SE')} per 10 000 invånare` : ''}.`,
     totalChange !== null ? (Math.abs(totalChange) < 5 ? 'Det är ungefär lika många som perioden innan.' : `Det är ${Math.abs(totalChange)} procent ${totalChange > 0 ? 'fler' : 'färre'} än perioden innan.`) : '',
     focusTotal ? `${fmt(focusTotal)} av dem hör till de typer rapporten fokuserar på. Störst var ${list(top3.map((g) => lower(g.category)))}.` : '',
+    compared ? `Räknat per invånare ligger ${input.kommun} på plats ${compared.rank} av ${compared.ranked} kommuner, där plats 1 har flest anmälda brott. Det är ${compareWord(compared.total.index)} riket.` : '',
     gathered ? `${gathered.share} procent av ${inFocusWord} skedde i de ${gathered.top} mest drabbade av ${gathered.areas} områden.` : '',
     input.purpose !== 'fastighet' && foundShare >= 5 ? `${fmt(found)} brott (${foundShare} procent) är sådana som oftast upptäcks av Polisen själv, som narkotika, rattfylleri och vapenbrott. De ökar när Polisen arbetar mer och säger mindre om tryggheten.` : '',
   ].filter(Boolean);
@@ -258,7 +292,7 @@ export function buildReportHtml(input: ReportInput): string {
 <p class="lead">${esc(lead)}</p>
 <div class="tiles">
   <div class="tile"><div class="n">${fmt(total)}</div><div class="t">anmälda brott</div></div>
-  <div class="tile"><div class="n">${per10k !== null ? per10k.toLocaleString('sv-SE') : '–'}</div><div class="t">per 10 000 invånare</div></div>
+  <div class="tile"><div class="n">${per10k !== null ? per10k.toLocaleString('sv-SE') : '–'}</div><div class="t">per 10 000 invånare${compared ? `, plats ${compared.rank} av ${compared.ranked} (1 = flest)` : ''}</div></div>
   ${input.previous || late === null
     ? `<div class="tile"><div class="n">${totalChange !== null ? signed(totalChange) : '–'}</div><div class="t">mot perioden innan</div></div>`
     : `<div class="tile"><div class="n">${late} %</div><div class="t">anmäldes mer än en vecka efter brottet</div></div>`}
@@ -268,7 +302,16 @@ export function buildReportHtml(input: ReportInput): string {
 ${points.length ? `<h2>${esc(purpose.pointsTitle)}</h2><div class="box"><ul>${points.map((p) => `<li>${esc(p)}</li>`).join('')}</ul></div>` : ''}
 <div class="block"><h2>I fokus</h2><p class="sub">Antal anmälda brott${input.previous ? ', jämfört med perioden innan' : ''}.</p>
 <table>${groupHead}${focused.map(groupRow).join('')}</table></div>
+${compared ? `<div class="block"><h2>Jämfört med andra</h2><p class="sub">Anmälda brott per 10 000 invånare under perioden. Liknande kommuner är de tre närmast i folkmängd: ${esc(list(compared.similar))}.${compared.lan ? ` Länet är ${esc(compared.lan)} utom ${esc(input.kommun)}.` : ''}</p>
+<table><tr><th>Typ</th><th>${esc(input.kommun)}</th><th>Liknande</th>${compared.lan ? '<th>Länet</th>' : ''}<th>Riket</th><th>Mot riket</th></tr>${[compared.total, ...compared.groups].map((g) => `<tr><td>${g.category === null ? '<b>Alla brott</b>' : esc(g.category)}</td><td class="me">${dec(g.here)}</td><td>${g.similar === null ? '–' : dec(g.similar)}</td>${compared.lan ? `<td>${g.lan === null ? '–' : dec(g.lan)}</td>` : ''}<td>${dec(g.riket)}</td><td>${g.reports >= 20 ? times(g.index) : '–'}</td></tr>`).join('')}</table>
+${odd.above.length || odd.below.length ? `<p class="note">${odd.above.length ? `Klart högre än riket: ${esc(list(odd.above.map((g) => `${lower(g.category!)} (${times(g.index)})`)))}. ` : ''}${odd.below.length ? `Klart lägre: ${esc(list(odd.below.map((g) => `${lower(g.category!)} (${times(g.index)})`)))}.` : ''} "Mot riket" visas bara med minst 20 anmälningar.</p>` : ''}</div>` : ''}
 <div class="block">${weekChart(input.rows, input.from, input.to)}</div>
+${events.length ? `<div class="block"><h2>Polisens händelser</h2><p class="sub">Ett urval som Polisen skriver om på polisen.se, ofta med klockslag. De räknas inte ihop med de anmälda brotten ovan.</p>
+<div class="box"><p>${fmt(events.length)} händelser i ${esc(input.kommun)} under perioden. Vanligast var ${esc(list(kinds.slice(0, 3).map((k) => `${lower(k.category)} (${fmt(k.count)})`)))}.</p>
+${timing ? `<p>Flest skedde mellan kl ${hh(timing.busiest.from)} och ${hh(timing.busiest.from + 6)} (${timing.busiest.share} procent). ${timing.night} procent skedde på natten (22 till 06) och ${timing.weekend} procent på helger. Flest på ${WEEKDAYS[timing.busiestWeekday]}.</p>` : ''}</div>
+${timing ? hourChart(timing.hours) : ''}</div>` : ''}
+${notable.length ? `<div class="block"><h2>Allvarliga händelser</h2><p class="sub">Skottlossningar, explosioner, mord, rån och liknande som Polisen rapporterade, de senaste först.</p>
+<table>${notable.map((e) => `<tr><td class="l" style="width:22%">${esc(shortDay(e.happened))}${e.has_time ? ` kl ${esc(e.happened.slice(11, 16))}` : ''}</td><td class="l">${esc(e.title.replace(/^\d{1,2} [a-zåäö]+ \d{1,2}[.:]\d{2},\s*/i, ''))}</td></tr>`).join('')}</table></div>` : ''}
 <h2>Vanligaste brotten i fokus</h2><div class="cols">${crimeRows || '<p class="note">Inga anmälda brott i de här typerna.</p>'}</div>
 ${areas.length ? `<div class="block"><h2>Var brotten sker</h2><p class="sub">${gathered ? `${gathered.share} procent av ${esc(inFocusWord)} skedde i de ${gathered.top} mest drabbade av kommunens ${gathered.areas} områden. ` : ''}Här är de ${areas.length} områdena med flest. Områdena är SCB:s statistikområden (RegSO), ungefär stadsdelar eller delar av orter. Områden med färre än 5 brott visas inte.</p>
 <table><tr><th>Område</th><th></th><th>${areaFocus.length ? 'I fokus' : 'Brott'}</th><th>Alla brott</th><th class="l">Vanligast</th></tr>${areaRows}</table></div>` : ''}

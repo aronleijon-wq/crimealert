@@ -8,6 +8,8 @@ import { ALL_GROUPS, buildReportHtml, PURPOSES, type PurposeId } from '@/lib/rep
 import { loadAreaNames, summarizeAreas, type AreaNames, type AreaRow } from '@/lib/crimeAreas';
 import { monthOptions, previousPeriod } from '@/lib/reportPeriods';
 import type { DelayRow } from '@/lib/reportInsights';
+import type { StatRow } from '@/lib/kommunCompare';
+import type { EventRow } from '@/lib/policeTiming';
 
 const KOMMUNER = Object.keys(KOMMUN_POPULATION).sort((a, b) => a.localeCompare(b, 'sv'));
 const shiftDay = (day: string, days: number) => {
@@ -30,6 +32,8 @@ const ReportedCrimesReport = ({ first, last }: { first: string; last: string }) 
   const [areas, setAreas] = useState<AreaRow[] | null>(null);
   const [previousAreas, setPreviousAreas] = useState<AreaRow[] | null>(null);
   const [delays, setDelays] = useState<DelayRow[] | null>(null);
+  const [stats, setStats] = useState<StatRow[] | null>(null);
+  const [events, setEvents] = useState<EventRow[] | null>(null);
   const [areaNames, setAreaNames] = useState<AreaNames | null>(null);
   const [purpose, setPurpose] = useState<PurposeId>('kommun');
   const [receiver, setReceiver] = useState('');
@@ -49,7 +53,7 @@ const ReportedCrimesReport = ({ first, last }: { first: string; last: string }) 
     // The month before for a whole month, else as many days just before, when the lists reach that far
     const prev = previousPeriod(from, to);
     const hasPrev = prev.from >= first;
-    const [now, before, inAreas, beforeAreas, late, named] = await Promise.all([
+    const [now, before, inAreas, beforeAreas, late, named, all, published] = await Promise.all([
       // Each can pass the 1 000 rows of one answer in a large municipality, so fetched in pages
       reportedRpcAll<DetailRow>('reported_crime_details', { _kommun: kommun, _from: from, _to: to }, DETAIL_ORDER),
       hasPrev ? reportedRpcAll<DetailRow>('reported_crime_details', { _kommun: kommun, _from: prev.from, _to: prev.to }, DETAIL_ORDER) : Promise.resolve(null),
@@ -57,6 +61,9 @@ const ReportedCrimesReport = ({ first, last }: { first: string; last: string }) 
       hasPrev ? reportedRpcAll<AreaRow>('reported_crime_areas', { _kommun: kommun, _from: prev.from, _to: prev.to }, AREA_ORDER) : Promise.resolve(null),
       reportedRpcAll<DelayRow>('reported_crime_delays', { _kommun: kommun, _from: from, _to: to }, ['category', 'crime']),
       loadAreaNames().catch(() => null),
+      // Every kommun, to compare with; and Polisen's published events, for when in the day things happen
+      reportedRpcAll<StatRow>('reported_crime_stats', { _from: from, _to: to }, ['kommun', 'category']),
+      reportedRpcAll<EventRow>('report_events', { _kommun: kommun, _from: from, _to: to }, ['happened', 'title', 'area']),
     ]);
     setBusy(false);
     if (now.error) { setError(`Rapporten gick inte att hämta: ${now.error.message}`); return; }
@@ -66,6 +73,8 @@ const ReportedCrimesReport = ({ first, last }: { first: string; last: string }) 
     setAreas(inAreas.error ? null : inAreas.data ?? []);
     setPreviousAreas(beforeAreas && !beforeAreas.error ? beforeAreas.data ?? [] : null);
     setDelays(late.error ? null : late.data ?? []);
+    setStats(all.error ? null : all.data ?? []);
+    setEvents(published.error ? null : published.data ?? []);
     setAreaNames(() => named);
     setShownFor(kommun);
     setShownPeriod({ from, to });
@@ -81,7 +90,7 @@ const ReportedCrimesReport = ({ first, last }: { first: string; last: string }) 
     if (!rows) return;
     const html = buildReportHtml({
       purpose, kommun: shownFor, population: KOMMUN_POPULATION[shownFor] ?? 0, from: shownPeriod.from, to: shownPeriod.to,
-      rows, previous, areas, previousAreas, delays, areaNames, receiver, ownPurpose, ownGroups, made: new Date().toLocaleDateString('sv-SE'),
+      rows, previous, areas, previousAreas, delays, stats, events, areaNames, receiver, ownPurpose, ownGroups, made: new Date().toLocaleDateString('sv-SE'),
     });
     const page = window.open('', '_blank');
     if (!page) { setError('Webbläsaren stoppade det nya fönstret. Tillåt popup-fönster för crimealert.se.'); return; }
