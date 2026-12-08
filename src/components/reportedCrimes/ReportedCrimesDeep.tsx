@@ -6,10 +6,11 @@ import {
   baselineFor, changeOver, countryTotals, dayRange, isWholeMonth, monthKey, perTenThousand, SWEDEN_POPULATION,
   type Baseline, type KommunMonthRow, type MonthInfo,
 } from '@/lib/reportedCrimeSummary';
-import { similarKommuner } from '@/lib/deepCompare';
+import { countryConclusions, kommunConclusions } from '@/lib/reportedConclusions';
 import { findInsights, kommunInsights, kommunProfile, type Insight } from '@/lib/reportedInsights';
 import CompareKommuner from './CompareKommuner';
 import KommunMap from './KommunMap';
+import ConclusionsView from './ConclusionsView';
 import KommunMonth from './KommunMonth';
 import KommunProfileView from './KommunProfileView';
 import KommunRanking from './KommunRanking';
@@ -108,10 +109,14 @@ const ReportedCrimesDeep = ({ kommun, onSelectKommun }: { kommun: string | null;
     () => (rows && month ? (kommun ? kommunInsights(rows, kommun, month, base) : findInsights(rows, month, base)) : []),
     [rows, month, base, kommun],
   );
-  const profile = useMemo(() => (rows && kommun ? kommunProfile(rows, kommun, similarKommuner) : null), [rows, kommun]);
+  const profile = useMemo(() => (rows && kommun ? kommunProfile(rows, kommun) : null), [rows, kommun]);
+  const info = months?.find((m) => monthKey(m) === month);
+  const conclusions = useMemo(
+    () => (rows && month ? (kommun ? kommunConclusions(rows, kommun, month, info, base) : countryConclusions(rows, month, info, base)) : null),
+    [rows, month, info, base, kommun],
+  );
 
-  if (!months?.length || !month) return null;
-  const info = months.find((m) => monthKey(m) === month) as MonthInfo;
+  if (!months?.length || !month || !info) return null;
   const partial = isWholeMonth(info) ? undefined : `Månaden är inte komplett: anmälningar registrerade ${dayRange(info.first_day, info.last_day)}.`;
   const pickKommun = (k: string) => onSelectKommun(k);
 
@@ -172,14 +177,19 @@ const ReportedCrimesDeep = ({ kommun, onSelectKommun }: { kommun: string | null;
           </div>
         ))}
 
+        {tab === 'upptackter' && (
+          <Card title={`Slutsatser · ${kommun ?? 'Hela Sverige'} · ${monthLabel(month)}`} footer={partial ? `${partial} ${SOURCE}` : SOURCE}>
+            {failed ? <Failed /> : conclusions ? <ConclusionsView conclusions={conclusions} /> : rows ? <p className={`text-[15px] ${MUTED}`}>Inga anmälda brott i {kommun} i {monthLabel(month)}.</p> : <Loading />}
+          </Card>
+        )}
         {tab === 'upptackter' && profile && kommun && (
-          <Card title={`${kommun} mot resten av Sverige · ${monthLabel(month)}`} footer={partial ? `${partial} ${SOURCE}` : SOURCE}>
+          <Card title={`Brott för brott · ${kommun}`} footer="Per invånare jämfört med hela Sverige. Tydligt betyder att skillnaden är för stor för att vara slump.">
             <KommunProfileView profile={profile} kommun={kommun} />
           </Card>
         )}
-        {tab === 'upptackter' && (
-          <Card title={`Upptäckter · ${kommun ?? 'Hela Sverige'} · ${monthLabel(month)}`} footer="Säkerhet hög: slumpen ger nästan aldrig en så stor skillnad. Medel: tydlig, men en liten del kan vara slump. Förändringar räknas per dag.">
-            {failed ? <Failed /> : rows ? <Discoveries insights={insights} base={base} kommun={kommun} /> : <Loading />}
+        {tab === 'upptackter' && (!kommun || insights.some((i) => i.group === 'förändring')) && (
+          <Card title={kommun ? `Förändringar · ${kommun}` : `Upptäckter · Hela Sverige · ${monthLabel(month)}`} footer="Säkerhet hög: slumpen ger nästan aldrig en så stor skillnad. Medel: tydlig, men en liten del kan vara slump. Förändringar räknas per dag.">
+            {failed ? <Failed /> : rows ? <Discoveries insights={kommun ? insights.filter((i) => i.group === 'förändring') : insights} base={base} kommun={kommun} /> : <Loading />}
           </Card>
         )}
 

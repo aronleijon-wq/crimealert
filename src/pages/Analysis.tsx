@@ -675,15 +675,16 @@ const Analysis = ({ deep = false }: { deep?: boolean }) => {
                     )}
                   </Card>
                 )}
-
-                <div className="mx-4 mt-6">
-                  <ExportData liveIncidents={liveIncidents} selectedArea={selectedArea} />
-                </div>
               </div>
             </div>
           )}
 
           <ReportedCrimesDeep kommun={areaKommun} onSelectKommun={setSelectedArea} />
+
+          {/* Last on the page, closed, so it does not get in the way */}
+          <div className="mx-4 mt-6">
+            <ExportData liveIncidents={liveIncidents} selectedArea={selectedArea} />
+          </div>
 
           <p className={`mx-6 mt-6 text-center text-[12px] leading-snug ${FAINT}`}>
             Källa: Polisens händelser på polisen.se. Inga personuppgifter visas.

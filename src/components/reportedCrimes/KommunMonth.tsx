@@ -7,7 +7,9 @@ import {
   baseCount, baselineFor, changeOver, compareKommuner, countryTotals, dayRange, daysInMonth, groupDetails, isWholeMonth, kommunVsRiket, monthBounds, monthKey, perTenThousand, standout,
   SWEDEN_POPULATION, type DetailRow, type MonthInfo,
 } from '@/lib/reportedCrimeSummary';
+import { kommunConclusions } from '@/lib/reportedConclusions';
 import { kommunInsights } from '@/lib/reportedInsights';
+import { VerdictBox } from './ConclusionsView';
 import { KOMMUN_POPULATION } from '@/data/kommunPopulation';
 import { AreaList, Box, CategoryDetailList, decimal, formatCount, GroupsVsRiket, InsightCard, signed } from './ReportedCrimeParts';
 
@@ -74,7 +76,9 @@ const KommunMonth = ({ kommun, month, months }: { kommun: string; month: string;
   const own = rows?.find((r) => r.kommun === kommun);
   const groups = useMemo(() => (rows ? kommunVsRiket(rows, kommun) : []), [rows, kommun]);
   const ranking = useMemo(() => (rows ? compareKommuner(rows, null, base) : null), [rows, base]);
-  const insights = useMemo(() => (rows ? kommunInsights(rows, kommun, month, base) : []), [rows, kommun, month, base]);
+  // The changes: what stands out against the country is in the verdict and under Upptäckter
+  const changes = useMemo(() => (rows ? kommunInsights(rows, kommun, month, base).filter((i) => i.group === 'förändring') : []), [rows, kommun, month, base]);
+  const verdict = useMemo(() => (rows ? kommunConclusions(rows, kommun, month, info, base)?.verdict ?? null : null), [rows, kommun, month, info, base]);
 
   if (failed) return <p className="mt-3 text-sm text-muted-foreground">Siffrorna gick inte att hämta just nu. Försök igen om en stund.</p>;
   if (!rows) return <div className="mt-3 h-40 animate-pulse rounded-xl bg-muted" aria-hidden />;
@@ -85,6 +89,7 @@ const KommunMonth = ({ kommun, month, months }: { kommun: string; month: string;
   const riketTotal = rows.reduce((n, r) => n + r.reports, 0);
   return (
     <div>
+      {verdict && <VerdictBox verdict={verdict} className="mt-3" />}
       <div className="mt-3 grid grid-cols-3 gap-2">
         <Box label="Anmälningar" value={formatCount(own.reports)} note={info && !isWholeMonth(info) ? dayRange(info.first_day, info.last_day) : 'Hela månaden'} />
         <Box
@@ -112,10 +117,10 @@ const KommunMonth = ({ kommun, month, months }: { kommun: string; month: string;
       {info && !isWholeMonth(info) && (
         <p className="mt-1 text-[13px] text-muted-foreground">Månaden är inte komplett: bara anmälningar registrerade {dayRange(info.first_day, info.last_day)}.</p>
       )}
-      {insights.length > 0 && (
+      {changes.length > 0 && (
         <>
-          <h3 className="ca-meta mt-5 !text-[10px]">Upptäckter i {kommun}</h3>
-          <ul className="mt-2 space-y-2">{insights.map((i) => <InsightCard key={i.id} insight={i} />)}</ul>
+          <h3 className="ca-meta mt-5 !text-[10px]">Förändringar i {kommun}</h3>
+          <ul className="mt-2 space-y-2">{changes.map((i) => <InsightCard key={i.id} insight={i} />)}</ul>
         </>
       )}
       <h3 className="ca-meta mt-5 !text-[10px]">Typ av brott jämfört med riket</h3>

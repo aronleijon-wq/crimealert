@@ -122,6 +122,8 @@ describe('All reported crimes, for Pro', () => {
     expect(await screen.findByText('5 204')).toBeInTheDocument();
     expect(screen.getByText('Hela Sverige · november 2026')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: 'Upptäckter' }));
+    expect(screen.getByText('Slutsatser · Hela Sverige · november 2026')).toBeInTheDocument();
+    expect(screen.getByText('Välj en kommun överst för att se om den är lugnare eller oroligare än snittet.')).toBeInTheDocument();
     expect(screen.getByText(/Uträknat ur Polisens siffror, inte gissat/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: 'Trender' }));
     await vi.waitFor(() => expect(rpc).toHaveBeenCalledWith('reported_crime_series', { _kommun: null, _from: '2021-12-01', _to: '2026-11-30' }));
@@ -136,10 +138,11 @@ describe('All reported crimes, for Pro', () => {
     expect(screen.queryByText('5 204')).toBeNull();
 
     fireEvent.click(screen.getByRole('tab', { name: 'Upptäckter' }));
-    expect(screen.getByText('Upptäckter · Lund · november 2026')).toBeInTheDocument();
-    // Lund against the rest of Sweden, group by group
-    expect(screen.getByText('Lund mot resten av Sverige · november 2026')).toBeInTheDocument();
-    expect(screen.getByText(/Lund har.*anmälda brott per 10.000 invånare/)).toBeInTheDocument();
+    // What the month says about living in Lund, then crime by crime, then what changed
+    expect(screen.getByText('Slutsatser · Lund · november 2026')).toBeInTheDocument();
+    expect(screen.getByText(/^Lund har fler anmälda vardagsbrott per invånare än Sverige i stort/)).toBeInTheDocument();
+    expect(screen.getByText('Brott för brott · Lund')).toBeInTheDocument();
+    expect(screen.getByText('Förändringar · Lund')).toBeInTheDocument();
     expect(screen.queryByText('I hela landet')).toBeNull();
 
     fireEvent.click(screen.getByRole('tab', { name: 'Trender' }));

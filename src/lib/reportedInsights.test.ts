@@ -120,21 +120,15 @@ describe('Upptäckter in the reported crimes', () => {
 });
 
 describe('one kommun against the country', () => {
-  const peers = () => ['Lund', 'Gotland'];
-
-  it('finds what is clearly more common, with its place and the peers', () => {
-    const p = kommunProfile(rows, 'Åre', peers)!;
+  it('finds what is clearly more common', () => {
+    const p = kommunProfile(rows, 'Åre')!;
     const theft = p.groups.find((g) => g.category === 'Stöld')!;
     expect(theft.standing).toBe('högre');
-    expect(theft.rank).toBe(1);
-    expect(theft.ranked).toBe(5);
-    // Gotland has no row, so only Lund is a peer
-    expect(p.peers).toEqual(['Lund']);
-    expect(theft.peersPerTenK).toBeCloseTo((560 / 131_590) * 100_000 / 10, 0);
+    expect(p.groups[0].category).toBe('Stöld');
     // No fraud in Åre, but too few expected there to call it clearly less
     expect(p.groups.find((g) => g.category === 'Bedrägeri')!.standing).toBe('som riket');
     expect(p.groups.some((g) => g.category === 'Övrigt')).toBe(false);
-    expect(kommunProfile(rows, 'Gotland', peers)).toBeNull();
+    expect(kommunProfile(rows, 'Gotland')).toBeNull();
   });
 
   it('finds what is clearly less common', () => {
@@ -142,9 +136,8 @@ describe('one kommun against the country', () => {
       row('Stockholm', { Stöld: 100, Våld: 2000 }, {}),
       row('Göteborg', { Stöld: 60000, Våld: 1200 }, {}),
     ];
-    const p = kommunProfile(big, 'Stockholm', () => [])!;
+    const p = kommunProfile(big, 'Stockholm')!;
     expect(p.groups.find((g) => g.category === 'Stöld')!.standing).toBe('lägre');
     expect(p.groups.find((g) => g.category === 'Våld')!.standing).toBe('högre');
-    expect(p.all.peersPerTenK).toBeNull();
   });
 });
