@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import ErrorBoundary from '@/components/ErrorBoundary';
-import { pagePattern, visitSource } from './monitoring';
+import { eventViewSource, pagePattern, sourceLabel, visitSource } from './monitoring';
 
 describe('pagePattern', () => {
   it('names pages, not the people or events on them', () => {
@@ -64,5 +64,20 @@ describe('visit sources', () => {
     expect(pagePattern('/kommun/malmo/2026-09')).toBe('/kommun/:slug/:month');
     expect(pagePattern('/guider/skydda-hemmet-mot-inbrott')).toBe('/guider/:slug');
     expect(pagePattern('/kommun/malmo')).toBe('/kommun/:slug');
+  });
+});
+
+describe('event view sources', () => {
+  it('names where the visit came from, and the site itself when a page of it led here', () => {
+    expect(eventViewSource('https://crimealert.se/handelse/612345', 'https://l.facebook.com/')).toBe('meta');
+    expect(eventViewSource('https://crimealert.se/handelse/612345', '')).toBe('direkt');
+    expect(eventViewSource('https://crimealert.se/karta', '', true)).toBe('app');
+    expect(eventViewSource('https://crimealert.se/handelse/612345', 'https://crimealert.se/flode')).toBe('sajten');
+  });
+
+  it('reads the sources in Swedish for admins', () => {
+    expect(sourceLabel('sajten')).toBe('Från sajten');
+    expect(sourceLabel('app')).toBe('Appen');
+    expect(sourceLabel('nyhetsbrev')).toBe('nyhetsbrev');
   });
 });

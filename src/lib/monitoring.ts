@@ -153,6 +153,38 @@ function trackVisitSource() {
   if (source) void rpc('track_visit_source', { _source: source });
 }
 
+// The sources as admins read them (components/admin: HealthPanel, EventViewsPanel)
+const SOURCE_NAMES: Record<string, string> = {
+  direkt: 'Direkt (adress, bokmärke)', app: 'Appen', sajten: 'Från sajten', chatgpt: 'ChatGPT', google: 'Google', bing: 'Bing',
+  meta: 'Meta (Facebook, Instagram)', tiktok: 'TikTok', perplexity: 'Perplexity', gemini: 'Gemini', claude: 'Claude',
+  copilot: 'Copilot', duckduckgo: 'DuckDuckGo', reddit: 'Reddit', flashback: 'Flashback', x: 'X', youtube: 'YouTube', linkedin: 'LinkedIn',
+};
+export const sourceLabel = (source: string) => SOURCE_NAMES[source] ?? source;
+
+/**
+ * Where the visit that opens an event came from, for the event counts: the same names as
+ * visitSource, "app" in the iPhone app, and "sajten" when a page of the site itself led here
+ * (a link opened in a new tab).
+ */
+export function eventViewSource(href: string, referrer: string, inApp = false): string {
+  return visitSource(href, referrer, inApp) ?? 'sajten';
+}
+
+// The address and referrer the visit started with: the site changes the address as people move on
+const landing = typeof window !== 'undefined' ? { href: window.location.href, referrer: document.referrer } : null;
+const viewedEvents = new Set<string>();
+
+/**
+ * Counts that someone opened an event (on the map, in the list, its page or in the feed), once per
+ * event and page load, so clicking it back and forth counts once. Admins see the most opened.
+ */
+export function trackEventView(incidentId: string | null | undefined) {
+  if (!ENABLED || !landing || !incidentId || viewedEvents.has(incidentId) || navigator.webdriver) return;
+  viewedEvents.add(incidentId);
+  const source = eventViewSource(landing.href, landing.referrer, /CrimeAlertApp/.test(navigator.userAgent));
+  void rpc('track_event_view', { _incident_id: incidentId, _source: source });
+}
+
 /** Starts listening for errors and measuring the page load. */
 export function startMonitoring() {
   if (!ENABLED) return;

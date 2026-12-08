@@ -21,6 +21,7 @@ import { kommunPath, kommunStats } from '@/lib/kommunPages';
 import { eventPath, eventUrl } from '@/lib/share';
 import { cardTime, drawEventCard } from '@/lib/shareCard';
 import { formatTimeAgo } from '@/lib/timeAgo';
+import { trackEventView } from '@/lib/monitoring';
 import { illustrationFocus, illustrationFor } from '@/lib/eventIllustration';
 import { isSummaryPart } from '../../supabase/functions/_shared/summaryEvents';
 import { watchedKommunFor } from '../../supabase/functions/_shared/notifications';
@@ -54,6 +55,9 @@ const Handelse = () => {
   // Waiting, until the event is here or neither the list nor the single fetch has it
   const singlePending = !isTraffic && !listed && single?.id !== id;
   const loading = !incident && ((isTraffic ? trafficLoading : policeLoading) || singlePending);
+  // Counts the opening once the event is found (lib/monitoring)
+  const foundId = incident?.id;
+  useEffect(() => { trackEventView(foundId); }, [foundId]);
   const kommun = incident ? watchedKommunFor(incident.area, SWEDISH_KOMMUNER) : null;
   const title = incident ? cleanPoliceTitle(incident.title) : '';
   // The kommun at a glance under the event (components/community/KommunGlance)

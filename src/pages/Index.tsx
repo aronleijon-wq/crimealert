@@ -30,6 +30,7 @@ import AppleMap, { type AppleMapType } from '@/native/AppleMap';
 import LocateButton from '@/components/LocateButton';
 import BlackWeekPill from '@/components/BlackWeekPill';
 import { useMyLocation } from '@/hooks/useMyLocation';
+import { trackEventView } from '@/lib/monitoring';
 import { toast } from '@/hooks/use-toast';
 import { filterIncidentsForMap, linkTrafficDuplicates, sortNewestFirst } from '@/lib/mapFilters';
 import { crisisToIncident } from '@/lib/externalEvents';
@@ -72,6 +73,8 @@ const Index = () => {
 
   const [activeFilters, setActiveFilters] = useState<IncidentType[]>(getDefaultFilters());
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  // Counts the opening of an event on the map or in the list (lib/monitoring)
+  useEffect(() => { trackEventView(selectedId); }, [selectedId]);
   const [flyToLocation, setFlyToLocation] = useState<{lat: number;lng: number;zoom: number;_ts?: number;} | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const { incidents: liveIncidents, loading, error, refetch } = usePoliceEvents();

@@ -14,6 +14,7 @@ import DashboardPanel from "@/components/admin/DashboardPanel";
 import DailyStatsPanel from "@/components/admin/DailyStatsPanel";
 import FeedbackPanel from "@/components/admin/FeedbackPanel";
 import HealthPanel from "@/components/admin/HealthPanel";
+import EventViewsPanel from "@/components/admin/EventViewsPanel";
 import ModerationPanel from "@/components/admin/ModerationPanel";
 import PendingReports from "@/components/admin/PendingReports";
 import PremiumInterestPanel from "@/components/admin/PremiumInterestPanel";
@@ -130,6 +131,7 @@ export default function Admin() {
       <main className="flex-1 container mx-auto px-4 py-8 max-w-5xl space-y-6">
         <PanelBoundary name="Översikten"><DashboardPanel /></PanelBoundary>
         <PanelBoundary name="Statistiken per dag"><DailyStatsPanel /></PanelBoundary>
+        <PanelBoundary name="Mest lästa händelser"><EventViewsPanel /></PanelBoundary>
         <PanelBoundary name="Intresse för Premium"><PremiumInterestPanel /></PanelBoundary>
         <PanelBoundary name="Brottslistorna"><ReportedCrimesPanel /></PanelBoundary>
         <PanelBoundary name="Feedback"><FeedbackPanel /></PanelBoundary>
