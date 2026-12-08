@@ -62,7 +62,7 @@ describe('ReportedCrimesPanel', () => {
     expect(confirm).toHaveBeenCalledWith(expect.stringContaining('Polisens månadsfil: 2 brott'));
     expect(rpc).toHaveBeenCalledWith('import_reported_month', {
       _from: '2026-11-01', _to: '2026-11-30', _replace: true,
-      _rows: [{ d: '2026-11-04', crime: '9801 Inbrottsstöld, fullbordat, i villa/radhus', category: 'Inbrott', lan: 'Skåne', kommun: 'Malmö', deso: '1280C1010', reports: 2 }],
+      _rows: [{ d: '2026-11-04', crime: '9801 Inbrottsstöld, fullbordat, i villa/radhus', category: 'Inbrott', lan: 'Skåne', kommun: 'Malmö', deso: '1280C1010', reports: 2, dated: 0, late: 0 }],
     });
     confirm.mockRestore();
   });

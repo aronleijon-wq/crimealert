@@ -48,7 +48,7 @@ export function loadAreaNames(): Promise<AreaNames> {
 }
 
 /** The areas ranked by reports in the focused groups (all groups when focus is empty), the largest first */
-export function summarizeAreas(rows: AreaRow[], focus: string[] = [], areaNames?: AreaNames | null): AreaSummary[] {
+export function summarizeAreas(rows: AreaRow[], focus: string[] = [], areaNames?: AreaNames | null, minReports = MIN_AREA_REPORTS): AreaSummary[] {
   const byArea = new Map<string, { name: string; groups: Map<string, number> }>();
   for (const r of rows) {
     if (!isDeso(r.deso)) continue;
@@ -71,6 +71,6 @@ export function summarizeAreas(rows: AreaRow[], focus: string[] = [], areaNames?
         top: focused[0]?.[0] ?? '',
       };
     })
-    .filter((a) => a.total >= MIN_AREA_REPORTS)
+    .filter((a) => a.total >= minReports)
     .sort((a, b) => b.focus - a.focus || b.total - a.total || a.name.localeCompare(b.name, 'sv'));
 }
