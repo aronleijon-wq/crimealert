@@ -114,13 +114,14 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const nf = (n: number) => n.toLocaleString('sv-SE');
 const events = (n: number) => `${nf(n)} ${n === 1 ? 'händelse' : 'händelser'}`;
 /** A link back to the site, marked so the admin page counts it as e-mail */
-const url = (path: string, kind: LifecycleKind) => `${SITE}${path}${path.includes('?') ? '&' : '?'}utm_source=mejl&utm_campaign=${kind}`;
+const url = (path: string, kind: LifecycleKind | 'monthly') => `${SITE}${path}${path.includes('?') ? '&' : '?'}utm_source=mejl&utm_campaign=${kind}`;
 
 type Block =
   | { p: string }
   | { steps: { title: string; text: string }[] }
   | { checks: string[] }
   | { stat: { value: string; label: string; note?: string } }
+  | { rows: { label: string; value: string }[] }
   | { small: string };
 
 interface Content {
@@ -136,12 +137,12 @@ interface Content {
 const RED = '#E5302A';
 /** The ask for a rating, last in the e-mails to those who have come to know the app */
 /** Pro for inviting friends (migration 20261107090000_invites.sql), the way to Pro without paying */
-const inviteAsk = (kind: LifecycleKind, lead: string): Block => ({
+const inviteAsk = (kind: LifecycleKind | 'monthly', lead: string): Block => ({
   p: `<strong>${lead}</strong> För varje vän som skapar ett konto med din länk får du <strong>${INVITE_DAYS} dagar Pro gratis</strong>, upp till ${INVITE_DAYS * INVITE_MAX_FRIENDS} dagar. <a href="${url('/bjud-in', kind)}" style="color:${RED};font-weight:600">Hämta din länk</a>`,
 });
 
 /** The same, as a small line at the very end (the week in your kommun) */
-const inviteLine = (kind: LifecycleKind): Block => ({
+const inviteLine = (kind: LifecycleKind | 'monthly'): Block => ({
   small: `Bjud in en vän och få ${INVITE_DAYS} dagar Pro gratis, upp till ${INVITE_DAYS * INVITE_MAX_FRIENDS} dagar. <a href="${url('/bjud-in', kind)}" style="color:${RED};font-weight:600">Hämta din länk</a>`,
 });
 
@@ -162,6 +163,12 @@ function blockHtml(b: Block): string {
 ${b.stat.note ? `<div style="margin-top:10px;font:14px/1.5 ${FONT};color:#C9C9D1">${b.stat.note}</div>` : ''}
 </td></tr></table>`;
   }
+  if ('rows' in b) {
+    return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px;border-collapse:collapse">${b.rows.map((r) => `<tr>
+<td style="padding:10px 0;border-bottom:1px solid ${LINE};font:16px/1.4 ${FONT};color:${TEXT}">${esc(r.label)}</td>
+<td align="right" style="padding:10px 0;border-bottom:1px solid ${LINE};font:700 16px/1.4 ${FONT};color:${INK}">${esc(r.value)}</td>
+</tr>`).join('')}</table>`;
+  }
   if ('steps' in b) {
     return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:4px 0 20px">${b.steps.map((s, i) => `<tr>
 <td width="40" valign="top" style="padding:0 0 16px"><div style="width:28px;height:28px;border-radius:14px;background:${RED};color:#fff;font:700 14px/28px ${FONT};text-align:center">${i + 1}</div></td>
@@ -180,6 +187,7 @@ function blockText(b: Block): string {
   if ('p' in b) return strip(b.p);
   if ('small' in b) return strip(b.small);
   if ('stat' in b) return `${b.stat.label}: ${b.stat.value}${b.stat.note ? `\n${strip(b.stat.note)}` : ''}`;
+  if ('rows' in b) return b.rows.map((r) => `${r.label}: ${r.value}`).join('\n');
   if ('steps' in b) return b.steps.map((s, i) => `${i + 1}. ${s.title}: ${strip(s.text)}`).join('\n');
   return b.checks.map((c) => `✓ ${c}`).join('\n');
 }
@@ -373,5 +381,118 @@ function content(kind: LifecycleKind, ctx: EmailContext): Content {
 /** The finished e-mail */
 export function lifecycleEmail(kind: LifecycleKind, ctx: EmailContext): Email {
   const c = content(kind, ctx);
+  return { subject: c.subject, preheader: c.preheader, ...layout(c, ctx.unsubscribeUrl) };
+}
+
+// ── The month's reported crimes (sent from the admin page when a month is uploaded) ──
+
+/** What the monthly e-mail tells: from monthFacts in monthlyCrimes.ts */
+export interface MonthlyFacts {
+  month: string;
+  kommun: string | null;
+  reports: number;
+  published: number;
+  top: { category: string; reports: number }[];
+  change: number | null;
+  previous: string;
+  perTenK: number | null;
+  riketPerTenK: number | null;
+  rank: number | null;
+  ranked: number;
+}
+
+export interface MonthlyContext {
+  now: number;
+  facts: MonthlyFacts;
+  /** Pro sees every number; without Pro the total, the published events and the commonest crime */
+  pro: boolean;
+  unsubscribeUrl: string;
+}
+
+const MONTH_NAMES = ['januari', 'februari', 'mars', 'april', 'maj', 'juni', 'juli', 'augusti', 'september', 'oktober', 'november', 'december'];
+const nameOf = (month: string) => MONTH_NAMES[Number(month.slice(5, 7)) - 1] ?? month;
+const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const decimal = (n: number) => n.toLocaleString('sv-SE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+/** "narkotikabrott", "stöld" */
+const crimeWord = (category: string) => ({ Vapen: 'vapenbrott', Narkotika: 'narkotikabrott' } as Record<string, string>)[category] ?? category.toLowerCase();
+
+/** What Pro shows of the reported crimes, for the e-mail without Pro */
+const MONTHLY_PRO_CHECKS = (place: string) => [
+  `Hur många brott av varje slag som anmäldes i ${place}`,
+  'Hur din kommun står sig mot andra kommuner, per invånare',
+  'Områdena med flest anmälningar',
+  'Hur det förändras månad för månad',
+];
+
+/** The month's reported crimes in the kommun the account watches, or in Sweden when it watches none */
+export function monthlyEmail(ctx: MonthlyContext): Email {
+  const f = ctx.facts;
+  const kind = 'monthly' as const;
+  const name = nameOf(f.month);
+  const place = f.kommun ?? 'Sverige';
+  const published = `${nf(f.published)} ${f.published === 1 ? 'händelse' : 'händelser'}`;
+  const commonest = f.top[0];
+  const days = trialDays(ctx.now);
+
+  const note = [
+    `Polisen berättade om <strong style="color:#FFFFFF">${published}</strong> ${f.kommun ? `i ${esc(f.kommun)}` : 'i hela landet'} samma månad.`,
+    commonest ? `Vanligast bland de anmälda brotten: <strong style="color:#FFFFFF">${esc(crimeWord(commonest.category))}</strong>.` : '',
+  ].filter(Boolean).join(' ');
+  const stat: Block = { stat: { label: `Anmälda brott i ${name}`, value: nf(f.reports), note } };
+  const explain: Block = {
+    p: 'Siffran kommer från Polisens lista över alla anmälda brott. De händelser Polisen publicerar på sin webbplats är bara en liten del av dem.',
+  };
+  const source: Block = { small: 'Anmälda brott är inte alla brott som begås: fler anmälningar kan också betyda att fler anmäler. Förlustanmälningar och liknande räknas inte.' };
+  const subject = `${nf(f.reports)} anmälda brott i ${place} i ${name}`;
+  const base = { subject, kicker: `${capital(name)} i ${place}`, title: `Så många brott anmäldes i ${place} i ${name}` };
+
+  let c: Content;
+  if (ctx.pro) {
+    const facts = [
+      f.change !== null ? `${f.change > 0 ? '+' : f.change < 0 ? '−' : '±'}${Math.abs(f.change)} % mot ${nameOf(f.previous)}, räknat per dag.` : '',
+      f.perTenK !== null && f.riketPerTenK !== null && f.kommun ? `${decimal(f.perTenK)} anmälningar per 10 000 invånare, mot ${decimal(f.riketPerTenK)} i riket.` : '',
+      f.rank !== null ? `Plats ${f.rank} av ${f.ranked} kommuner per invånare, där 1 har flest.` : '',
+    ].filter(Boolean).join(' ');
+    c = {
+      ...base,
+      preheader: f.top.length ? `Vanligast var ${crimeWord(f.top[0].category)}. Hela månaden finns i Djupanalys.` : 'Hela månaden finns i Djupanalys.',
+      blocks: [
+        stat,
+        ...(f.top.length ? [{ p: '<strong>Vanligast</strong>' } as Block, { rows: f.top.map((t) => ({ label: t.category, value: nf(t.reports) })) } as Block] : []),
+        ...(facts ? [{ p: facts } as Block] : []),
+        { p: `I Djupanalys ser du alla typer av brott, områdena, trenderna och hur ${esc(place)} står sig mot andra kommuner.` },
+      ],
+      cta: { label: 'Se allt i Djupanalys', href: url(f.kommun ? `/djupanalys?kommun=${encodeURIComponent(f.kommun)}` : '/djupanalys', kind) },
+      after: [source],
+    };
+  } else if (f.kommun) {
+    c = {
+      ...base,
+      preheader: 'Polisens publicerade händelser visar bara en liten del. Här är resten.',
+      blocks: [
+        stat,
+        explain,
+        { p: `<strong>Med Pro ser du allt om brotten i ${esc(f.kommun)}:</strong>` },
+        { checks: MONTHLY_PRO_CHECKS(f.kommun) },
+        { p: days > 0
+          ? `Prova Pro gratis i ${days} dagar. Sedan kostar det <strong>${MONTHLY_KR} kr i månaden</strong> eller <strong>${YEARLY_KR} kr om året</strong>.`
+          : `Pro kostar <strong>${MONTHLY_KR} kr i månaden</strong> eller <strong>${YEARLY_KR} kr om året</strong>. Du avslutar när du vill.` },
+      ],
+      cta: { label: days > 0 ? 'Prova Pro gratis' : 'Skaffa Pro', href: url('/prisplan', kind) },
+      after: [inviteAsk(kind, 'Vill du ha Pro gratis? Bjud in vänner.'), source],
+    };
+  } else {
+    c = {
+      ...base,
+      preheader: 'Välj din kommun, så får du nästa månad siffrorna där du bor.',
+      blocks: [
+        stat,
+        explain,
+        { p: 'Välj din kommun, så får du nästa månad siffrorna där du bor. Med Pro ser du dessutom vilka brott som är vanligast där, och hur din kommun står sig mot andra.' },
+      ],
+      cta: { label: 'Välj din kommun', href: url('/alerts', kind) },
+      after: [inviteLine(kind), source],
+    };
+  }
   return { subject: c.subject, preheader: c.preheader, ...layout(c, ctx.unsubscribeUrl) };
 }
