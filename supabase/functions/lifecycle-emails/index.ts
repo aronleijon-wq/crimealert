@@ -113,6 +113,36 @@ async function sendBatch(resendKey: string, kind: Kind, mails: { to: string; mai
   return taken;
 }
 
+type ReportedMonth = NonNullable<KommunWeekLite['reported']>;
+
+/**
+ * The newest whole month of Polisen's list of reported crimes in each kommun, against the events
+ * Polisen published there the same month, for the e-mails about the week. None when that month is
+ * older than the one before last: old numbers would mislead. Never throws: the e-mails go without.
+ */
+async function reportedMonths(kommuner: string[], now: number): Promise<Map<string, ReportedMonth>> {
+  const out = new Map<string, ReportedMonth>();
+  if (!kommuner.length) return out;
+  try {
+    const days = await readAll<DayRow>((f, t) => db.from('reported_crime_month_days').select('month, days').order('month').range(f, t));
+    const month = newestWholeMonth(days);
+    if (!month || month < previousMonth(previousMonth(new Date(now).toISOString().slice(0, 7)))) return out;
+    const sums = await readAll<SumRow>((f, t) => db.from('reported_crime_month_sums').select('month, kommun, category, reports')
+      .eq('month', `${month}-01`).in('kommun', kommuner).order('kommun').order('category').range(f, t));
+    const { from, to } = monthRange(month);
+    const events = await readAll<ArchiveEvent>((f, t) => db.from('police_events_archive').select('area, original_type')
+      .gte('time', from).lt('time', to).order('id').range(f, t));
+    const published = publishedPerKommun(events, kommuner);
+    for (const k of kommuner) {
+      const reports = sums.filter((r) => r.kommun === k).reduce((n, r) => n + r.reports, 0);
+      if (reports > 0) out.set(k, { month, reports, published: published.get(k) ?? 0 });
+    }
+  } catch (e) {
+    console.error('[lifecycle-emails] reported month', e);
+  }
+  return out;
+}
+
 const lastTwoWeeks = (now: number) => readAll<SummaryEvent>((f, t) => db.from('police_events_archive').select('area, original_type, time')
   .gte('time', new Date(now - 14 * DAY).toISOString()).order('time', { ascending: false }).range(f, t));
 
@@ -183,7 +213,8 @@ async function preview(req: Request, now: number): Promise<Response> {
   if (user instanceof Response) return user;
 
   const kommun = (await firstKommun(user.id)) ?? 'Stockholm';
-  const week = { ...summarizeKommun(await lastTwoWeeks(now), kommun, now), slug: kommunSlug(kommun) };
+  const reported = (await reportedMonths([kommun], now)).get(kommun) ?? null;
+  const week = { ...summarizeKommun(await lastTwoWeeks(now), kommun, now), slug: kommunSlug(kommun), reported };
   const unsubscribeUrl = await unsubscribeFor(user.id);
   const sent: string[] = [];
   for (const kind of ['welcome', 'day3', 'day7', 'comeback', 'pro_welcome'] as const) {
@@ -385,10 +416,13 @@ async function run(now: number) {
   // Polisen's last two weeks, for the e-mails that tell what happened in a kommun
   const needsWeek = due.some((d) => (d.kind === 'day3' || d.kind === 'comeback') && kommunOf.has(d.id));
   const events = needsWeek ? await lastTwoWeeks(now) : [];
+  // And the last whole month of all reported crimes there
+  const weekKommuner = [...new Set(due.filter((d) => d.kind === 'day3' || d.kind === 'comeback').map((d) => kommunOf.get(d.id)).filter((k): k is string => !!k))];
+  const reported = needsWeek ? await reportedMonths(weekKommuner, now) : new Map<string, ReportedMonth>();
   const weeks = new Map<string, KommunWeekLite>();
   const weekOf = (kommun: string | undefined): KommunWeekLite | null => {
     if (!kommun) return null;
-    if (!weeks.has(kommun)) weeks.set(kommun, { ...summarizeKommun(events, kommun, now), slug: kommunSlug(kommun) });
+    if (!weeks.has(kommun)) weeks.set(kommun, { ...summarizeKommun(events, kommun, now), slug: kommunSlug(kommun), reported: reported.get(kommun) ?? null });
     return weeks.get(kommun)!;
   };
 
@@ -402,7 +436,7 @@ async function run(now: number) {
     if (!claimed?.length) continue;
 
     const unsubscribeUrl = `${FN_URL}?optout=${encodeURIComponent(await optOutToken(d.id, SECRET))}`;
-    const mail = lifecycleEmail(d.kind, { now, week: weekOf(kommunOf.get(d.id)), unsubscribeUrl });
+    const mail = lifecycleEmail(d.kind, { now, week: weekOf(kommunOf.get(d.id)), unsubscribeUrl, pro: pro.has(d.id) });
     if (await sendMail(resendKey, d.email, d.kind, mail, unsubscribeUrl)) {
       sent++;
     } else {

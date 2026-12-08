@@ -93,13 +93,38 @@ export interface KommunWeekLite {
   thisWeek: number;
   lastWeek: number;
   top: { name: string; count: number } | null;
+  /** The newest whole month of Polisen's list of reported crimes there, against its published events */
+  reported?: { month: string; reports: number; published: number } | null;
 }
+
+const MONTH_NAMES = ['januari', 'februari', 'mars', 'april', 'maj', 'juni', 'juli', 'augusti', 'september', 'oktober', 'november', 'december'];
+
+/** Below this many events a week, a change in per cent says more about chance than about the place */
+const MIN_FOR_PERCENT = 10;
+
+/** "+40 % mot veckan innan (25)", or with few events just the two numbers */
+function weekChange(thisWeek: number, lastWeek: number): string {
+  if (thisWeek === lastWeek) return 'Lika många som veckan innan.';
+  if (thisWeek < MIN_FOR_PERCENT || lastWeek < MIN_FOR_PERCENT) return `Veckan innan: ${events(lastWeek)}.`;
+  const change = Math.round(((thisWeek - lastWeek) / lastWeek) * 100);
+  return `${change > 0 ? '+' : '−'}${Math.abs(change)} % mot veckan innan (${nf(lastWeek)}).`;
+}
+
+/** The last whole month's reported crimes (Polisen's list comes a month at a time), against the
+ *  events Polisen published the same month: many more, and the way to Pro */
+const reportedBlock = (r: NonNullable<KommunWeekLite['reported']>, kommun: string, kind: LifecycleKind, pro = false): Block => ({
+  p: `<strong>Polisen publicerar bara en liten del.</strong> I ${MONTH_NAMES[Number(r.month.slice(5, 7)) - 1]} anmäldes <strong>${nf(r.reports)} brott</strong> i ${esc(kommun)}, men Polisen publicerade ${events(r.published)} där samma månad. ${pro
+    ? `<a href="${url(`/djupanalys?kommun=${encodeURIComponent(kommun)}`, kind)}" style="color:${RED};font-weight:600">Se alla i Djupanalys</a>, vilka brott det var och var de hände.`
+    : `<a href="${url('/prisplan', kind)}" style="color:${RED};font-weight:600">Med Pro ser du alla</a>, vilka brott det var och var de hände.`}`,
+});
 
 export interface EmailContext {
   now: number;
   /** The first kommun the account watches, with its last week; null when none is chosen */
   week: KommunWeekLite | null;
   unsubscribeUrl: string;
+  /** Pro sees the reported crimes already: then a link to them, not to Pro */
+  pro?: boolean;
 }
 
 export interface Email {
@@ -287,9 +312,8 @@ function content(kind: LifecycleKind, ctx: EmailContext): Content {
   }
   if (kind === 'day3') {
     if (w) {
-      const change = w.lastWeek > 0 ? Math.round(((w.thisWeek - w.lastWeek) / w.lastWeek) * 100) : null;
       const note = [
-        change === null ? '' : change === 0 ? 'Lika många som veckan innan.' : `${change > 0 ? '+' : '−'}${Math.abs(change)} % mot veckan innan (${nf(w.lastWeek)}).`,
+        weekChange(w.thisWeek, w.lastWeek),
         w.top ? `Vanligast: <strong style="color:#FFFFFF">${esc(w.top.name)}</strong> (${nf(w.top.count)}).` : '',
       ].filter(Boolean).join(' ');
       return {
@@ -298,11 +322,12 @@ function content(kind: LifecycleKind, ctx: EmailContext): Content {
         kicker: `Veckan i ${w.kommun}`,
         title: w.thisWeek ? `Det här har hänt i ${w.kommun}` : `En lugn vecka i ${w.kommun}`,
         blocks: [
-          { stat: { label: 'Senaste 7 dagarna', value: events(w.thisWeek), note: note || undefined } },
+          { stat: { label: 'Polisens händelser, senaste 7 dagarna', value: events(w.thisWeek), note: note || undefined } },
+          ...(w.reported?.reports ? [reportedBlock(w.reported, w.kommun, kind, ctx.pro)] : []),
           { p: `På kommunsidan ser du varje händelse på kartan, vad som är vanligast i ${esc(w.kommun)} jämfört med resten av Sverige, och hur det har förändrats.` },
         ],
         cta: { label: `Se allt i ${w.kommun}`, href: url(`/kommun/${w.slug}`, kind) },
-        after: [{ small: `Siffrorna är Polisens publicerade händelser, inte alla anmälda brott. I <a href="${url('/brottsatlas', kind)}" style="color:${MUTED}">Brottsatlasen</a> kan du jämföra alla 290 kommuner.` }, reviewAsk(), inviteLine(kind)],
+        after: [reviewAsk()],
       };
     }
     return {
@@ -358,7 +383,8 @@ function content(kind: LifecycleKind, ctx: EmailContext): Content {
       kicker: 'Sedan sist',
       title: `Det här har du missat i ${w.kommun}`,
       blocks: [
-        { stat: { label: 'Senaste 7 dagarna', value: events(w.thisWeek), note: w.top ? `Vanligast: <strong style="color:#FFFFFF">${esc(w.top.name)}</strong> (${nf(w.top.count)}).` : undefined } },
+        { stat: { label: 'Polisens händelser, senaste 7 dagarna', value: events(w.thisWeek), note: w.top ? `Vanligast: <strong style="color:#FFFFFF">${esc(w.top.name)}</strong> (${nf(w.top.count)}).` : undefined } },
+        ...(w.reported?.reports ? [reportedBlock(w.reported, w.kommun, kind, ctx.pro)] : []),
         { p: 'Slå på notiser så får du veta direkt när något händer nära dig, utan att behöva leta.' },
       ],
       cta: { label: `Se vad som hänt i ${w.kommun}`, href: url(`/kommun/${w.slug}`, kind) },
@@ -409,7 +435,6 @@ export interface MonthlyContext {
   unsubscribeUrl: string;
 }
 
-const MONTH_NAMES = ['januari', 'februari', 'mars', 'april', 'maj', 'juni', 'juli', 'augusti', 'september', 'oktober', 'november', 'december'];
 const nameOf = (month: string) => MONTH_NAMES[Number(month.slice(5, 7)) - 1] ?? month;
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const decimal = (n: number) => n.toLocaleString('sv-SE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
