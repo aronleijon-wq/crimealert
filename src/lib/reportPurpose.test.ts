@@ -70,4 +70,22 @@ describe('reportPurpose', () => {
     expect(buildReportHtml({ purpose: 'kommun', kommun: 'Lund', population: 130_000, from: '2026-11-01', to: '2026-11-30', rows: withDrugs, previous: null }))
       .toContain('20 brott (28 procent) är sådana som oftast upptäcks av Polisen själv');
   });
+
+  it('compares with other kommuner and shows when Polisen\'s events happen', () => {
+    const stats = [
+      { kommun: 'Lund', category: 'Våld', reports: 400 },
+      { kommun: 'Malmö', category: 'Våld', reports: 300 },
+      { kommun: 'Stockholm', category: 'Våld', reports: 900 },
+    ];
+    const events = [
+      ...Array.from({ length: 25 }, (_, i) => ({ happened: `2026-11-07T23:${String(i).padStart(2, '0')}:00`, has_time: true, category: 'Bråk', area: 'Lund', title: '7 november 23.00, Bråk, Lund' })),
+      { happened: '2026-11-08T01:10:00', has_time: true, category: 'Skottlossning', area: 'Lund', title: '8 november 01.10, Skottlossning, Lund' },
+    ];
+    const html = buildReportHtml({ purpose: 'kommun', kommun: 'Lund', population: 130_000, from: '2026-11-01', to: '2026-11-30', rows, previous: null, stats, events });
+    expect(html).toContain('<h2>Jämfört med andra</h2>');
+    expect(html).toMatch(/plats \d+ av 290/);
+    expect(html).toContain('<h2>Polisens händelser</h2>');
+    expect(html).toContain('26 händelser i Lund');
+    expect(html).toContain('Skottlossning, Lund');
+  });
 });
