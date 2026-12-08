@@ -1,13 +1,13 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowDownRight, ArrowUpRight, ChevronDown, Lock, Zap } from 'lucide-react';
 import { TRIAL_DAYS } from '@/components/account/plans';
 import { useTrialOffer } from '@/hooks/useTrialOffer';
-import type { AreaSummary } from '@/lib/crimeAreas';
+import type { AreaGroup, AreaProfile, AreaSummary } from '@/lib/crimeAreas';
 import { canSellPro } from '@/lib/native';
 import { CATEGORY_COLORS } from '@/lib/reportedCrimes';
 import { UNCLEAR, type CategoryCount, type CategoryDetail, type CrimeHeading, type GroupVsRiket } from '@/lib/reportedCrimeSummary';
-import type { Insight } from '@/lib/reportedInsights';
+import { groupWord, type Insight } from '@/lib/reportedInsights';
 
 const nf = new Intl.NumberFormat('sv-SE');
 export const formatCount = (n: number) => nf.format(n);
@@ -220,20 +220,86 @@ export const GroupsVsRiket = ({ groups, headings }: { groups: GroupVsRiket[]; he
 };
 
 /** The areas with the most reports, with their commonest group */
-export const AreaList = ({ areas }: { areas: AreaSummary[] }) => (
-  <ol className="space-y-1.5">
-    {areas.map((a, i) => (
-      <li key={a.id} className="flex items-baseline gap-3 text-[14px]">
-        <span className="w-5 shrink-0 text-right font-mono text-[12px] text-muted-foreground">{i + 1}</span>
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-foreground">{a.name}</span>
-          {a.top && <span className="block text-[12px] text-muted-foreground">Vanligast: {a.top.toLowerCase()}</span>}
-        </span>
-        <span className="shrink-0 font-mono tabular-nums text-foreground">{formatCount(a.total)}</span>
-      </li>
-    ))}
-  </ol>
-);
+export const AreaList = ({ areas, detail }: { areas: AreaSummary[]; detail?: (area: AreaSummary) => ReactNode }) => {
+  const [open, setOpen] = useState<string | null>(null);
+  const row = (a: AreaSummary, i: number, opened: boolean) => (
+    <span className="flex items-baseline gap-3 text-[14px]">
+      <span className="w-5 shrink-0 text-right font-mono text-[12px] text-muted-foreground">{i + 1}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-foreground">{a.name}</span>
+        {a.top && <span className="block text-[12px] text-muted-foreground">Vanligast: {a.top.toLowerCase()}</span>}
+      </span>
+      <span className="flex shrink-0 items-center gap-1 self-center font-mono tabular-nums text-foreground">
+        {formatCount(a.total)}
+        {detail && <ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform ${opened ? 'rotate-180' : ''}`} aria-hidden />}
+      </span>
+    </span>
+  );
+  return (
+    <ol className="space-y-1.5">
+      {areas.map((a, i) => {
+        const opened = open === a.id;
+        return (
+          <li key={a.id}>
+            {detail ? (
+              <button type="button" aria-expanded={opened} className="block w-full py-0.5 text-left active:opacity-60" onClick={() => setOpen(opened ? null : a.id)}>
+                {row(a, i, opened)}
+              </button>
+            ) : row(a, i, false)}
+            {detail && opened && detail(a)}
+          </li>
+        );
+      })}
+    </ol>
+  );
+};
+
+const list = (groups: AreaGroup[]) => groups.map((g) => groupWord(g.category)).join(', ');
+
+/** What is reported in one area, group by group, against the rest of the municipality */
+export const AreaDetail = ({ area, kommun }: { area: AreaProfile; kommun: string }) => {
+  const top = area.groups.find((g) => g.category !== 'Övrigt');
+  const more = area.groups.filter((g) => g.standing === 'vanligare');
+  const less = area.groups.filter((g) => g.standing === 'ovanligare');
+  const max = Math.max(1, ...area.groups.map((g) => g.reports));
+  return (
+    <div className="mb-2 ml-8 mt-1.5 rounded-xl bg-muted/60 px-3 py-2.5">
+      {top && (
+        <p className="text-[14px] leading-snug text-foreground">
+          Vanligast i {area.name} är {groupWord(top.category)}: {top.share} % av anmälningarna här, {top.restShare} % i resten av {kommun}.
+        </p>
+      )}
+      {more.length > 0 && <p className="mt-1.5 text-[14px] leading-snug text-foreground">Vanligare här än i resten av {kommun}: {list(more)}.</p>}
+      {less.length > 0 && <p className="mt-1.5 text-[14px] leading-snug text-foreground">Ovanligare här: {list(less)}.</p>}
+      {!more.length && !less.length && (
+        <p className="mt-1.5 text-[13px] leading-snug text-muted-foreground">Inget brott är tydligt vanligare här än i resten av {kommun}.</p>
+      )}
+      <ul className="mt-3 space-y-2.5">
+        {area.groups.map((g) => (
+          <li key={g.category}>
+            <div className="flex items-baseline justify-between gap-3 text-[13px]">
+              <span className="flex min-w-0 items-center gap-2 text-foreground">
+                <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: color(g.category) }} aria-hidden />
+                <span className="truncate">{g.category}</span>
+                {g.standing && (
+                  <span className={`shrink-0 text-[11px] font-semibold ${g.standing === 'vanligare' ? 'text-[#ff9f0a]' : 'text-[#30d158]'}`}>
+                    {g.standing === 'vanligare' ? 'Vanligare här' : 'Ovanligare här'}
+                  </span>
+                )}
+              </span>
+              <span className="shrink-0 font-mono tabular-nums text-foreground">{formatCount(g.reports)}</span>
+            </div>
+            <div className="mt-1 h-1 overflow-hidden rounded-full bg-muted">
+              <div className="h-full rounded-full" style={{ width: `${(g.reports / max) * 100}%`, background: color(g.category) }} />
+            </div>
+            <p className="mt-0.5 text-[11px] text-muted-foreground">{g.share} % här, {g.restShare} % i resten av {kommun}</p>
+          </li>
+        ))}
+      </ul>
+      {area.total < 30 && <p className="mt-2.5 text-[12px] text-muted-foreground">Få anmälningar. En enda händelse kan ändra bilden.</p>}
+    </div>
+  );
+};
 
 /** A row of pill buttons that scrolls sideways on a phone */
 export const chipClass = (active: boolean) =>

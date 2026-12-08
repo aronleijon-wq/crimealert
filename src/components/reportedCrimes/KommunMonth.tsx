@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMonthKommuner } from '@/hooks/useReportedCrimes';
-import { loadAreaNames, summarizeAreas, type AreaNames, type AreaRow } from '@/lib/crimeAreas';
+import { areaProfile, loadAreaNames, summarizeAreas, type AreaNames, type AreaRow, type AreaSummary } from '@/lib/crimeAreas';
 import { monthLabel } from '@/lib/monthlyReport';
 import { AREA_ORDER, DETAIL_ORDER, reportedRpcAll } from '@/lib/reportedCrimeRpc';
 import {
@@ -11,7 +11,7 @@ import { kommunConclusions } from '@/lib/reportedConclusions';
 import { kommunInsights } from '@/lib/reportedInsights';
 import { VerdictBox } from './ConclusionsView';
 import { KOMMUN_POPULATION } from '@/data/kommunPopulation';
-import { AreaList, Box, decimal, formatCount, GroupsVsRiket, InsightCard, signed, type GroupHeadings } from './ReportedCrimeParts';
+import { AreaDetail, AreaList, Box, decimal, formatCount, GroupsVsRiket, InsightCard, signed, type GroupHeadings } from './ReportedCrimeParts';
 
 const AREAS_SHOWN = 5;
 
@@ -37,8 +37,12 @@ function useHeadings(kommun: string, month: string): GroupHeadings {
   return useMemo(() => ({ onOpen: () => setWanted(true), byGroup, failed }), [byGroup, failed]);
 }
 
-/** The areas of the municipality with the most reports; only months from Polisen's monthly file have areas */
+/**
+ * The areas of the municipality with the most reports, each opened to show what is reported there
+ * against the rest of the municipality. Only months from Polisen's monthly file have areas.
+ */
 const TopAreas = ({ kommun, month }: { kommun: string; month: string }) => {
+  const [all, setAll] = useState(false);
   const [rows, setRows] = useState<AreaRow[] | null>(null);
   const [names, setNames] = useState<AreaNames | null>(null);
   useEffect(() => {
@@ -54,12 +58,22 @@ const TopAreas = ({ kommun, month }: { kommun: string; month: string }) => {
     loadAreaNames().then((n) => live && setNames(() => n)).catch(() => undefined);
     return () => { live = false; };
   }, [rows]);
-  const areas = useMemo(() => (rows ? summarizeAreas(rows, [], names).slice(0, AREAS_SHOWN) : []), [rows, names]);
+  const areas = useMemo(() => (rows ? summarizeAreas(rows, [], names) : []), [rows, names]);
   if (areas.length < 2) return null;
+  const detail = (a: AreaSummary) => {
+    const area = rows && areaProfile(rows, a.id, names);
+    return area ? <AreaDetail area={area} kommun={kommun} /> : null;
+  };
   return (
     <div className="mt-5">
       <h3 className="ca-meta !text-[10px]">Områden med flest anmälningar</h3>
-      <div className="mt-2"><AreaList areas={areas} /></div>
+      <p className="mt-1 text-[12px] text-muted-foreground">Tryck på ett område för att se vilka brott som är vanligast där.</p>
+      <div className="mt-2"><AreaList areas={all ? areas : areas.slice(0, AREAS_SHOWN)} detail={detail} /></div>
+      {areas.length > AREAS_SHOWN && (
+        <button type="button" onClick={() => setAll((v) => !v)} className="mt-2 h-10 w-full rounded-xl bg-[#2c2c2e] text-[14px] font-semibold text-[#0a84ff] active:opacity-60">
+          {all ? 'Visa färre områden' : `Visa alla ${areas.length} områden`}
+        </button>
+      )}
       <p className="mt-1.5 text-[11px] text-muted-foreground">SCB:s områden. Områden med färre än 5 anmälningar visas inte.</p>
     </div>
   );

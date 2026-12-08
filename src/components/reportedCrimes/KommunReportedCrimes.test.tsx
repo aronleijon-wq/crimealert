@@ -100,6 +100,28 @@ describe('All reported crimes, for Pro', () => {
     expect(screen.queryByText('Hemfridsbrott')).toBeNull();
   });
 
+  it('opens an area to show what is most common there, against the rest of the kommun', async () => {
+    access.admin = true;
+    answers.reported_crime_areas = [
+      { deso: '1281A0010', category: 'Skadegörelse', reports: 30 },
+      { deso: '1281A0010', category: 'Stöld', reports: 10 },
+      { deso: '1281A0020', category: 'Stöld', reports: 90 },
+      { deso: '1281A0020', category: 'Skadegörelse', reports: 10 },
+      { deso: '1281A0030', category: 'Stöld', reports: 20 },
+    ];
+    try {
+      show(<KommunReportedCrimes kommun="Lund" />);
+      const area = await screen.findByRole('button', { name: /Genarps omnejd/ });
+      fireEvent.click(area);
+      expect(area).toHaveAttribute('aria-expanded', 'true');
+      expect(screen.getByText('Vanligast i Genarps omnejd är skadegörelse: 75 % av anmälningarna här, 8 % i resten av Lund.')).toBeInTheDocument();
+      expect(screen.getByText('Vanligare här än i resten av Lund: skadegörelse.')).toBeInTheDocument();
+      expect(screen.getByText('Ovanligare här: stöld.')).toBeInTheDocument();
+    } finally {
+      answers.reported_crime_areas = [];
+    }
+  });
+
   it('says Otydligt when a group has no headings', async () => {
     access.admin = true;
     show(<KommunReportedCrimes kommun="Lund" />);

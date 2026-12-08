@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { areaKind, loadAreaNames, summarizeAreas } from './crimeAreas';
+import { areaKind, areaProfile, loadAreaNames, summarizeAreas } from './crimeAreas';
 
 describe('crimeAreas', () => {
   it('names the kind of area from the letter in the DeSO code', () => {
@@ -33,5 +33,30 @@ describe('crimeAreas', () => {
       { deso: '0180C4040', category: 'Stöld', reports: 2 },
     ];
     expect(summarizeAreas(rows, [], names).map((a) => [a.name, a.total])).toEqual([['Tygelsjö by omland', 7]]);
+  });
+
+  it('shows what is reported in one area against the rest of the municipality, a difference only when it is more than chance', async () => {
+    const names = await loadAreaNames();
+    // Fisksätra is four DeSO areas; Älta-Erstavik is the rest of Nacka here
+    const rows = [
+      { deso: '0182C1120', category: 'Skadegörelse', reports: 30 },
+      { deso: '0182C1130', category: 'Stöld', reports: 20 },
+      { deso: '0182C1140', category: 'Våld', reports: 6 },
+      { deso: '0182C1150', category: 'Övrigt', reports: 9 },
+      { deso: '0182C1010', category: 'Skadegörelse', reports: 20 },
+      { deso: '0182C1020', category: 'Stöld', reports: 160 },
+      { deso: '0182C1031', category: 'Våld', reports: 20 },
+      { deso: '0182C1032', category: 'Övrigt', reports: 40 },
+    ];
+    const area = areaProfile(rows, '0182R004', names)!;
+    expect(area).toMatchObject({ id: '0182R004', name: 'Fisksätra', total: 65 });
+    expect(area.groups).toEqual([
+      { category: 'Skadegörelse', reports: 30, share: 46, restShare: 8, standing: 'vanligare' },
+      { category: 'Stöld', reports: 20, share: 31, restShare: 67, standing: 'ovanligare' },
+      { category: 'Våld', reports: 6, share: 9, restShare: 8, standing: null },
+      // Övrigt last, and never called more or less common
+      { category: 'Övrigt', reports: 9, share: 14, restShare: 17, standing: null },
+    ]);
+    expect(areaProfile(rows, '0180R047', names)).toBeNull();
   });
 });

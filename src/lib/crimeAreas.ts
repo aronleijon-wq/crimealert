@@ -3,6 +3,8 @@
 // roughly a neighbourhood or part of a town, each made of one or more DeSO (data/regso.json,
 // built by scripts/omraden/regso.py).
 
+import { zScore } from './reportedInsights';
+
 export interface AreaRow {
   deso: string;
   category: string;
@@ -45,6 +47,59 @@ export function loadAreaNames(): Promise<AreaNames> {
     })
     .catch((e) => { names = null; throw e; });
   return names;
+}
+
+/** One group in one area, against the rest of the municipality */
+export interface AreaGroup {
+  category: string;
+  reports: number;
+  /** Percent of the area's reports */
+  share: number;
+  /** Percent of the reports in the rest of the municipality */
+  restShare: number;
+  /** Clearly more or less common than in the rest of the municipality, else null */
+  standing: 'vanligare' | 'ovanligare' | null;
+}
+
+export interface AreaProfile { id: string; name: string; total: number; groups: AreaGroup[] }
+
+/** At |z| ≥ 3 chance alone gives a difference like this about once in 400 tries */
+const SURE = 3;
+/** And the share must differ by at least a quarter to be called more or less common */
+const APART = 1.25;
+
+/**
+ * What is reported in one area, group by group, against the rest of the municipality: the share of
+ * each group here and there, and whether the difference is more than chance. Null when the area is
+ * not in the rows.
+ */
+export function areaProfile(rows: AreaRow[], id: string, areaNames?: AreaNames | null): AreaProfile | null {
+  const here = new Map<string, number>();
+  const rest = new Map<string, number>();
+  let name: string | null = null;
+  for (const r of rows) {
+    if (!isDeso(r.deso)) continue;
+    const named = areaNames?.(r.deso);
+    const inArea = (named?.id ?? r.deso) === id;
+    if (inArea) name ??= named?.name ?? `${r.deso}, ${areaKind(r.deso)}`;
+    const into = inArea ? here : rest;
+    into.set(r.category, (into.get(r.category) ?? 0) + r.reports);
+  }
+  if (name === null) return null;
+  const total = [...here.values()].reduce((a, b) => a + b, 0);
+  const restTotal = [...rest.values()].reduce((a, b) => a + b, 0);
+  const percent = (n: number, of: number) => (of > 0 ? Math.round((n / of) * 100) : 0);
+  const groups = [...here.entries()]
+    .map(([category, reports]): AreaGroup => {
+      const other = rest.get(category) ?? 0;
+      const sure = restTotal > 0 && Math.abs(zScore(reports, other, total / restTotal)) >= SURE;
+      const ratio = restTotal > 0 && other > 0 ? (reports / total) / (other / restTotal) : null;
+      const standing = !sure || category === 'Övrigt' ? null
+        : ratio === null || ratio >= APART ? 'vanligare' : ratio <= 1 / APART ? 'ovanligare' : null;
+      return { category, reports, share: percent(reports, total), restShare: percent(other, restTotal), standing };
+    })
+    .sort((a, b) => Number(a.category === 'Övrigt') - Number(b.category === 'Övrigt') || b.reports - a.reports || a.category.localeCompare(b.category, 'sv'));
+  return { id, name, total, groups };
 }
 
 /** The areas ranked by reports in the focused groups (all groups when focus is empty), the largest first */
