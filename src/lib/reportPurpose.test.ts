@@ -88,4 +88,18 @@ describe('reportPurpose', () => {
     expect(html).toContain('26 händelser i Lund');
     expect(html).toContain('Skottlossning, Lund');
   });
+
+  it('suggests measures with steps and who owns them, and profiles the most hit areas', () => {
+    const many = [
+      { list_date: '2026-11-03', category: 'Skadegörelse', crime: 'Skadegörelse, övrigt klotter', reports: 60 },
+      ...rows,
+    ];
+    const areas = Array.from({ length: 30 }, (_, i) => ({ deso: `1281C${String(1000 + i).padStart(4, '0')}`, category: i === 0 ? 'Skadegörelse' : 'Stöld', reports: i === 0 ? 60 : 4 }));
+    const html = buildReportHtml({ purpose: 'kommun', kommun: 'Lund', population: 130_000, from: '2026-11-01', to: '2026-11-30', rows: many, previous: null, areas });
+    expect(html).toContain('<h2>Förslag på åtgärder</h2>');
+    expect(html).toContain('Sanera klotter snabbt');
+    expect(html).toContain('<b>Vem:</b>');
+    expect(html).toContain('<h2>De mest drabbade områdena</h2>');
+    expect(buildReportHtml({ purpose: 'fritt', kommun: 'Lund', population: 130_000, from: '2026-11-01', to: '2026-11-30', rows: many, previous: null })).not.toContain('Förslag på åtgärder');
+  });
 });

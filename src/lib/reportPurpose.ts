@@ -1,7 +1,8 @@
 // A report from Polisens lists of reported crimes for one reader: a kommun, a property company, a security
 // company or a purpose the admin writes. Each picks the groups it cares about and the points to
 // raise, and buildReportHtml makes a page to print or save as PDF (admin, ReportedCrimesReport).
-import { summarizeAreas, type AreaNames, type AreaRow } from './crimeAreas';
+import { areaProfile, summarizeAreas, type AreaNames, type AreaRow } from './crimeAreas';
+import { reportMeasures, type Hotspot } from './reportMeasures';
 import { concentration, delaysFor, lateShare, policeFound, risingAreas, type DelayRow } from './reportInsights';
 import { compareKommun, standOut, type StatRow } from './kommunCompare';
 import { eventKinds, eventsIn, eventTiming, notableEvents, WEEKDAYS, type EventRow } from './policeTiming';
@@ -23,7 +24,7 @@ export interface Purpose {
 export const ALL_GROUPS = ['Våld', 'Hot och ofredande', 'Sexualbrott', 'Rån', 'Inbrott', 'Stöld', 'Skadegörelse', 'Bedrägeri', 'Narkotika', 'Vapen', 'Trafikbrott', 'Övrigt'];
 
 export const PURPOSES: Purpose[] = [
-  { id: 'kommun', label: 'Kommun', lead: 'Lägesbild över anmälda brott, för kommunens brottsförebyggande arbete.', focus: ['Våld', 'Hot och ofredande', 'Rån', 'Narkotika', 'Vapen', 'Inbrott', 'Skadegörelse'], pointsTitle: 'Vart att agera' },
+  { id: 'kommun', label: 'Kommun', lead: 'Lägesbild över anmälda brott, för kommunens brottsförebyggande arbete.', focus: ['Våld', 'Hot och ofredande', 'Rån', 'Narkotika', 'Vapen', 'Inbrott', 'Skadegörelse'], pointsTitle: 'Det viktigaste i siffrorna' },
   { id: 'fastighet', label: 'Fastighetsbolag', lead: 'Brott som rör fastigheter, förråd och boende, för förvaltning och trygghetsarbete.', focus: ['Skadegörelse', 'Inbrott', 'Stöld'], pointsTitle: 'Att ta upp i förvaltningen' },
   { id: 'sakerhet', label: 'Säkerhetsbolag', lead: 'Brott som rör bevakning och larm: inbrott, rån, skadegörelse och våld.', focus: ['Inbrott', 'Rån', 'Skadegörelse', 'Våld', 'Vapen'], pointsTitle: 'Att tänka på i bevakningen' },
   { id: 'fritt', label: 'Eget syfte', lead: '', focus: [], pointsTitle: 'Att ta upp' },
@@ -213,6 +214,11 @@ export function buildReportHtml(input: ReportInput): string {
   const hh = (h: number) => String(h % 24).padStart(2, '0');
   const times = (x: number | null) => (x === null ? '–' : `${x.toLocaleString('sv-SE')} ×`);
   const inFocusWord = areaFocus.length ? 'brotten i fokus' : 'brotten';
+  // The three most hit areas, and what is clearly more common in each than in the rest of the kommun
+  const hotspots: Hotspot[] = input.areas?.length ? [...allAreas].sort((a, b) => b.focus - a.focus).slice(0, 3).flatMap((a) => {
+    const p = areaProfile(input.areas!, a.id, input.areaNames);
+    return p && p.total >= 20 ? [{ name: p.name, total: p.total, groups: p.groups, more: p.groups.filter((g) => g.standing === 'vanligare') }] : [];
+  }) : [];
 
   // What the new data says goes first among the points: where to act, what rises, what is found late
   const advice = delays.filter((d) => d.advice && d.share >= 30);
@@ -225,6 +231,11 @@ export function buildReportHtml(input: ReportInput): string {
       ...(timing && input.purpose === 'sakerhet' ? [`Polisens händelser i ${input.kommun} skedde oftast mellan kl ${hh(timing.busiest.from)} och ${hh(timing.busiest.from + 6)} (${timing.busiest.share} procent). Lägg ronder och bevakning där.`] : []),
     );
   }
+
+  const measures = reportMeasures({
+    purpose: input.purpose, kommun: input.kommun, focusWord: inFocusWord, rows: input.rows, gathered, rising, above: odd.above,
+    delays, timing, notable: notable.length, hotspots,
+  });
 
   const summary = [
     `${fmt(total)} brott anmäldes i ${input.kommun} under perioden${per10k !== null ? `, ${per10k.toLocaleString('sv-SE')} per 10 000 invånare` : ''}.`,
@@ -284,6 +295,13 @@ export function buildReportHtml(input: ReportInput): string {
   svg .ax { font-size: 9px; fill: #5f6670; }
   svg .v { font-size: 10px; font-weight: 600; fill: #1b1f24; }
   .note { color: #5f6670; font-size: 8.5pt; }
+  .measure { break-inside: avoid; border: 1px solid #e7e9ec; border-left: 4px solid #257de0; border-radius: 8px; padding: 10px 14px; margin: 0 0 10px; }
+  .measure h3 { margin: 0 0 4px; font-size: 11pt; display: flex; align-items: center; gap: 8px; }
+  .measure .num { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; background: #257de0; color: #fff; font-size: 9pt; }
+  .measure .why { margin: 0 0 6px; color: #3a4048; }
+  .measure ul { margin: 0 0 6px; padding-left: 18px; }
+  .measure li { margin: 0 0 3px; }
+  .measure .who { margin: 0; font-size: 9pt; color: #5f6670; }
   .print { position: fixed; top: 12px; right: 12px; padding: 8px 14px; border-radius: 6px; border: 0; background: #1b1f24; color: #fff; font-size: 13px; cursor: pointer; }
 </style></head><body>
 <button class="print noprint" onclick="window.print()">Spara som PDF</button>
@@ -300,6 +318,8 @@ export function buildReportHtml(input: ReportInput): string {
 </div>
 <div class="box">${summary.map((s) => `<p>${esc(s)}</p>`).join('')}</div>
 ${points.length ? `<h2>${esc(purpose.pointsTitle)}</h2><div class="box"><ul>${points.map((p) => `<li>${esc(p)}</li>`).join('')}</ul></div>` : ''}
+${measures.length ? `<h2>Förslag på åtgärder</h2><p class="sub">Utgår från mönstren i siffrorna, de tydligaste först. Arbetssätten är kända inom brottsförebyggande arbete. Se dem som underlag för samtal med Polisen och andra, inte som en garanti.</p>
+${measures.map((m, i) => `<div class="measure"><h3><span class="num">${i + 1}</span>${esc(m.title)}</h3><p class="why">${esc(m.why)}</p><ul>${m.steps.map((x) => `<li>${esc(x)}</li>`).join('')}</ul><p class="who"><b>Vem:</b> ${esc(m.who)}</p></div>`).join('')}` : ''}
 <div class="block"><h2>I fokus</h2><p class="sub">Antal anmälda brott${input.previous ? ', jämfört med perioden innan' : ''}.</p>
 <table>${groupHead}${focused.map(groupRow).join('')}</table></div>
 ${compared ? `<div class="block"><h2>Jämfört med andra</h2><p class="sub">Anmälda brott per 10 000 invånare under perioden. Liknande kommuner är de tre närmast i folkmängd: ${esc(list(compared.similar))}.${compared.lan ? ` Länet är ${esc(compared.lan)} utom ${esc(input.kommun)}.` : ''}</p>
@@ -315,6 +335,8 @@ ${notable.length ? `<div class="block"><h2>Allvarliga händelser</h2><p class="s
 <h2>Vanligaste brotten i fokus</h2><div class="cols">${crimeRows || '<p class="note">Inga anmälda brott i de här typerna.</p>'}</div>
 ${areas.length ? `<div class="block"><h2>Var brotten sker</h2><p class="sub">${gathered ? `${gathered.share} procent av ${esc(inFocusWord)} skedde i de ${gathered.top} mest drabbade av kommunens ${gathered.areas} områden. ` : ''}Här är de ${areas.length} områdena med flest. Områdena är SCB:s statistikområden (RegSO), ungefär stadsdelar eller delar av orter. Områden med färre än 5 brott visas inte.</p>
 <table><tr><th>Område</th><th></th><th>${areaFocus.length ? 'I fokus' : 'Brott'}</th><th>Alla brott</th><th class="l">Vanligast</th></tr>${areaRows}</table></div>` : ''}
+${hotspots.length ? `<h2>De mest drabbade områdena</h2><p class="sub">Alla brott i varje område jämfört med resten av kommunen. Grupper som är klart vanligare här är markerade.</p>
+<div class="cols">${hotspots.map((h) => `<div class="block"><h3>${esc(h.name)} <span class="muted">${fmt(h.total)} brott</span></h3><ul class="list">${h.groups.filter((g) => g.category !== 'Övrigt').slice(0, 6).map((g) => `<li><span>${g.standing === 'vanligare' ? `<b>${esc(g.category)}</b>` : esc(g.category)}</span><span>${g.share} % <span class="muted">(${g.restShare} %)</span></span></li>`).join('')}</ul></div>`).join('')}</div><p class="note">Andel av områdets brott. Inom parentes: andelen i resten av kommunen. Fetstil betyder klart vanligare här, mer än vad slumpen ger.</p>` : ''}
 ${rising.length ? `<div class="block"><h2>Områden som ökar</h2><p class="sub">Områden med minst 10 brott${areaFocus.length ? ' i fokus' : ''} och klart fler än perioden innan.</p>
 <table><tr><th>Område</th><th>Perioden</th><th>Innan</th><th>Förändring</th></tr>${rising.map((a) => `<tr><td>${esc(a.name)}</td><td class="me">${fmt(a.now)}</td><td>${fmt(a.before)}</td><td>${a.change === null ? 'nytt' : signed(a.change)}</td></tr>`).join('')}</table></div>` : ''}
 ${delays.length ? `<div class="block"><h2>Hur sent brotten anmäls</h2><p class="sub">Andel som anmäldes mer än en vecka efter brottsdagen.${late !== null ? ` För alla brott i kommunen var det ${late} procent.` : ''} Brott som anmäls sent har ofta upptäckts sent.</p>
