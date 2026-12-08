@@ -98,9 +98,9 @@ const SeasonBars = ({ season, color }: { season: NonNullable<ReturnType<typeof s
  * and the pattern over the year once two years are uploaded.
  */
 const ReportedTrends = ({ kommun, months }: { kommun: string | null; months: MonthInfo[] }) => {
-  const [scope, setScope] = useState<'kommun' | 'riket'>('kommun');
   const [category, setCategory] = useState<string | null>(null);
-  const place = scope === 'kommun' && kommun ? kommun : null;
+  // The chosen kommun alone, or the whole country when none is chosen (the area picker at the top)
+  const place = kommun;
   const { rows, failed } = useReportedSeries(place, months);
 
   const recent = useMemo(() => months.slice(0, SERIES_MONTHS), [months]);
@@ -116,12 +116,6 @@ const ReportedTrends = ({ kommun, months }: { kommun: string | null; months: Mon
 
   return (
     <div>
-      {kommun && (
-        <div className="mb-3 flex gap-2" role="group" aria-label="Område">
-          <button type="button" className={chipClass(!!place)} aria-pressed={!!place} onClick={() => setScope('kommun')}>{kommun}</button>
-          <button type="button" className={chipClass(!place)} aria-pressed={!place} onClick={() => setScope('riket')}>Hela Sverige</button>
-        </div>
-      )}
       <CategoryChips groups={groups} value={category} onChange={setCategory} />
       <div className="mt-3">
         {failed ? (

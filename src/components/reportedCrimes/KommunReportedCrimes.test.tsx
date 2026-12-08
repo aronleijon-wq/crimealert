@@ -115,22 +115,34 @@ describe('All reported crimes, for Pro', () => {
     expect(pick).toHaveBeenCalledWith('Lund');
   });
 
-  it('opens Djupanalys on the whole country, with what stands out, trends and a comparison', async () => {
+  it('shows the whole country when no kommun is chosen', async () => {
     access.pro = true;
-    show(<ReportedCrimesDeep kommun="Lund" onSelectKommun={vi.fn()} />);
-    // The whole country: 5 204 reports in Lund, Malmö and Bjurholm
+    show(<ReportedCrimesDeep kommun={null} onSelectKommun={vi.fn()} />);
+    // 5 204 reports in Lund, Malmö and Bjurholm
     expect(await screen.findByText('5 204')).toBeInTheDocument();
     expect(screen.getByText('Hela Sverige · november 2026')).toBeInTheDocument();
-
     fireEvent.click(screen.getByRole('tab', { name: 'Upptäckter' }));
     expect(screen.getByText(/Uträknat ur Polisens siffror, inte gissat/)).toBeInTheDocument();
-    expect(screen.getAllByText(/Säkerhet: (hög|medel)/).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('tab', { name: 'Trender' }));
+    await vi.waitFor(() => expect(rpc).toHaveBeenCalledWith('reported_crime_series', { _kommun: null, _from: '2021-12-01', _to: '2026-11-30' }));
+  });
+
+  it('shows only the chosen kommun, with what stands out there, its trends and a comparison', async () => {
+    access.pro = true;
+    show(<ReportedCrimesDeep kommun="Lund" onSelectKommun={vi.fn()} />);
+    expect(await screen.findByText('Lund · november 2026')).toBeInTheDocument();
+    // Not the country beside it
+    expect(screen.queryByText('Hela Sverige · november 2026')).toBeNull();
+    expect(screen.queryByText('5 204')).toBeNull();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Upptäckter' }));
+    expect(screen.getByText('Upptäckter · Lund · november 2026')).toBeInTheDocument();
+    expect(screen.queryByText('I hela landet')).toBeNull();
 
     fireEvent.click(screen.getByRole('tab', { name: 'Trender' }));
     expect(await screen.findByRole('button', { name: /^november 2026: 2.324 anmälningar$/ })).toBeInTheDocument();
     expect(rpc).toHaveBeenCalledWith('reported_crime_series', { _kommun: 'Lund', _from: '2021-12-01', _to: '2026-11-30' });
-    fireEvent.click(screen.getByRole('button', { name: 'Hela Sverige' }));
-    await vi.waitFor(() => expect(rpc).toHaveBeenCalledWith('reported_crime_series', { _kommun: null, _from: '2021-12-01', _to: '2026-11-30' }));
+    expect(screen.queryByRole('button', { name: 'Hela Sverige' })).toBeNull();
 
     fireEvent.click(screen.getByRole('tab', { name: 'Jämför' }));
     const table = await screen.findByRole('table');
