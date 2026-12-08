@@ -6,10 +6,11 @@
 // only notes those who already have it, so existing members get nothing).
 // { preview: true } from a signed-in admin (the admin page's button) sends all five, marked
 // [Test], to the admin's own address, with a real week from their kommun, and logs nothing.
-// { monthly: { count | preview | send: true, month? } } from a signed-in admin is the month's
-// reported crimes (_shared/monthlyCrimes) to every account: count says to how many, preview sends
-// the three versions to the admin, send sends for about a minute and says how many are left, so the
-// admin page calls again until none are. Each is logged as monthly:YYYY-MM, so nobody gets two.
+// { monthly: { count | preview | start | stop: true, month? } } from a signed-in admin is the
+// month's reported crimes (_shared/monthlyCrimes) to every account: count says to how many,
+// preview sends the three versions to the admin, start puts the month in line (ingest_state
+// monthly-email:YYYY-MM) and the hourly run sends a little a day, under Resend's free 100 a day,
+// until all have it; stop takes it out of line. Each is logged as monthly:YYYY-MM, so nobody gets two.
 //
 // Needs RESEND_API_KEY (as admin-alerts); LIFECYCLE_FROM picks the sender, else
 // CrimeAlert <hej@crimealert.se>. Without the key it does nothing.
@@ -23,6 +24,7 @@ import {
 } from '../_shared/lifecycleEmails.ts';
 import {
   monthFacts, monthRange, newestWholeMonth, previousMonth, publishedPerKommun, WHOLE_MONTH_DAYS,
+  dayStart, daysLeft, inSendingHours, monthlyBudget, MONTHLY_PER_DAY,
   type ArchiveEvent, type DayRow, type MonthFacts, type SumRow,
 } from '../_shared/monthlyCrimes.ts';
 
@@ -113,6 +115,36 @@ async function sendBatch(resendKey: string, kind: Kind, mails: { to: string; mai
   return taken;
 }
 
+type ReportedMonth = NonNullable<KommunWeekLite['reported']>;
+
+/**
+ * The newest whole month of Polisen's list of reported crimes in each kommun, against the events
+ * Polisen published there the same month, for the e-mails about the week. None when that month is
+ * older than the one before last: old numbers would mislead. Never throws: the e-mails go without.
+ */
+async function reportedMonths(kommuner: string[], now: number): Promise<Map<string, ReportedMonth>> {
+  const out = new Map<string, ReportedMonth>();
+  if (!kommuner.length) return out;
+  try {
+    const days = await readAll<DayRow>((f, t) => db.from('reported_crime_month_days').select('month, days').order('month').range(f, t));
+    const month = newestWholeMonth(days);
+    if (!month || month < previousMonth(previousMonth(new Date(now).toISOString().slice(0, 7)))) return out;
+    const sums = await readAll<SumRow>((f, t) => db.from('reported_crime_month_sums').select('month, kommun, category, reports')
+      .eq('month', `${month}-01`).in('kommun', kommuner).order('kommun').order('category').range(f, t));
+    const { from, to } = monthRange(month);
+    const events = await readAll<ArchiveEvent>((f, t) => db.from('police_events_archive').select('area, original_type')
+      .gte('time', from).lt('time', to).order('id').range(f, t));
+    const published = publishedPerKommun(events, kommuner);
+    for (const k of kommuner) {
+      const reports = sums.filter((r) => r.kommun === k).reduce((n, r) => n + r.reports, 0);
+      if (reports > 0) out.set(k, { month, reports, published: published.get(k) ?? 0 });
+    }
+  } catch (e) {
+    console.error('[lifecycle-emails] reported month', e);
+  }
+  return out;
+}
+
 const lastTwoWeeks = (now: number) => readAll<SummaryEvent>((f, t) => db.from('police_events_archive').select('area, original_type, time')
   .gte('time', new Date(now - 14 * DAY).toISOString()).order('time', { ascending: false }).range(f, t));
 
@@ -183,7 +215,8 @@ async function preview(req: Request, now: number): Promise<Response> {
   if (user instanceof Response) return user;
 
   const kommun = (await firstKommun(user.id)) ?? 'Stockholm';
-  const week = { ...summarizeKommun(await lastTwoWeeks(now), kommun, now), slug: kommunSlug(kommun) };
+  const reported = (await reportedMonths([kommun], now)).get(kommun) ?? null;
+  const week = { ...summarizeKommun(await lastTwoWeeks(now), kommun, now), slug: kommunSlug(kommun), reported };
   const unsubscribeUrl = await unsubscribeFor(user.id);
   const sent: string[] = [];
   for (const kind of ['welcome', 'day3', 'day7', 'comeback', 'pro_welcome'] as const) {
@@ -198,8 +231,8 @@ async function preview(req: Request, now: number): Promise<Response> {
 
 /** E-mails in one request to Resend, at most 100 */
 const MONTHLY_BATCH = 100;
-/** A call stops starting new batches after this long, well within the function's time limit */
-const MONTHLY_BUDGET_MS = 60_000;
+/** The month waiting to go out, in ingest_state */
+const QUEUE = 'monthly-email:';
 
 /** The month's numbers: the sums of the month and the month before, and Polisen's published events */
 async function monthData(asked: unknown) {
@@ -269,11 +302,90 @@ async function monthlyRecipients(month: string, now: number): Promise<{ todo: Re
   return { todo, done };
 }
 
-async function monthly(req: Request, body: { month?: unknown; count?: boolean; preview?: boolean; send?: boolean }, now: number): Promise<Response> {
+/** E-mails sent today: in all (the welcome e-mails too) and of the month's */
+async function sentToday(now: number): Promise<{ all: number; monthly: number }> {
+  const since = dayStart(now);
+  const [all, monthly] = await Promise.all([
+    db.from('lifecycle_email_log').select('user_id', { count: 'exact', head: true }).gte('sent_at', since),
+    db.from('lifecycle_email_log').select('user_id', { count: 'exact', head: true }).gte('sent_at', since).like('kind', 'monthly:%'),
+  ]);
+  if (all.error || monthly.error) throw new Error((all.error ?? monthly.error)!.message);
+  return { all: all.count ?? 0, monthly: monthly.count ?? 0 };
+}
+
+/** The month in line to go out, or null */
+async function queuedMonth(): Promise<string | null> {
+  const { data } = await db.from('ingest_state').select('key').like('key', `${QUEUE}%`).order('key', { ascending: false }).limit(1);
+  return (data as { key: string }[] | null)?.[0]?.key.slice(QUEUE.length) ?? null;
+}
+
+/** Up to `limit` of the month's e-mails, claimed first so two runs never send the same one */
+async function sendMonthly(resendKey: string, data: NonNullable<Awaited<ReturnType<typeof monthData>>>, now: number, limit: number) {
+  const { month } = data;
+  const { todo, done } = await monthlyRecipients(month, now);
+  const kommuner = [...new Set(todo.map((r) => r.kommun).filter((k): k is string => !!k))];
+  const facts = factsOf(data, kommuner);
+  // A kommun without a single reported crime is a name Polisen's list does not use: the country then
+  const factsFor = (r: Recipient) => (r.kommun && facts(r.kommun).reports > 0 ? facts(r.kommun) : facts(null));
+
+  const kind = `monthly:${month}`;
+  let sent = 0;
+  let failed = 0;
+  let taken = 0;
+  for (let i = 0; i < Math.min(todo.length, limit); i += MONTHLY_BATCH) {
+    const part = todo.slice(i, Math.min(i + MONTHLY_BATCH, limit));
+    const { data: claimed, error } = await db.from('lifecycle_email_log')
+      .upsert(part.map((r) => ({ user_id: r.id, kind })), { onConflict: 'user_id,kind', ignoreDuplicates: true }).select('user_id');
+    if (error) throw new Error(error.message);
+    const ours = new Set((claimed ?? []).map((c: { user_id: string }) => c.user_id));
+    taken += part.length - ours.size;
+    const batch = part.filter((r) => ours.has(r.id));
+    if (!batch.length) continue;
+
+    const mails = await Promise.all(batch.map(async (r) => {
+      const unsubscribeUrl = await unsubscribeFor(r.id);
+      return { to: r.email, mail: monthlyEmail({ now, facts: factsFor(r), pro: r.pro, unsubscribeUrl }), unsubscribeUrl };
+    }));
+    const results = await sendBatch(resendKey, 'monthly', mails);
+    const lost = batch.filter((_, j) => !results[j]).map((r) => r.id);
+    sent += batch.length - lost.length;
+    failed += lost.length;
+    // A claim whose e-mail was not taken is given back, for the next run
+    for (const ids of chunks(lost)) await db.from('lifecycle_email_log').delete().eq('kind', kind).in('user_id', ids);
+    if (lost.length === batch.length) break;
+    await wait(600);
+  }
+  return { month, sent, failed, left: Math.max(0, todo.length - sent - taken), done: done + sent + taken };
+}
+
+/** The month in line, as much as today allows; out of line when everyone has it */
+async function monthlyDrip(resendKey: string, now: number, force = false) {
+  const month = await queuedMonth();
+  if (!month) return null;
+  if (!force && !inSendingHours(now)) return { month, sent: 0, reason: 'night' };
+  const today = await sentToday(now);
+  const limit = monthlyBudget(today.all, today.monthly);
+  const data = await monthData(month);
+  if (!data || data.month !== month) {
+    await db.from('ingest_state').delete().eq('key', `${QUEUE}${month}`);
+    return { month, sent: 0, reason: 'month_gone' };
+  }
+  const result = limit > 0 ? await sendMonthly(resendKey, data, now, limit) : null;
+  if (result && result.left === 0) await db.from('ingest_state').delete().eq('key', `${QUEUE}${month}`);
+  return result ?? { month, sent: 0, reason: 'daily_limit' };
+}
+
+async function monthly(req: Request, body: { month?: unknown; count?: boolean; preview?: boolean; start?: boolean; stop?: boolean }, now: number): Promise<Response> {
   const user = await adminOf(req);
   if (user instanceof Response) return user;
   const resendKey = Deno.env.get('RESEND_API_KEY');
-  if (!resendKey && !body.count) return json({ error: 'RESEND_API_KEY saknas' }, 503);
+  if (!resendKey && (body.preview || body.start)) return json({ error: 'RESEND_API_KEY saknas' }, 503);
+
+  if (body.stop) {
+    const { error } = await db.from('ingest_state').delete().like('key', `${QUEUE}%`);
+    if (error) throw new Error(error.message);
+    return json({ stopped: true });
+  }
 
   const data = await monthData(body.month);
   if (!data) return json({ error: 'Ingen hel månad är uppladdad' }, 409);
@@ -297,52 +409,34 @@ async function monthly(req: Request, body: { month?: unknown; count?: boolean; p
     return json({ month, sent, to: user.email, kommun });
   }
 
-  const { todo, done } = await monthlyRecipients(month, now);
-  const kommuner = [...new Set(todo.map((r) => r.kommun).filter((k): k is string => !!k))];
-  const facts = factsOf(data, kommuner);
-  // A kommun without a single reported crime is a name Polisen's list does not use: the country then
-  const factsFor = (r: Recipient) => (r.kommun && facts(r.kommun).reports > 0 ? facts(r.kommun) : facts(null));
-
-  if (!body.send) {
-    return json({ month, recipients: todo.length, done, pro: todo.filter((r) => r.pro).length, withKommun: todo.filter((r) => r.kommun).length });
-  }
-
-  const kind = `monthly:${month}`;
-  const started = Date.now();
-  let sent = 0;
-  let failed = 0;
-  let taken = 0;
-  for (let i = 0; i < todo.length && Date.now() - started < MONTHLY_BUDGET_MS; i += MONTHLY_BATCH) {
-    const part = todo.slice(i, i + MONTHLY_BATCH);
-    // Claimed first, so two calls at once never send the same e-mail
-    const { data: claimed, error } = await db.from('lifecycle_email_log')
-      .upsert(part.map((r) => ({ user_id: r.id, kind })), { onConflict: 'user_id,kind', ignoreDuplicates: true }).select('user_id');
+  if (body.start) {
+    // One month at a time in line: a new month replaces the old
+    await db.from('ingest_state').delete().like('key', `${QUEUE}%`);
+    const { error } = await db.from('ingest_state').upsert({ key: `${QUEUE}${month}`, last_run_at: new Date(now).toISOString() }, { onConflict: 'key' });
     if (error) throw new Error(error.message);
-    const ours = new Set((claimed ?? []).map((c: { user_id: string }) => c.user_id));
-    taken += part.length - ours.size;
-    const batch = part.filter((r) => ours.has(r.id));
-    if (!batch.length) continue;
-
-    const mails = await Promise.all(batch.map(async (r) => {
-      const unsubscribeUrl = await unsubscribeFor(r.id);
-      return { to: r.email, mail: monthlyEmail({ now, facts: factsFor(r), pro: r.pro, unsubscribeUrl }), unsubscribeUrl };
-    }));
-    const results = await sendBatch(resendKey!, 'monthly', mails);
-    const lost = batch.filter((_, j) => !results[j]).map((r) => r.id);
-    sent += batch.length - lost.length;
-    failed += lost.length;
-    // A claim whose e-mail was not taken is given back, for the next call
-    for (const ids of chunks(lost)) await db.from('lifecycle_email_log').delete().eq('kind', kind).in('user_id', ids);
-    // Resend said no to all of them: stop, and let the admin try again later
-    if (lost.length === batch.length) break;
-    await wait(600);
+    // The first ones now, whatever the hour: the admin is awake
+    const first = await monthlyDrip(resendKey!, now, true);
+    return json({ month, queued: true, sent: first?.sent ?? 0 });
   }
-  return json({ month, sent, failed, left: Math.max(0, todo.length - sent - taken), done: done + sent + taken });
+
+  const { todo, done } = await monthlyRecipients(month, now);
+  const queued = (await queuedMonth()) === month;
+  return json({
+    month, recipients: todo.length, done, pro: todo.filter((r) => r.pro).length, withKommun: todo.filter((r) => r.kommun).length,
+    queued, perDay: MONTHLY_PER_DAY, days: daysLeft(todo.length),
+  });
 }
 
+/** Every hour: the e-mails to new accounts first, then the month's e-mail with what room is left */
 async function run(now: number) {
   const resendKey = Deno.env.get('RESEND_API_KEY');
   if (!resendKey) return { sent: 0, reason: 'RESEND_API_KEY saknas' };
+  const result = await runLifecycle(resendKey, now);
+  const monthly = await monthlyDrip(resendKey, now).catch((e) => { console.error('[lifecycle-emails] monthly', e); return null; });
+  return { ...result, monthly };
+}
+
+async function runLifecycle(resendKey: string, now: number) {
 
   // The welcome to Pro first: it is about something that just happened
   const proWelcomed = await proWelcomes(resendKey, now).catch((e) => { console.error('[lifecycle-emails] pro welcome', e); return 0; });
@@ -385,10 +479,13 @@ async function run(now: number) {
   // Polisen's last two weeks, for the e-mails that tell what happened in a kommun
   const needsWeek = due.some((d) => (d.kind === 'day3' || d.kind === 'comeback') && kommunOf.has(d.id));
   const events = needsWeek ? await lastTwoWeeks(now) : [];
+  // And the last whole month of all reported crimes there
+  const weekKommuner = [...new Set(due.filter((d) => d.kind === 'day3' || d.kind === 'comeback').map((d) => kommunOf.get(d.id)).filter((k): k is string => !!k))];
+  const reported = needsWeek ? await reportedMonths(weekKommuner, now) : new Map<string, ReportedMonth>();
   const weeks = new Map<string, KommunWeekLite>();
   const weekOf = (kommun: string | undefined): KommunWeekLite | null => {
     if (!kommun) return null;
-    if (!weeks.has(kommun)) weeks.set(kommun, { ...summarizeKommun(events, kommun, now), slug: kommunSlug(kommun) });
+    if (!weeks.has(kommun)) weeks.set(kommun, { ...summarizeKommun(events, kommun, now), slug: kommunSlug(kommun), reported: reported.get(kommun) ?? null });
     return weeks.get(kommun)!;
   };
 
@@ -402,7 +499,7 @@ async function run(now: number) {
     if (!claimed?.length) continue;
 
     const unsubscribeUrl = `${FN_URL}?optout=${encodeURIComponent(await optOutToken(d.id, SECRET))}`;
-    const mail = lifecycleEmail(d.kind, { now, week: weekOf(kommunOf.get(d.id)), unsubscribeUrl });
+    const mail = lifecycleEmail(d.kind, { now, week: weekOf(kommunOf.get(d.id)), unsubscribeUrl, pro: pro.has(d.id) });
     if (await sendMail(resendKey, d.email, d.kind, mail, unsubscribeUrl)) {
       sent++;
     } else {

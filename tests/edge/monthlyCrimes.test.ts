@@ -129,3 +129,18 @@ describe('the monthly e-mail', () => {
     expect(m.html).toContain('/alerts');
   });
 });
+
+describe('a little a day', () => {
+  it('leaves room for the welcome e-mails under Resend\'s 100 a day', async () => {
+    const { monthlyBudget, inSendingHours, dayStart, daysLeft, MONTHLY_PER_DAY } = await import('../../supabase/functions/_shared/monthlyCrimes');
+    expect(monthlyBudget(0, 0)).toBe(MONTHLY_PER_DAY);
+    expect(monthlyBudget(60, 60)).toBe(0);
+    // 40 welcome e-mails already today: only 50 more in all
+    expect(monthlyBudget(40, 0)).toBe(50);
+    expect(monthlyBudget(95, 0)).toBe(0);
+    expect(inSendingHours(Date.parse('2026-12-08T09:00:00Z'))).toBe(true);
+    expect(inSendingHours(Date.parse('2026-12-08T01:00:00Z'))).toBe(false);
+    expect(dayStart(Date.parse('2026-12-08T15:30:00Z'))).toBe('2026-12-08T00:00:00.000Z');
+    expect(daysLeft(344)).toBe(6);
+  });
+});
