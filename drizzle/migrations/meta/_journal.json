@@ -211,6 +211,13 @@
       "when": 1796401517011,
       "tag": "0029_reported_crimes",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1796734305833,
+      "tag": "0030_reported_crime_areas",
+      "breakpoints": true
     }
   ]
 }

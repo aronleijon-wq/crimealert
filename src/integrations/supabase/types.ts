@@ -918,6 +918,39 @@ export type Database = {
         }
         Relationships: []
       }
+      reported_crime_area_counts: {
+        Row: {
+          code_id: number
+          deso: string
+          kommun: string
+          list_date: string
+          reports: number
+        }
+        ComputedFields: never
+        Insert: {
+          code_id: number
+          deso: string
+          kommun?: string
+          list_date: string
+          reports: number
+        }
+        Update: {
+          code_id?: number
+          deso?: string
+          kommun?: string
+          list_date?: string
+          reports?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reported_crime_area_counts_code_id_fkey"
+            columns: ["code_id"]
+            isOneToOne: false
+            referencedRelation: "crime_codes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       reported_crime_counts: {
         Row: {
           code_id: number
@@ -1263,6 +1296,10 @@ export type Database = {
         Args: { _list_date: string; _replace?: boolean; _rows: Json }
         Returns: number
       }
+      import_reported_month: {
+        Args: { _from: string; _replace?: boolean; _rows: Json; _to: string }
+        Returns: number
+      }
       invite_from: {
         Args: { _code: string }
         Returns: {
@@ -1354,6 +1391,14 @@ export type Database = {
       }
       police_fetch_status: { Args: Record<PropertyKey, never>; Returns: Json }
       redeem_invite: { Args: { _code: string }; Returns: string }
+      reported_crime_areas: {
+        Args: { _from: string; _kommun: string; _to: string }
+        Returns: {
+          category: string
+          deso: string
+          reports: number
+        }[]
+      }
       reported_crime_details: {
         Args: { _from: string; _kommun: string; _to: string }
         Returns: {
