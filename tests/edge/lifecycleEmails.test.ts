@@ -62,6 +62,26 @@ describe('the e-mails', () => {
     expect(mail.text).toContain('Stöld (9)');
   });
 
+  it('gives few events as numbers, not per cent', () => {
+    const text = lifecycleEmail('day3', { ...base, week: { ...week, thisWeek: 4, lastWeek: 1 } }).text;
+    expect(text).toContain('Veckan innan: 1 händelse.');
+    expect(text).not.toContain('%');
+  });
+
+  it('sets last month\'s reported crimes against the events Polisen published, with Pro as the way to all', () => {
+    const reported = { month: '2026-11', reports: 287, published: 19 };
+    const free = lifecycleEmail('day3', { ...base, week: { ...week, reported } });
+    const plain = free.text.replace(/[\u00a0\u202f]/g, ' ');
+    expect(plain).toContain('I november anmäldes 287 brott i Nacka, men Polisen publicerade 19 händelser där samma månad.');
+    expect(free.html).toContain('/prisplan?utm_source=mejl&utm_campaign=day3');
+    const pro = lifecycleEmail('day3', { ...base, week: { ...week, reported }, pro: true });
+    expect(pro.html).toContain('/djupanalys?kommun=Nacka');
+    expect(pro.text).not.toContain('Med Pro');
+    // Without the month, no line about it
+    expect(lifecycleEmail('day3', { ...base, week }).text).not.toContain('anmäldes');
+    expect(lifecycleEmail('comeback', { ...base, week: { ...week, reported } }).text).toContain('287');
+  });
+
   it('asks you to choose a kommun when you have none', () => {
     expect(lifecycleEmail('day3', base).subject).toBe('Vad händer där du bor?');
   });
@@ -173,11 +193,11 @@ describe('Pro for inviting friends in the e-mails', () => {
     }
     expect(lifecycleEmail('day7', ctx).text).toContain('Vill du inte betala? Bjud in vänner.');
     expect(lifecycleEmail('pro_welcome', ctx).text).not.toContain('Hämta din länk');
-    // A small line at the end of the week in your kommun
+    // A small line at the end of day 3 without a kommun; with one, the week ends with the rating only
+    const noKommun = lifecycleEmail('day3', ctx);
+    expect(noKommun.text).toContain(`Bjud in en vän och få ${facts.INVITE_DAYS} dagar Pro gratis, upp till ${facts.INVITE_DAYS * facts.INVITE_MAX_FRIENDS} dagar.`);
+    expect(noKommun.html).toContain('/bjud-in?utm_source=mejl&utm_campaign=day3');
     const week = { kommun: 'Nacka', slug: 'nacka', thisWeek: 12, lastWeek: 10, top: { name: 'Inbrott', count: 4 } };
-    for (const mail of [lifecycleEmail('day3', { ...ctx, week }), lifecycleEmail('day3', ctx)]) {
-      expect(mail.text).toContain(`Bjud in en vän och få ${facts.INVITE_DAYS} dagar Pro gratis, upp till ${facts.INVITE_DAYS * facts.INVITE_MAX_FRIENDS} dagar.`);
-      expect(mail.html).toContain('/bjud-in?utm_source=mejl&utm_campaign=day3');
-    }
+    expect(lifecycleEmail('day3', { ...ctx, week }).html).not.toContain('/bjud-in');
   });
 });
