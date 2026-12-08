@@ -356,6 +356,28 @@ export type Database = {
         }
         Relationships: []
       }
+      event_views: {
+        Row: {
+          day: string
+          incident_id: string
+          source: string
+          views: number
+        }
+        ComputedFields: never
+        Insert: {
+          day: string
+          incident_id: string
+          source: string
+          views?: number
+        }
+        Update: {
+          day?: string
+          incident_id?: string
+          source?: string
+          views?: number
+        }
+        Relationships: []
+      }
       external_events: {
         Row: {
           area: string | null
@@ -1428,6 +1450,16 @@ export type Database = {
         Args: { _from?: string; _to?: string }
         Returns: undefined
       }
+      report_events: {
+        Args: { _from: string; _kommun: string; _to: string }
+        Returns: {
+          area: string
+          category: string
+          happened: string
+          has_time: boolean
+          title: string
+        }[]
+      }
       reported_crime_areas: {
         Args: { _from: string; _kommun: string; _to: string }
         Returns: {
@@ -1503,16 +1535,16 @@ export type Database = {
         Args: { _message: string; _rating: number; _source: string }
         Returns: string
       }
-      track_page_view: {
-        Args: { _device: string; _page: string }
-        Returns: undefined
-      }
       top_event_views: {
         Args: { _days: number; _limit?: number }
         Returns: Json
       }
       track_event_view: {
         Args: { _incident_id: string; _source: string }
+        Returns: undefined
+      }
+      track_page_view: {
+        Args: { _device: string; _page: string }
         Returns: undefined
       }
       track_visit_source: { Args: { _source: string }; Returns: undefined }
