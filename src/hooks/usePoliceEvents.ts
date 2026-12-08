@@ -67,6 +67,29 @@ const ANON_KEY = 'anon';
 // Keyed by user because the server returns delayed data to free users.
 const policeEventsCache = createSnapshotCache<Incident[]>();
 
+/** An event from police-events as the pages use it */
+const toIncident = (e: PoliceEventDto): Incident => ({
+  id: e.id,
+  type: e.type as IncidentType,
+  title: e.title,
+  description: e.description,
+  lat: e.lat,
+  lng: e.lng,
+  area: e.area,
+  time: e.time,
+  status: (e.status || 'active') as 'active' | 'resolved',
+  risk: (e.risk || 'low') as RiskLevel,
+  source: e.source,
+  approximate: e.location_precision !== 'exact' && e.location_precision !== 'street',
+  url: e.url || undefined,
+  originalType: e.originalType || undefined,
+  locationPrecision: e.location_precision || undefined,
+  descriptionTruncated: e.descriptionTruncated === true || undefined,
+  descriptionLocked: e.descriptionLocked === true || undefined,
+  // Kept, so the maps don't spread the marker a second time (into the water)
+  spread: e.spread === true || undefined,
+});
+
 async function requestPoliceEvents(accessToken?: string): Promise<Incident[]> {
   // The named places, read in their worker while the events load (lib/placeEvents)
   warmPlaceEvents();
@@ -81,27 +104,7 @@ async function requestPoliceEvents(accessToken?: string): Promise<Incident[]> {
   const fetchedAt = data.fetchedAt ? Date.parse(data.fetchedAt) : NaN;
   setSourceStatus({ fetchedAt: Number.isNaN(fetchedAt) ? null : fetchedAt, stale: data.stale === true });
 
-  const mapped: Incident[] = data.data.map((e) => ({
-    id: e.id,
-    type: e.type as IncidentType,
-    title: e.title,
-    description: e.description,
-    lat: e.lat,
-    lng: e.lng,
-    area: e.area,
-    time: e.time,
-    status: (e.status || 'active') as 'active' | 'resolved',
-    risk: (e.risk || 'low') as RiskLevel,
-    source: e.source,
-    approximate: e.location_precision !== 'exact' && e.location_precision !== 'street',
-    url: e.url || undefined,
-    originalType: e.originalType || undefined,
-    locationPrecision: e.location_precision || undefined,
-    descriptionTruncated: e.descriptionTruncated === true || undefined,
-    descriptionLocked: e.descriptionLocked === true || undefined,
-    // Kept, so the maps don't spread the marker a second time (into the water)
-    spread: e.spread === true || undefined,
-  }));
+  const mapped: Incident[] = data.data.map(toIncident);
   // An event whose text names a place it isn't in ("på Östermalm", left at Stockholm's centre in
   // Gamla stan) is moved there, and spread around it by the maps. Worked out in a worker
   // (lib/placeEvents), so the page stays smooth meanwhile
@@ -117,6 +120,30 @@ async function requestPoliceEvents(accessToken?: string): Promise<Incident[]> {
   // Sort by timestamp descending (newest first)
   mapped.sort((a, b) => new Date(b.time).getTime() - new Date(a.time).getTime());
   return mapped;
+}
+
+// Single events fetched this visit (pages/Handelse), so going back to one shows it at once
+const singleEvents = new Map<string, Incident>();
+
+/**
+ * One event by id, for its page opened from a notification: the server reads it from the archive
+ * (police-events ?id=), with the same rules as the list, so the page needn't wait for all events.
+ * Null when it is not there or not yet visible to this account.
+ */
+export async function fetchPoliceEvent(id: string): Promise<Incident | null> {
+  const known = singleEvents.get(id);
+  if (known) return known;
+  const { data: { session } } = await supabase.auth.getSession();
+  const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/police-events?id=${encodeURIComponent(id)}`, {
+    headers: { Authorization: `Bearer ${session?.access_token || import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}` },
+  });
+  if (!response.ok) return null;
+  const data: PoliceEventsResponse = await response.json();
+  const first = data?.success ? data.data?.[0] : undefined;
+  if (!first) return null;
+  const incident = toIncident(first);
+  singleEvents.set(id, incident);
+  return incident;
 }
 
 /** `quiet` skips the error toast, for pages where the data is only decoration (the landing page). */
