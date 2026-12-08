@@ -51,7 +51,13 @@ describe('visit sources', () => {
     expect(visitSource(SITE, 'https://crimealert.se/karta')).toBeNull();
     expect(visitSource(SITE, 'https://checkout.stripe.com/c/pay/x')).toBeNull();
     expect(visitSource(SITE, 'https://accounts.google.com/')).toBeNull();
+    expect(visitSource(SITE, 'https://appleid.apple.com/')).toBeNull();
     expect(visitSource(SITE, 'https://pqoiwiiydtikouzjrllx.supabase.co/auth/v1/verify')).toBeNull();
+  });
+
+  it('counts the iPhone app starting as the app, not as direct', () => {
+    expect(visitSource(SITE, '', true)).toBe('app');
+    expect(visitSource(`${SITE}?utm_source=mejl`, '', true)).toBe('mejl');
   });
 
   it('counts the new pages as page types, not addresses', () => {

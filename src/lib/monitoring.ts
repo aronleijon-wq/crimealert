@@ -122,15 +122,19 @@ const SOURCES: [RegExp, string][] = [
   [/(^|\.)linkedin\.com$|^lnkd\.in$/, 'linkedin'],
 ];
 // Coming back from signing in or paying is not a new visit
-const NOT_A_SOURCE = /(^|\.)(crimealert\.se|stripe\.com|supabase\.co|lovable\.app|lovableproject\.com)$|^accounts\.google\.[a-z.]+$/;
+const NOT_A_SOURCE = /(^|\.)(crimealert\.se|stripe\.com|supabase\.co|lovable\.app|lovableproject\.com)$|^accounts\.google\.[a-z.]+$|^appleid\.apple\.com$/;
 const UTM_ALIASES: Record<string, string> = { 'chatgpt.com': 'chatgpt', openai: 'chatgpt', facebook: 'meta', fb: 'meta', instagram: 'meta', ig: 'meta' };
 
-/** "chatgpt", "google", "meta", "direkt" or the linking site; null for a step inside the site. */
-export function visitSource(href: string, referrer: string): string | null {
+/**
+ * "chatgpt", "google", "meta", "direkt" or the linking site; null for a step inside the site.
+ * The iPhone app opens the site without a referrer each time it starts: "app", not "direkt".
+ */
+export function visitSource(href: string, referrer: string, inApp = false): string | null {
   let url: URL;
   try { url = new URL(href); } catch { return null; }
   const utm = (url.searchParams.get('utm_source') ?? '').trim().toLowerCase().replace(/[^a-z0-9.-]/g, '').replace(/^[.-]+/, '').slice(0, 40);
   if (utm) return UTM_ALIASES[utm] ?? utm;
+  if (inApp) return 'app';
   if (!referrer) return 'direkt';
   let host: string;
   try { host = new URL(referrer).hostname.toLowerCase().replace(/^www\./, ''); } catch { return 'direkt'; }
@@ -145,7 +149,7 @@ function trackVisitSource() {
   if (navigator.webdriver) return; // crawlers rendering the page, not visitors
   const nav = performance.getEntriesByType?.('navigation')[0] as PerformanceNavigationTiming | undefined;
   if (nav && nav.type !== 'navigate') return;
-  const source = visitSource(window.location.href, document.referrer);
+  const source = visitSource(window.location.href, document.referrer, /CrimeAlertApp/.test(navigator.userAgent));
   if (source) void rpc('track_visit_source', { _source: source });
 }
 
