@@ -984,6 +984,50 @@ export type Database = {
           },
         ]
       }
+      reported_crime_month_days: {
+        Row: {
+          days: number
+          first_day: string
+          last_day: string
+          month: string
+        }
+        ComputedFields: never
+        Insert: {
+          days: number
+          first_day: string
+          last_day: string
+          month: string
+        }
+        Update: {
+          days?: number
+          first_day?: string
+          last_day?: string
+          month?: string
+        }
+        Relationships: []
+      }
+      reported_crime_month_sums: {
+        Row: {
+          category: string
+          kommun: string
+          month: string
+          reports: number
+        }
+        ComputedFields: never
+        Insert: {
+          category: string
+          kommun: string
+          month: string
+          reports: number
+        }
+        Update: {
+          category?: string
+          kommun?: string
+          month?: string
+          reports?: number
+        }
+        Relationships: []
+      }
       reviews: {
         Row: {
           created_at: string
@@ -1235,6 +1279,10 @@ export type Database = {
         }[]
       }
       block_report_author: { Args: { _report_id: string }; Returns: undefined }
+      can_see_reported_crimes: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       community_reports_visible: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -1318,27 +1366,6 @@ export type Database = {
           type: string
         }[]
       }
-      kommun_reported_month: {
-        Args: { _kommun: string; _month: string }
-        Returns: {
-          category: string
-          lists: number
-          previous: number
-          previous_lists: number
-          reports: number
-        }[]
-      }
-      kommun_reported_week: {
-        Args: { _kommun: string }
-        Returns: {
-          category: string
-          previous: number
-          reports: number
-          riket: number
-          week_from: string
-          week_to: string
-        }[]
-      }
       lifecycle_candidates: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -1391,6 +1418,10 @@ export type Database = {
       }
       police_fetch_status: { Args: Record<PropertyKey, never>; Returns: Json }
       redeem_invite: { Args: { _code: string }; Returns: string }
+      refresh_reported_crime_sums: {
+        Args: { _from?: string; _to?: string }
+        Returns: undefined
+      }
       reported_crime_areas: {
         Args: { _from: string; _kommun: string; _to: string }
         Returns: {
@@ -1415,11 +1446,40 @@ export type Database = {
           reports: number
         }[]
       }
+      reported_crime_months: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          days: number
+          first_day: string
+          last_day: string
+          month: string
+        }[]
+      }
+      reported_crime_series: {
+        Args: { _from: string; _kommun: string; _to: string }
+        Returns: {
+          category: string
+          month: string
+          reports: number
+        }[]
+      }
       reported_crime_stats: {
         Args: { _from: string; _to: string }
         Returns: {
           category: string
           kommun: string
+          reports: number
+        }[]
+      }
+      reported_month_kommuner: {
+        Args: { _month: string }
+        Returns: {
+          categories: Json
+          kommun: string
+          last_year: number
+          last_year_categories: Json
+          previous: number
+          previous_categories: Json
           reports: number
         }[]
       }
