@@ -2,6 +2,7 @@
 // reported_month_kommuner and reported_crime_details return, turned into what Djupanalys, the
 // municipality pages and the monthly reports show.
 import { KOMMUN_POPULATION } from '@/data/kommunPopulation';
+import { shiftMonth } from '@/lib/monthlyReport';
 
 export interface DetailRow { list_date: string; category: string; crime: string; reports: number }
 
@@ -73,8 +74,19 @@ export function detailsCsv(rows: DetailRow[], kommun: string): string {
 
 /** A month uploaded: how many days it holds, and which (reported_crime_months) */
 export interface MonthInfo { month: string; days: number; first_day: string; last_day: string }
-/** One municipality in one month (reported_month_kommuner) */
-export interface KommunMonthRow { kommun: string; reports: number; previous: number; categories: Record<string, number> }
+/**
+ * One municipality in one month (reported_month_kommuner): its reports in all and per group, and
+ * the same for the month before and the same month a year earlier (0 and {} when not uploaded)
+ */
+export interface KommunMonthRow {
+  kommun: string;
+  reports: number;
+  previous: number;
+  last_year: number;
+  categories: Record<string, number>;
+  previous_categories: Record<string, number>;
+  last_year_categories: Record<string, number>;
+}
 
 /** "2026-11" from a month row */
 export const monthKey = (info: Pick<MonthInfo, 'month'>) => info.month.slice(0, 7);
@@ -86,6 +98,38 @@ export function monthBounds(month: string): [string, string] {
   const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
   return [`${month}-01`, `${month}-${String(last).padStart(2, '0')}`];
 }
+
+/** Calendar days in a month, "2026-11" → 30 */
+export const daysInMonth = (month: string) => {
+  const [y, m] = month.split('-').map(Number);
+  return new Date(Date.UTC(y, m, 0)).getUTCDate();
+};
+
+/** The month a month is compared with: the same month a year earlier when it is uploaded, else the month before */
+export interface Baseline {
+  kind: 'year' | 'month';
+  /** "2025-11" */
+  month: string;
+  /** Calendar days in the month shown divided by those in the baseline, so 30 days of November compare fairly with 31 of October */
+  dayRatio: number;
+}
+
+/** Null when the month or both possible baselines are incomplete: part of a month says nothing about change */
+export function baselineFor(month: string, months: MonthInfo[]): Baseline | null {
+  const whole = (key: string) => isWholeMonth(months.find((m) => monthKey(m) === key));
+  if (!whole(month)) return null;
+  const year = shiftMonth(month, -12);
+  const before = shiftMonth(month, -1);
+  const pick = whole(year) ? { kind: 'year' as const, month: year } : whole(before) ? { kind: 'month' as const, month: before } : null;
+  return pick && { ...pick, dayRatio: daysInMonth(month) / daysInMonth(pick.month) };
+}
+
+/** The baseline's total and groups in a row */
+export const baseCount = (r: KommunMonthRow, base: Baseline) => (base.kind === 'year' ? r.last_year : r.previous);
+export const baseGroups = (r: KommunMonthRow, base: Baseline) => (base.kind === 'year' ? r.last_year_categories : r.previous_categories);
+
+/** Change from b to a in percent, per calendar day; null when there is nothing to compare with */
+export const changeOver = (a: number, b: number, dayRatio: number) => (b > 0 ? Math.round((a / (b * dayRatio) - 1) * 100) : null);
 
 /** Municipalities with fewer reports than this are left out of the ranking: a few crimes in a small place say little */
 export const MIN_RANKED_REPORTS = 10;
@@ -99,7 +143,7 @@ export interface KommunRank {
   topShare: number;
   /** The group that is a clearly larger part of its crimes than of the country's, if any */
   standout: string | null;
-  /** Against the month before, only when both months are whole */
+  /** Against the baseline, per day, when there is one */
   change: number | null;
   rank: number;
 }
@@ -113,8 +157,9 @@ export interface KommunComparison {
 }
 
 /** The municipalities ranked by reports per 10 000 inhabitants, for all crimes or one group */
-export function compareKommuner(rows: KommunMonthRow[], category: string | null, whole: boolean): KommunComparison {
+export function compareKommuner(rows: KommunMonthRow[], category: string | null, base: Baseline | null): KommunComparison {
   const count = (r: KommunMonthRow) => (category ? r.categories[category] ?? 0 : r.reports);
+  const before = (r: KommunMonthRow, b: Baseline) => (category ? baseGroups(r, b)[category] ?? 0 : baseCount(r, b));
   const riketReports = rows.reduce((n, r) => n + count(r), 0);
   const totals = countryTotals(rows);
   const ranked = rows
@@ -128,7 +173,7 @@ export function compareKommuner(rows: KommunMonthRow[], category: string | null,
         top,
         topShare: r.reports ? Math.round((topCount / r.reports) * 100) : 0,
         standout: standout(r, totals)?.category ?? null,
-        change: whole && !category ? changePercent(r.reports, r.previous) : null,
+        change: base ? changeOver(count(r), before(r, base), base.dayRatio) : null,
         rank: 0,
       };
     })

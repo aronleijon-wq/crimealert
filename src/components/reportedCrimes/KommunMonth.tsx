@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMonthKommuner } from '@/hooks/useReportedCrimes';
 import { loadAreaNames, summarizeAreas, type AreaNames, type AreaRow } from '@/lib/crimeAreas';
-import { monthLabel, shiftMonth } from '@/lib/monthlyReport';
+import { monthLabel } from '@/lib/monthlyReport';
 import { reportedRpc } from '@/lib/reportedCrimeRpc';
 import {
-  changePercent, compareKommuner, countryTotals, dayRange, groupDetails, isWholeMonth, kommunVsRiket, monthBounds, monthKey, perTenThousand, standout, SWEDEN_POPULATION,
-  type DetailRow, type MonthInfo,
+  baseCount, baselineFor, changeOver, compareKommuner, countryTotals, dayRange, daysInMonth, groupDetails, isWholeMonth, kommunVsRiket, monthBounds, monthKey, perTenThousand, standout,
+  SWEDEN_POPULATION, type DetailRow, type MonthInfo,
 } from '@/lib/reportedCrimeSummary';
+import { kommunInsights } from '@/lib/reportedInsights';
 import { KOMMUN_POPULATION } from '@/data/kommunPopulation';
-import { AreaList, Box, CategoryDetailList, decimal, formatCount, GroupsVsRiket, signed } from './ReportedCrimeParts';
+import { AreaList, Box, CategoryDetailList, decimal, formatCount, GroupsVsRiket, InsightCard, signed } from './ReportedCrimeParts';
 
 const AREAS_SHOWN = 5;
 
@@ -68,12 +69,12 @@ const TopAreas = ({ kommun, month }: { kommun: string; month: string }) => {
 const KommunMonth = ({ kommun, month, months }: { kommun: string; month: string; months: MonthInfo[] }) => {
   const { rows, failed } = useMonthKommuner(month, true);
   const info = months.find((m) => monthKey(m) === month);
-  const previousInfo = months.find((m) => monthKey(m) === shiftMonth(month, -1));
-  const whole = isWholeMonth(info) && isWholeMonth(previousInfo);
+  const base = useMemo(() => baselineFor(month, months), [month, months]);
 
   const own = rows?.find((r) => r.kommun === kommun);
   const groups = useMemo(() => (rows ? kommunVsRiket(rows, kommun) : []), [rows, kommun]);
-  const ranking = useMemo(() => (rows ? compareKommuner(rows, null, whole) : null), [rows, whole]);
+  const ranking = useMemo(() => (rows ? compareKommuner(rows, null, base) : null), [rows, base]);
+  const insights = useMemo(() => (rows ? kommunInsights(rows, kommun, month, base) : []), [rows, kommun, month, base]);
 
   if (failed) return <p className="mt-3 text-sm text-muted-foreground">Siffrorna gick inte att hämta just nu. Försök igen om en stund.</p>;
   if (!rows) return <div className="mt-3 h-40 animate-pulse rounded-xl bg-muted" aria-hidden />;
@@ -86,9 +87,18 @@ const KommunMonth = ({ kommun, month, months }: { kommun: string; month: string;
     <div>
       <div className="mt-3 grid grid-cols-3 gap-2">
         <Box label="Anmälningar" value={formatCount(own.reports)} note={info && !isWholeMonth(info) ? dayRange(info.first_day, info.last_day) : 'Hela månaden'} />
-        <Box label="Mot månaden innan" value={signed(whole ? changePercent(own.reports, own.previous) : null)} note={whole ? `${formatCount(own.previous)} då` : 'När båda är hela'} />
+        <Box
+          label={base?.kind === 'year' ? 'Mot året innan' : 'Mot månaden innan'}
+          value={signed(base ? changeOver(own.reports, baseCount(own, base), base.dayRatio) : null)}
+          note={base ? `${formatCount(baseCount(own, base))} i ${monthLabel(base.month).split(' ')[0].slice(0, 3)}` : 'När båda är hela'}
+        />
         <Box label="Per 10 000 inv." value={decimal(perTenThousand(own.reports, KOMMUN_POPULATION[kommun] ?? 0))} note={`Riket: ${decimal(perTenThousand(riketTotal, SWEDEN_POPULATION))}`} />
       </div>
+      {base && base.dayRatio !== 1 && (
+        <p className="mt-2 text-[12px] text-muted-foreground">
+          Förändringen räknas per dag, eftersom {monthLabel(month).split(' ')[0]} har {daysInMonth(month)} dagar och {monthLabel(base.month).split(' ')[0]} {daysInMonth(base.month)}.
+        </p>
+      )}
       {rank && ranking && (
         <p className="mt-2 text-[13px] text-muted-foreground">
           Plats {rank.rank} av {ranking.ranked.length} kommuner räknat per invånare, där 1 har flest anmälningar.
@@ -101,6 +111,12 @@ const KommunMonth = ({ kommun, month, months }: { kommun: string; month: string;
       )}
       {info && !isWholeMonth(info) && (
         <p className="mt-1 text-[13px] text-muted-foreground">Månaden är inte komplett: bara anmälningar registrerade {dayRange(info.first_day, info.last_day)}.</p>
+      )}
+      {insights.length > 0 && (
+        <>
+          <h3 className="ca-meta mt-5 !text-[10px]">Upptäckter i {kommun}</h3>
+          <ul className="mt-2 space-y-2">{insights.map((i) => <InsightCard key={i.id} insight={i} />)}</ul>
+        </>
       )}
       <h3 className="ca-meta mt-5 !text-[10px]">Typ av brott jämfört med riket</h3>
       <div className="mt-2"><GroupsVsRiket groups={groups} /></div>

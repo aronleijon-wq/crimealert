@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { changePercent, compareKommuner, countryTotals, standout, dayRange, detailsCsv, groupDetails, isWholeMonth, kommunVsRiket, MIN_RANKED_REPORTS, monthBounds, perTenThousand, weeklyTotals } from './reportedCrimeSummary';
+import { changePercent, compareKommuner, countryTotals, standout, dayRange, detailsCsv, groupDetails, isWholeMonth, kommunVsRiket, MIN_RANKED_REPORTS, monthBounds, perTenThousand, weeklyTotals, type KommunMonthRow } from './reportedCrimeSummary';
 import { KOMMUN_POPULATION } from '@/data/kommunPopulation';
 
 describe('reportedCrimeSummary', () => {
@@ -39,19 +39,21 @@ describe('reportedCrimeSummary', () => {
     expect(isWholeMonth(undefined)).toBe(false);
   });
 
+  const row = (r: Pick<KommunMonthRow, 'kommun' | 'reports' | 'previous' | 'categories'>): KommunMonthRow => ({ last_year: 0, previous_categories: {}, last_year_categories: {}, ...r });
   const kommuner = [
-    { kommun: 'Lund', reports: 300, previous: 250, categories: { Stöld: 150, Inbrott: 60, Övrigt: 90 } },
-    { kommun: 'Malmö', reports: 900, previous: 1000, categories: { Stöld: 400, Våld: 200, Övrigt: 300 } },
-    { kommun: 'Bjurholm', reports: MIN_RANKED_REPORTS - 1, previous: 2, categories: { Stöld: MIN_RANKED_REPORTS - 1 } },
+    row({ kommun: 'Lund', reports: 300, previous: 250, categories: { Stöld: 150, Inbrott: 60, Övrigt: 90 } }),
+    row({ kommun: 'Malmö', reports: 900, previous: 1000, categories: { Stöld: 400, Våld: 200, Övrigt: 300 } }),
+    row({ kommun: 'Bjurholm', reports: MIN_RANKED_REPORTS - 1, previous: 2, categories: { Stöld: MIN_RANKED_REPORTS - 1 } }),
   ];
 
   it('ranks the municipalities per 10 000 inhabitants, leaving out those with a handful of reports', () => {
-    const all = compareKommuner(kommuner, null, true);
+    const october = { kind: 'month' as const, month: '2026-10', dayRatio: 1 };
+    const all = compareKommuner(kommuner, null, october);
     expect(all.ranked.map((r) => r.kommun)).toEqual(['Malmö', 'Lund']);
     expect(all.ranked[0]).toMatchObject({ rank: 1, reports: 900, top: 'Stöld', topShare: 44, change: -10 });
     expect(all.riketReports).toBe(1209);
-    expect(compareKommuner(kommuner, null, false).ranked[0].change).toBeNull();
-    const inbrott = compareKommuner(kommuner, 'Inbrott', true);
+    expect(compareKommuner(kommuner, null, null).ranked[0].change).toBeNull();
+    const inbrott = compareKommuner(kommuner, 'Inbrott', october);
     expect(inbrott.ranked.map((r) => [r.kommun, r.reports, r.change])).toEqual([['Lund', 60, null]]);
   });
 
@@ -68,8 +70,8 @@ describe('reportedCrimeSummary', () => {
     expect(standout(kommuner[0], country)).toEqual({ category: 'Inbrott', share: 20, riketShare: 5 });
     expect(standout(kommuner[1], country)).toMatchObject({ category: 'Våld' });
     // Nothing clearly larger than in the country, or too few reports
-    expect(standout({ kommun: 'Lund', reports: 100, previous: 0, categories: { Stöld: 50, Övrigt: 50 } }, country)).toBeNull();
+    expect(standout(row({ kommun: 'Lund', reports: 100, previous: 0, categories: { Stöld: 50, Övrigt: 50 } }), country)).toBeNull();
     expect(standout(kommuner[2], country)).toBeNull();
-    expect(compareKommuner(kommuner, null, true).ranked.map((r) => r.standout)).toEqual(['Våld', 'Inbrott']);
+    expect(compareKommuner(kommuner, null, null).ranked.map((r) => r.standout)).toEqual(['Våld', 'Inbrott']);
   });
 });

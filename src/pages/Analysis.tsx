@@ -61,7 +61,7 @@ const Overview = () => (
           Djupanalys
           <span className="rounded-full bg-[hsl(var(--ca-red)/0.15)] px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-[hsl(var(--ca-red))]">Pro</span>
         </span>
-        <span className="block text-sm text-muted-foreground">Alla anmälda brott per kommun, månad för månad, och vilka brott som är vanligast var. Dessutom riskindex, mest aktiva tider och trender.</span>
+        <span className="block text-sm text-muted-foreground">Alla anmälda brott per kommun, månad för månad, med karta, trender och uträknade upptäckter. Dessutom riskindex och mest aktiva tider.</span>
       </span>
       <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
     </Link>
@@ -515,7 +515,7 @@ const Analysis = ({ deep = false }: { deep?: boolean }) => {
       {!showDeep ? null : !isPremium ?
       <PremiumGate
         title="Riskanalys & Statistik"
-        description="Med Pro ser du alla anmälda brott per kommun, månad för månad, och hur kommunerna skiljer sig åt. Dessutom trender, mest aktiva tider och riskindex upp till 60 dagar bakåt, och export till PDF och CSV."
+        description="Med Pro ser du alla anmälda brott per kommun, månad för månad: karta, trender, upptäckter och jämförelser mellan kommuner. Dessutom mest aktiva tider och riskindex upp till 60 dagar bakåt, och export till PDF och CSV."
         free={{ to: '/statistik', label: 'Se brottsutvecklingen i hela Sverige gratis' }} /> :
 
 

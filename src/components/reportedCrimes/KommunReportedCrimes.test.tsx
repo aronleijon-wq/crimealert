@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
 const rpc = vi.fn();
@@ -19,14 +19,22 @@ const months = [
   { month: '2026-10-01', days: 31, first_day: '2026-10-01', last_day: '2026-10-31' },
 ];
 const kommuner = [
-  { kommun: 'Lund', reports: 1200, previous: 1000, categories: { Stöld: 500, Inbrott: 120, Bedrägeri: 200, Övrigt: 380 } },
-  { kommun: 'Malmö', reports: 4000, previous: 4100, categories: { Stöld: 1500, Våld: 600, Inbrott: 200, Övrigt: 1700 } },
+  { kommun: 'Lund', reports: 1200, previous: 1000, categories: { Stöld: 500, Inbrott: 120, Bedrägeri: 200, Övrigt: 380 }, previous_categories: { Stöld: 400, Inbrott: 100, Bedrägeri: 150, Övrigt: 350 } },
+  { kommun: 'Malmö', reports: 4000, previous: 4100, categories: { Stöld: 1500, Våld: 600, Inbrott: 200, Övrigt: 1700 }, previous_categories: { Stöld: 1550, Våld: 600, Inbrott: 250, Övrigt: 1700 } },
+  // Without the newer columns, as before the database is updated
   { kommun: 'Bjurholm', reports: 4, previous: 3, categories: { Stöld: 4 } },
+];
+const series = [
+  { month: '2026-10-01', category: 'Stöld', reports: 1950 },
+  { month: '2026-10-01', category: 'Inbrott', reports: 350 },
+  { month: '2026-11-01', category: 'Stöld', reports: 2004 },
+  { month: '2026-11-01', category: 'Inbrott', reports: 320 },
 ];
 const answers: Record<string, unknown> = {
   reported_crime_months: months,
   reported_month_kommuner: kommuner,
   reported_crime_areas: [],
+  reported_crime_series: series,
   reported_crime_details: [{ list_date: '2026-11-03', category: 'Inbrott', crime: 'Inbrottsstöld, fullbordat, i villa/radhus', reports: 7 }],
 };
 
@@ -54,7 +62,11 @@ describe('All reported crimes, for Pro', () => {
     access.pro = true;
     show(<KommunReportedCrimes kommun="Lund" />);
     expect(await screen.findByText('1 200')).toBeInTheDocument();
-    expect(screen.getByText('+20 %')).toBeInTheDocument();
+    // Per day: 1 200 in 30 days of November against 1 000 in 31 of October
+    expect(screen.getAllByText('+24 %')).toHaveLength(2);
+    // Far more than the country's −1 %, so it is a finding of its own
+    expect(screen.getByText('Anmälningarna ökade i Lund, mer än i riket')).toBeInTheDocument();
+    expect(screen.getByText(/november har 30 dagar och oktober 31/)).toBeInTheDocument();
     expect(screen.getByText(/Plats 2 av 2 kommuner/)).toBeInTheDocument();
     expect(screen.getByText('Bedrägeri')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Jämför med alla kommuner/ })).toHaveAttribute('href', '/djupanalys?kommun=Lund');
@@ -89,13 +101,42 @@ describe('All reported crimes, for Pro', () => {
     access.pro = true;
     const pick = vi.fn();
     show(<ReportedCrimesDeep kommun={null} onSelectKommun={pick} />);
-    const ranked = () => screen.queryAllByRole('listitem').map((li) => li.textContent?.match(/^\d+([A-ZÅÄÖ][a-zåäö-]+?)(mest|\d)/)?.[1]);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Kommuner' }));
+    const ranked = () => within(screen.getByRole('list', { name: 'Kommunerna i ordning' })).queryAllByRole('listitem')
+      .map((li) => li.textContent?.match(/^\d+([A-ZÅÄÖ][a-zåäö-]+?)(mest|\d)/)?.[1]);
     await vi.waitFor(() => expect(ranked()).toEqual(['Malmö', 'Lund']));
+    expect(screen.getByRole('img', { name: /Karta över Sveriges kommuner/ })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Inbrott' }));
     expect(ranked()).toEqual(['Lund', 'Malmö']);
     fireEvent.click(screen.getByRole('button', { name: 'Alla brott' }));
     expect(screen.getAllByText('mycket bedrägeri')).toHaveLength(1);
     fireEvent.click(screen.getAllByRole('button').find((b) => /^\d+Lund/.test(b.textContent ?? ''))!);
     expect(pick).toHaveBeenCalledWith('Lund');
+  });
+
+  it('opens Djupanalys on the whole country, with what stands out, trends and a comparison', async () => {
+    access.pro = true;
+    show(<ReportedCrimesDeep kommun="Lund" onSelectKommun={vi.fn()} />);
+    // The whole country: 5 204 reports in Lund, Malmö and Bjurholm
+    expect(await screen.findByText('5 204')).toBeInTheDocument();
+    expect(screen.getByText('Hela Sverige · november 2026')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Upptäckter' }));
+    expect(screen.getByText(/Uträknat ur Polisens siffror, inte gissat/)).toBeInTheDocument();
+    expect(screen.getAllByText(/Säkerhet: (hög|medel)/).length).toBeGreaterThan(0);
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Trender' }));
+    expect(await screen.findByRole('button', { name: /^november 2026: 2.324 anmälningar$/ })).toBeInTheDocument();
+    expect(rpc).toHaveBeenCalledWith('reported_crime_series', { _kommun: 'Lund', _from: '2021-12-01', _to: '2026-11-30' });
+    fireEvent.click(screen.getByRole('button', { name: 'Hela Sverige' }));
+    await vi.waitFor(() => expect(rpc).toHaveBeenCalledWith('reported_crime_series', { _kommun: null, _from: '2021-12-01', _to: '2026-11-30' }));
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Jämför' }));
+    const table = await screen.findByRole('table');
+    expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Mått', 'Lund', 'Staffanstorp', 'Lomma']);
+    fireEvent.click(screen.getByRole('button', { name: 'Ta bort Staffanstorp' }));
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Lägg till kommun' }), { target: { value: 'malm' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Malmö' }));
+    expect(within(screen.getByRole('table')).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Mått', 'Lund', 'Lomma', 'Malmö']);
   });
 });
