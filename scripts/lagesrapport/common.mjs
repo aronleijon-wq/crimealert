@@ -1,4 +1,4 @@
-// Shared by the kommun report (build.mjs) and the property report (fastighet.mjs).
+// Shared by the kommun report (build.mjs), the property report (fastighet.mjs) and the security report (sakerhet.mjs).
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
@@ -35,11 +35,16 @@ const DISTRICT_NAMES = {
   'Malmö': ['Möllevången', 'Rosengård', 'Hyllie', 'Limhamn', 'Västra Hamnen', 'Gamla Staden', 'Värnhem', 'Kirseberg', 'Fosie', 'Husie', 'Oxie', 'Bunkeflostrand', 'Lindängen', 'Holma', 'Kroksbäck', 'Seved', 'Södervärn', 'Sofielund', 'Augustenborg', 'Nydala', 'Hermodsdal', 'Kronprinsen', 'Davidshall', 'Triangeln', 'Bellevue', 'Ribersborg', 'Slottsstaden', 'Lorensborg', 'Almhög', 'Persborg', 'Lugnet', 'Rådmansvången', 'Västervång', 'Herrgården', 'Törnrosen', 'Jägersro', 'Kastanjegården', 'Heleneholm', 'Söderkulla', 'Gullviksborg', 'Klagshamn', 'Tygelsjö', 'Bulltofta', 'Inre Hamnen', 'Kulladal', 'Videdal', 'Toftanäs', 'Djupadal', 'Nyhem', 'Segevång', 'Ellstorp', 'Rostorp', 'Ögårdsparken', 'Lönngården', 'Kryddgården', 'Apelgården', 'Östervärn', 'Annelund', 'Hindby', 'Käglinge', 'Stenkällan', 'Fåglavik', 'Mellanhedan', 'Fortuna'],
 };
 
-/** Returns (lat, lng) => the name of the nearest stadsdel in the kommun, or null */
-export function districtFinder(kommun) {
+/** The kommun's stadsdelar as [name, lat, lng, kind] */
+export function districtList(kommun) {
   const all = JSON.parse(readFileSync(new URL('../../src/data/districts.json', import.meta.url), 'utf8'))[kommun] ?? [];
   const wanted = new Set(DISTRICT_NAMES[kommun] ?? []);
-  const districts = all.filter(([name, , , kind]) => (wanted.size ? wanted.has(name) : kind === 's'));
+  return all.filter(([name, , , kind]) => (wanted.size ? wanted.has(name) : kind === 's'));
+}
+
+/** Returns (lat, lng) => the name of the nearest stadsdel in the kommun, or null */
+export function districtFinder(kommun) {
+  const districts = districtList(kommun);
   return (lat, lng) => {
     let best = null;
     for (const [name, dlat, dlng] of districts) {
