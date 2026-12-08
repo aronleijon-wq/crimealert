@@ -12,6 +12,7 @@ import { haptics } from './haptics';
 import ProCelebration from './ProCelebration';
 import { recordMoment } from './review';
 import PremiumTeaser from '@/components/account/PremiumTeaser';
+import { SHOW_PREMIUM_TEASER } from '@/lib/premiumTeaser';
 import ProHero from './ProHero';
 import './pro.css';
 import { offerName } from '../../supabase/functions/_shared/planFacts';
@@ -246,8 +247,8 @@ const AppPro = () => {
           </p>
         )}
 
-        {/* Premium, coming: interest only, nothing sold here */}
-        <PremiumTeaser tone="app" />
+        {/* Premium, coming: interest only, nothing sold here. Hidden for now (lib/premiumTeaser) */}
+        {SHOW_PREMIUM_TEASER && <PremiumTeaser tone="app" />}
 
         <div className="mt-7 flex items-center justify-center gap-5 text-[13px] font-medium text-white/55">
           {canBuy && !isPremium && (
