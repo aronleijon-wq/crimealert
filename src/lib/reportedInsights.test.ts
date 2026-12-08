@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { biggestGap, compareGroups, findInsights, kommunInsights, monthlyPoints, seasonProfile, zScore, type MonthPoint } from './reportedInsights';
+import { biggestGap, compareGroups, findInsights, kommunInsights, kommunProfile, monthlyPoints, seasonProfile, zScore, type MonthPoint } from './reportedInsights';
 import { baselineFor, type KommunMonthRow, type MonthInfo } from './reportedCrimeSummary';
 
 const whole = (month: string, days = 30): MonthInfo => ({ month: `${month}-01`, days, first_day: `${month}-01`, last_day: `${month}-${days}` });
@@ -116,5 +116,35 @@ describe('Upptäckter in the reported crimes', () => {
     // Gotland has none, so no group counts
     expect(biggestGap(groups)).toBeNull();
     expect(biggestGap(compareGroups(rows, ['Lund', 'Åre']))).toMatchObject({ category: 'Stöld', high: 'Åre', low: 'Lund' });
+  });
+});
+
+describe('one kommun against the country', () => {
+  const peers = () => ['Lund', 'Gotland'];
+
+  it('finds what is clearly more common, with its place and the peers', () => {
+    const p = kommunProfile(rows, 'Åre', peers)!;
+    const theft = p.groups.find((g) => g.category === 'Stöld')!;
+    expect(theft.standing).toBe('högre');
+    expect(theft.rank).toBe(1);
+    expect(theft.ranked).toBe(5);
+    // Gotland has no row, so only Lund is a peer
+    expect(p.peers).toEqual(['Lund']);
+    expect(theft.peersPerTenK).toBeCloseTo((560 / 131_590) * 100_000 / 10, 0);
+    // No fraud in Åre, but too few expected there to call it clearly less
+    expect(p.groups.find((g) => g.category === 'Bedrägeri')!.standing).toBe('som riket');
+    expect(p.groups.some((g) => g.category === 'Övrigt')).toBe(false);
+    expect(kommunProfile(rows, 'Gotland', peers)).toBeNull();
+  });
+
+  it('finds what is clearly less common', () => {
+    const big = [
+      row('Stockholm', { Stöld: 100, Våld: 2000 }, {}),
+      row('Göteborg', { Stöld: 60000, Våld: 1200 }, {}),
+    ];
+    const p = kommunProfile(big, 'Stockholm', () => [])!;
+    expect(p.groups.find((g) => g.category === 'Stöld')!.standing).toBe('lägre');
+    expect(p.groups.find((g) => g.category === 'Våld')!.standing).toBe('högre');
+    expect(p.all.peersPerTenK).toBeNull();
   });
 });

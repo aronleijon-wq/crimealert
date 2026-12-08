@@ -106,7 +106,7 @@ describe('All reported crimes, for Pro', () => {
     const ranked = () => within(screen.getByRole('list', { name: 'Kommunerna i ordning' })).queryAllByRole('listitem')
       .map((li) => li.textContent?.match(/^\d+([A-ZÅÄÖ][a-zåäö-]+?)(mest|\d)/)?.[1]);
     await vi.waitFor(() => expect(ranked()).toEqual(['Malmö', 'Lund']));
-    expect(screen.getByRole('img', { name: /Karta över Sveriges kommuner/ })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: /Karta över Sveriges kommuner/ })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Inbrott' }));
     expect(ranked()).toEqual(['Lund', 'Malmö']);
     fireEvent.click(screen.getByRole('button', { name: 'Alla brott' }));
@@ -137,6 +137,9 @@ describe('All reported crimes, for Pro', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: 'Upptäckter' }));
     expect(screen.getByText('Upptäckter · Lund · november 2026')).toBeInTheDocument();
+    // Lund against the rest of Sweden, group by group
+    expect(screen.getByText('Lund mot resten av Sverige · november 2026')).toBeInTheDocument();
+    expect(screen.getByText(/Lund har.*anmälda brott per 10.000 invånare/)).toBeInTheDocument();
     expect(screen.queryByText('I hela landet')).toBeNull();
 
     fireEvent.click(screen.getByRole('tab', { name: 'Trender' }));

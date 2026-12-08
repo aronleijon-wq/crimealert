@@ -6,10 +6,12 @@ import {
   baselineFor, changeOver, countryTotals, dayRange, isWholeMonth, monthKey, perTenThousand, SWEDEN_POPULATION,
   type Baseline, type KommunMonthRow, type MonthInfo,
 } from '@/lib/reportedCrimeSummary';
-import { findInsights, kommunInsights, type Insight } from '@/lib/reportedInsights';
+import { similarKommuner } from '@/lib/deepCompare';
+import { findInsights, kommunInsights, kommunProfile, type Insight } from '@/lib/reportedInsights';
 import CompareKommuner from './CompareKommuner';
 import KommunMap from './KommunMap';
 import KommunMonth from './KommunMonth';
+import KommunProfileView from './KommunProfileView';
 import KommunRanking from './KommunRanking';
 import ReportedTrends from './ReportedTrends';
 import { Box, CategoryBars, CategoryChips, chipClass, decimal, formatCount, InsightCard, signed } from './ReportedCrimeParts';
@@ -106,6 +108,7 @@ const ReportedCrimesDeep = ({ kommun, onSelectKommun }: { kommun: string | null;
     () => (rows && month ? (kommun ? kommunInsights(rows, kommun, month, base) : findInsights(rows, month, base)) : []),
     [rows, month, base, kommun],
   );
+  const profile = useMemo(() => (rows && kommun ? kommunProfile(rows, kommun, similarKommuner) : null), [rows, kommun]);
 
   if (!months?.length || !month) return null;
   const info = months.find((m) => monthKey(m) === month) as MonthInfo;
@@ -169,6 +172,11 @@ const ReportedCrimesDeep = ({ kommun, onSelectKommun }: { kommun: string | null;
           </div>
         ))}
 
+        {tab === 'upptackter' && profile && kommun && (
+          <Card title={`${kommun} mot resten av Sverige · ${monthLabel(month)}`} footer={partial ? `${partial} ${SOURCE}` : SOURCE}>
+            <KommunProfileView profile={profile} kommun={kommun} />
+          </Card>
+        )}
         {tab === 'upptackter' && (
           <Card title={`Upptäckter · ${kommun ?? 'Hela Sverige'} · ${monthLabel(month)}`} footer="Säkerhet hög: slumpen ger nästan aldrig en så stor skillnad. Medel: tydlig, men en liten del kan vara slump. Förändringar räknas per dag.">
             {failed ? <Failed /> : rows ? <Discoveries insights={insights} base={base} kommun={kommun} /> : <Loading />}
