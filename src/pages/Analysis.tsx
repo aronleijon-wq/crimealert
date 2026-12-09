@@ -5,6 +5,7 @@ import { useSEO } from '@/hooks/useSEO';
 import PremiumGate from '@/components/PremiumGate';
 import { AlertTriangle, MapPin, RefreshCw, Search, X, ChevronDown, House, TreePine, Sun, Moon, Car, type LucideIcon } from 'lucide-react';
 import { usePoliceEvents } from '@/hooks/usePoliceEvents';
+import { findAreas, loadAreaIndex, type AreaHit } from '@/lib/areaSearch';
 import { useArchiveEvents } from '@/hooks/useArchiveEvents';
 import type { Incident } from '@/data/mockIncidents';
 import { useIsPremium } from '@/hooks/useIsPremium';
@@ -31,6 +32,7 @@ import { neighbourKommuner } from '@/lib/kommunPages';
 import { areaNames } from '@/lib/placeEvents';
 import { AreasCard, CompareCard, FocusChips, InsightsCard, TextFactsCard, WeekHeatmap } from '@/components/analysis/DeepCards';
 import ReportedCrimesDeep from '@/components/reportedCrimes/ReportedCrimesDeep';
+import AllCrimesNote from '@/components/reportedCrimes/AllCrimesNote';
 
 /**
  * On the website, above the full analysis: the app's statistics, trends where you live and
@@ -40,6 +42,7 @@ const Overview = () => (
   <section className="mx-auto max-w-7xl px-4 pt-6 md:px-6" aria-labelledby="oversikt-rubrik">
     <h1 id="oversikt-rubrik" className="text-xl font-bold text-foreground">Analys &amp; statistik</h1>
     <p className="mt-1 text-sm text-muted-foreground">Läget där du bor, hur brotten ändras och hur Sverige har förändrats sedan 2017.</p>
+    <AllCrimesNote className="mt-4" />
     <Link
       to="/brottsatlas"
       className="mt-4 flex items-center gap-4 rounded-2xl border border-[hsl(var(--ca-line-strong))] bg-card p-4 transition hover:border-[hsl(var(--ca-red)/0.5)]"
@@ -154,10 +157,19 @@ const TIME_RANGE_OPTIONS: {value: TimeRange;label: string;}[] = [
 const RANGE_DAYS: Record<TimeRange, number> = { '24h': 1, '7d': 7, '30d': 30, '60d': 60 };
 
 
-const MunicipalitySelector = ({ areas, selected, onSelect }: {areas: string[];selected: string | null;onSelect: (v: string | null) => void;}) => {
+const MunicipalitySelector = ({ areas, selected, onSelect, onPickArea }: {areas: string[];selected: string | null;onSelect: (v: string | null) => void;onPickArea?: (area: AreaHit) => void;}) => {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const ref = useRef<HTMLDivElement>(null);
+  // SCB's named areas, such as Fisksätra, loaded the first time someone types
+  const [areaIndex, setAreaIndex] = useState<Awaited<ReturnType<typeof loadAreaIndex>> | null>(null);
+  useEffect(() => {
+    if (!onPickArea || areaIndex || search.trim().length < 2) return;
+    let live = true;
+    loadAreaIndex().then((a) => live && setAreaIndex(a)).catch(() => undefined);
+    return () => { live = false; };
+  }, [onPickArea, areaIndex, search]);
+  const areaHits = onPickArea && areaIndex ? findAreas(areaIndex, search) : [];
 
   useEffect(() => {
     const handler = (e: MouseEvent) => {
@@ -192,7 +204,7 @@ const MunicipalitySelector = ({ areas, selected, onSelect }: {areas: string[];se
               autoFocus
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Sök kommun eller län"
+              placeholder={onPickArea ? 'Sök kommun, län eller område' : 'Sök kommun eller län'}
               className="w-full rounded-lg bg-[#1c1c1e] py-2.5 pl-9 pr-3 text-[16px] text-white placeholder:text-white/40 focus:outline-none" />
 
             </div>
@@ -213,8 +225,22 @@ const MunicipalitySelector = ({ areas, selected, onSelect }: {areas: string[];se
                 {a}
               </button>
           )}
-            {filtered.length === 0 &&
-          <p className="px-4 py-3 text-[15px] text-white/60">Ingen kommun med det namnet</p>
+            {areaHits.length > 0 &&
+          <>
+                <p className="border-t border-white/10 px-4 pb-1 pt-3 text-[12px] font-semibold uppercase tracking-wide text-white/50">Områden</p>
+                {areaHits.map((a) =>
+            <button
+              key={a.id}
+              onClick={() => {onPickArea!(a);setOpen(false);setSearch('');}}
+              className="flex w-full items-baseline justify-between gap-3 px-4 py-3 text-left text-[16px] text-white transition hover:bg-white/10">
+                    <span className="min-w-0 truncate">{a.name}</span>
+                    <span className="shrink-0 text-[13px] text-white/50">{a.kommun}</span>
+                  </button>
+            )}
+              </>
+          }
+            {filtered.length === 0 && areaHits.length === 0 &&
+          <p className="px-4 py-3 text-[15px] text-white/60">{onPickArea ? 'Ingen kommun eller inget område med det namnet' : 'Ingen kommun med det namnet'}</p>
           }
           </div>
         </div>
@@ -275,6 +301,8 @@ const Analysis = ({ deep = false }: { deep?: boolean }) => {
   // The kommun's event history shows the latest first, the rest on request
   const [showAllHistory, setShowAllHistory] = useState(false);
   useEffect(() => setShowAllHistory(false), [selectedArea, timeRange]);
+  // An area found by name in the search: its kommun is chosen and Djupanalys opens the area
+  const [focusArea, setFocusArea] = useState<AreaHit | null>(null);
 
   // Fetch archive data for 7, 30 and 60 days (with pagination to bypass 1000-row limit)
   const archiveDays = timeRange === '24h' ? 0 : RANGE_DAYS[timeRange];
@@ -534,7 +562,11 @@ const Analysis = ({ deep = false }: { deep?: boolean }) => {
           </div>
 
           <div className="mt-4 px-4">
-            <MunicipalitySelector areas={availableAreas} selected={selectedArea} onSelect={setSelectedArea} />
+            <MunicipalitySelector
+              areas={availableAreas}
+              selected={selectedArea}
+              onSelect={(a) => {setFocusArea(null);setSelectedArea(a);}}
+              onPickArea={(a) => {setFocusArea(a);setSelectedArea(a.kommun);}} />
           </div>
           <div className="mt-3 max-w-md">
             <Segmented<TimeRange> options={TIME_RANGE_OPTIONS} value={timeRange} onChange={setTimeRange} />
@@ -679,7 +711,7 @@ const Analysis = ({ deep = false }: { deep?: boolean }) => {
             </div>
           )}
 
-          <ReportedCrimesDeep kommun={areaKommun} onSelectKommun={setSelectedArea} />
+          <ReportedCrimesDeep kommun={areaKommun} onSelectKommun={(k) => {setFocusArea(null);setSelectedArea(k);}} focusArea={focusArea?.kommun === areaKommun ? focusArea : null} />
 
           {/* Last on the page, closed, so it does not get in the way */}
           <div className="mx-4 mt-6">

@@ -135,6 +135,26 @@ describe('All reported crimes, for Pro', () => {
     }
   });
 
+  it('opens an area found in the search, under Översikt, and says so when it has too few reports', async () => {
+    access.pro = true;
+    answers.reported_crime_areas = [
+      { deso: '1281A0010', category: 'Skadegörelse', reports: 30 },
+      { deso: '1281A0020', category: 'Stöld', reports: 90 },
+      { deso: '1281A0030', category: 'Stöld', reports: 20 },
+    ];
+    try {
+      const view = show(<ReportedCrimesDeep kommun="Lund" onSelectKommun={vi.fn()} focusArea={{ id: '1281R008', name: 'Genarps omnejd' }} />);
+      const area = await screen.findByRole('button', { name: /Genarps omnejd/ });
+      await vi.waitFor(() => expect(area).toHaveAttribute('aria-expanded', 'true'));
+      expect(screen.getByText(/^Vanligast i Genarps omnejd är skadegörelse/)).toBeInTheDocument();
+
+      view.rerender(<MemoryRouter><ReportedCrimesDeep kommun="Lund" onSelectKommun={vi.fn()} focusArea={{ id: '1281R999', name: 'Påhittat' }} /></MemoryRouter>);
+      expect(await screen.findByText(/Påhittat har inga eller för få anmälningar i november 2026/)).toBeInTheDocument();
+    } finally {
+      answers.reported_crime_areas = [];
+    }
+  });
+
   it('says Otydligt when a group has no headings', async () => {
     access.admin = true;
     show(<KommunReportedCrimes kommun="Lund" />);
