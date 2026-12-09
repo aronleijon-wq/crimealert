@@ -1,11 +1,6 @@
-// An e-mail to the owner when someone makes an account or starts Pro (admin-alerts, run every
-// 15 minutes). Each account and subscription is told about once (admin_alert_log); the first run
-// only notes what is there, so the owner is not sent the whole history.
-
-export interface NewAccount {
-  email: string;
-  at: string;
-}
+// A daily e-mail to the owner at 22 (Swedish time): how many made an account that day, and who
+// started Pro (admin-alerts). Each subscription is told about once (admin_alert_log); the first
+// run only notes what is there, so the owner is not sent the whole history.
 
 export interface NewPro {
   email: string;
@@ -17,7 +12,7 @@ export interface NewPro {
 }
 
 /** The key in admin_alert_log for an account or a subscription */
-export const alertKey = (kind: 'account' | 'stripe' | 'apple', id: string) => `${kind}:${id}`;
+export const alertKey = (kind: 'stripe' | 'apple', id: string) => `${kind}:${id}`;
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -26,24 +21,28 @@ const time = (iso: string | null) =>
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
-/** The e-mail, or null when there is nothing new */
-export function alertEmail(accounts: NewAccount[], pros: NewPro[]): { subject: string; text: string; html: string } | null {
-  if (!accounts.length && !pros.length) return null;
-  const parts = [
-    pros.length ? plural(pros.length, 'ny Pro', 'nya Pro') : '',
-    accounts.length ? plural(accounts.length, 'nytt konto', 'nya konton') : '',
-  ].filter(Boolean);
-  const subject = `CrimeAlert: ${parts.join(', ')}`;
+/** The hour in Sweden, 0–23: the summary goes out at 22 */
+export const swedishHour = (now: number) =>
+  Number(new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', hour: '2-digit', hourCycle: 'h23' }).format(new Date(now)));
+
+/** The day's summary: how many new accounts, and each new Pro. Sent also on a quiet day. */
+export function dailyEmail(now: number, accounts: number, pros: NewPro[]): { subject: string; text: string; html: string } {
+  const day = new Date(now).toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm', weekday: 'long', day: 'numeric', month: 'long' });
+  const subject = `CrimeAlert idag: ${plural(accounts, 'nytt konto', 'nya konton')}, ${pros.length ? plural(pros.length, 'ny Pro', 'nya Pro') : 'ingen ny Pro'}`;
   const proLine = (p: NewPro) => `${p.email} · ${p.kind}${p.plan ? `, ${p.plan.toLowerCase()}` : ''} · via ${p.via}${p.at ? ` · ${time(p.at)}` : ''}`;
-  const accountLine = (a: NewAccount) => `${a.email} · ${time(a.at)}`;
   const text = [
-    pros.length ? `Ny Pro:\n${pros.map((p) => `- ${proLine(p)}`).join('\n')}` : '',
-    accounts.length ? `Nya konton:\n${accounts.map((a) => `- ${accountLine(a)}`).join('\n')}` : '',
+    `Sammanfattning för ${day}`,
+    `Nya konton: ${accounts}`,
+    pros.length ? `Ny Pro:\n${pros.map((p) => `- ${proLine(p)}`).join('\n')}` : 'Ny Pro: ingen',
     'Alla siffror finns på crimealert.se/admin.',
-  ].filter(Boolean).join('\n\n');
-  const list = (title: string, lines: string[]) =>
-    `<h3 style="margin:20px 0 8px;font:600 15px Inter,Arial,sans-serif">${title}</h3><ul style="margin:0;padding-left:18px;font:14px/1.6 Inter,Arial,sans-serif">${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>`;
-  const html = `<div style="color:#111">${pros.length ? list('Ny Pro', pros.map(proLine)) : ''}${accounts.length ? list('Nya konton', accounts.map(accountLine)) : ''}<p style="margin-top:24px;font:13px Inter,Arial,sans-serif;color:#666">Alla siffror finns på <a href="https://crimealert.se/admin">crimealert.se/admin</a>.</p></div>`;
+  ].join('\n\n');
+  const stat = (label: string, value: string) =>
+    `<td style="padding:14px 18px;border:1px solid #e5e5e5;border-radius:10px"><div style="font:12px Inter,Arial,sans-serif;color:#666">${label}</div><div style="font:700 26px Inter,Arial,sans-serif;color:#111">${value}</div></td>`;
+  const html = `<div style="color:#111;font:14px/1.6 Inter,Arial,sans-serif">
+<p style="margin:0 0 14px;color:#666">Sammanfattning för ${esc(day)}</p>
+<table cellpadding="0" cellspacing="8" style="border-collapse:separate;margin-left:-8px"><tr>${stat('Nya konton', String(accounts))}${stat('Ny Pro', String(pros.length))}</tr></table>
+${pros.length ? `<h3 style="margin:18px 0 8px;font:600 15px Inter,Arial,sans-serif">Ny Pro</h3><ul style="margin:0;padding-left:18px">${pros.map((p) => `<li>${esc(proLine(p))}</li>`).join('')}</ul>` : ''}
+<p style="margin-top:22px;font-size:13px;color:#666">Alla siffror finns på <a href="https://crimealert.se/admin">crimealert.se/admin</a>.</p></div>`;
   return { subject, text, html };
 }
 
