@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Card, MUTED } from '@/native/StatCard';
 import { useMonthKommuner, useReportedMonths } from '@/hooks/useReportedCrimes';
 import { monthLabel } from '@/lib/monthlyReport';
@@ -109,10 +109,12 @@ const Discoveries = ({ insights, base, kommun, profile }: { insights: Insight[];
  * out there, its trends, the municipalities on a map and ranked, and two or three side by side.
  * Shows nothing until a month is uploaded.
  */
-const ReportedCrimesDeep = ({ kommun, onSelectKommun }: { kommun: string | null; onSelectKommun: (kommun: string) => void }) => {
+const ReportedCrimesDeep = ({ kommun, onSelectKommun, focusArea = null }: { kommun: string | null; onSelectKommun: (kommun: string) => void; focusArea?: { id: string; name: string } | null }) => {
   const months = useReportedMonths();
   const [picked, setPicked] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>('oversikt');
+  // An area chosen in the search is shown under Översikt
+  useEffect(() => { if (focusArea) setTab('oversikt'); }, [focusArea]);
   const [category, setCategory] = useState<string | null>(null);
   const month = months?.length ? (picked && months.some((m) => monthKey(m) === picked) ? picked : monthKey(months[0])) : null;
   const { rows, failed } = useMonthKommuner(month, true);
@@ -169,7 +171,7 @@ const ReportedCrimesDeep = ({ kommun, onSelectKommun }: { kommun: string | null;
       <div role="tabpanel" aria-label={TABS.find((t) => t.value === tab)?.label}>
         {tab === 'oversikt' && (kommun ? (
           <Card title={`${kommun} · ${monthLabel(month)}`} footer={partial ? `${partial} ${SOURCE}` : SOURCE}>
-            <KommunMonth kommun={kommun} month={month} months={months} />
+            <KommunMonth kommun={kommun} month={month} months={months} focusArea={focusArea} />
           </Card>
         ) : (
           <div className="lg:grid lg:grid-cols-2 lg:gap-x-2">

@@ -41,7 +41,7 @@ function useHeadings(kommun: string, month: string): GroupHeadings {
  * The areas of the municipality with the most reports, each opened to show what is reported there
  * against the rest of the municipality. Only months from Polisen's monthly file have areas.
  */
-const TopAreas = ({ kommun, month }: { kommun: string; month: string }) => {
+const TopAreas = ({ kommun, month, focus }: { kommun: string; month: string; focus: { id: string; name: string } | null }) => {
   const [all, setAll] = useState(false);
   const [rows, setRows] = useState<AreaRow[] | null>(null);
   const [names, setNames] = useState<AreaNames | null>(null);
@@ -59,16 +59,30 @@ const TopAreas = ({ kommun, month }: { kommun: string; month: string }) => {
     return () => { live = false; };
   }, [rows]);
   const areas = useMemo(() => (rows ? summarizeAreas(rows, [], names) : []), [rows, names]);
-  if (areas.length < 2) return null;
+  // The area found in the search, once the names are there: shown, opened and scrolled to
+  const focusAt = focus && names ? areas.findIndex((a) => a.id === focus.id) : -1;
+  useEffect(() => {
+    if (focusAt < 0) return;
+    if (focusAt >= AREAS_SHOWN) setAll(true);
+    const id = window.setTimeout(() => document.getElementById(`omrade-${focus!.id}`)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }), 80);
+    return () => window.clearTimeout(id);
+  }, [focusAt, focus]);
+  const missing = focus && rows && (names || !rows.length) && focusAt < 0 ? (
+    <p className="mt-5 rounded-xl bg-muted px-3 py-2.5 text-[14px] leading-snug text-foreground">
+      {focus.name} har inga eller för få anmälningar i {monthLabel(month)} för att visas. Områden visas från 5 anmälningar.
+    </p>
+  ) : null;
+  if (areas.length < 2) return missing;
   const detail = (a: AreaSummary) => {
     const area = rows && areaProfile(rows, a.id, names);
     return area ? <AreaDetail area={area} kommun={kommun} month={month} /> : null;
   };
   return (
     <div className="mt-5">
-      <h3 className="ca-meta !text-[10px]">Områden med flest anmälningar</h3>
+      {missing}
+      <h3 className={`ca-meta !text-[10px] ${missing ? 'mt-5' : ''}`}>Områden med flest anmälningar</h3>
       <p className="mt-1 text-[12px] text-muted-foreground">Tryck på ett område för att se vilka brott som är vanligast där.</p>
-      <div className="mt-2"><AreaList areas={all ? areas : areas.slice(0, AREAS_SHOWN)} detail={detail} /></div>
+      <div className="mt-2"><AreaList areas={all ? areas : areas.slice(0, AREAS_SHOWN)} detail={detail} openId={focusAt >= 0 ? focus!.id : null} /></div>
       {areas.length > AREAS_SHOWN && (
         <button type="button" onClick={() => setAll((v) => !v)} className="mt-2 h-10 w-full rounded-xl bg-[#2c2c2e] text-[14px] font-semibold text-[#0a84ff] active:opacity-60">
           {all ? 'Visa färre områden' : `Visa alla ${areas.length} områden`}
@@ -83,7 +97,7 @@ const TopAreas = ({ kommun, month }: { kommun: string; month: string }) => {
  * One municipality in one month, for Pro: its reported crimes, the month before, its rank among
  * the municipalities, each group against the whole country (opened, Polisen's headings in it) and its areas.
  */
-const KommunMonth = ({ kommun, month, months }: { kommun: string; month: string; months: MonthInfo[] }) => {
+const KommunMonth = ({ kommun, month, months, focusArea = null }: { kommun: string; month: string; months: MonthInfo[]; focusArea?: { id: string; name: string } | null }) => {
   const { rows, failed } = useMonthKommuner(month, true);
   const info = months.find((m) => monthKey(m) === month);
   const base = useMemo(() => baselineFor(month, months), [month, months]);
@@ -142,7 +156,7 @@ const KommunMonth = ({ kommun, month, months }: { kommun: string; month: string;
       <h3 className="ca-meta mt-5 !text-[10px]">Typ av brott jämfört med riket</h3>
       <p className="mt-1 text-[12px] text-muted-foreground">Tryck på en grupp för att se vilka brott den innehåller.</p>
       <div className="mt-2"><GroupsVsRiket groups={groups} headings={headings} /></div>
-      <TopAreas kommun={kommun} month={month} />
+      <TopAreas kommun={kommun} month={month} focus={focusArea} />
     </div>
   );
 };

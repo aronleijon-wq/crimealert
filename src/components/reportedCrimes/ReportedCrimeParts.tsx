@@ -221,8 +221,10 @@ export const GroupsVsRiket = ({ groups, headings }: { groups: GroupVsRiket[]; he
 };
 
 /** The areas with the most reports, with their commonest group */
-export const AreaList = ({ areas, detail }: { areas: AreaSummary[]; detail?: (area: AreaSummary) => ReactNode }) => {
-  const [open, setOpen] = useState<string | null>(null);
+export const AreaList = ({ areas, detail, openId = null }: { areas: AreaSummary[]; detail?: (area: AreaSummary) => ReactNode; openId?: string | null }) => {
+  const [open, setOpen] = useState<string | null>(openId);
+  // An area chosen from outside, such as the search, opens
+  useEffect(() => { if (openId) setOpen(openId); }, [openId]);
   const row = (a: AreaSummary, i: number, opened: boolean) => (
     <span className="flex items-baseline gap-3 text-[14px]">
       <span className="w-5 shrink-0 text-right font-mono text-[12px] text-muted-foreground">{i + 1}</span>
@@ -241,7 +243,7 @@ export const AreaList = ({ areas, detail }: { areas: AreaSummary[]; detail?: (ar
       {areas.map((a, i) => {
         const opened = open === a.id;
         return (
-          <li key={a.id}>
+          <li key={a.id} id={`omrade-${a.id}`} className="scroll-mt-24">
             {detail ? (
               <button type="button" aria-expanded={opened} className="block w-full py-0.5 text-left active:opacity-60" onClick={() => setOpen(opened ? null : a.id)}>
                 {row(a, i, opened)}
