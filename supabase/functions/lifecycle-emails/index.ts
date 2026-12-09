@@ -69,10 +69,10 @@ async function optOut(token: string | null): Promise<boolean> {
   return true;
 }
 
+// Apple's private relay addresses (@privaterelay.appleid.com) get the e-mails too: crimealert.se and
+// send.crimealert.se are registered with Apple (Sign in with Apple for Email Communication)
 const fromAddress = () => Deno.env.get('LIFECYCLE_FROM') || 'CrimeAlert <hej@crimealert.se>';
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-/** Apple's private relay addresses only take mail from senders registered with Apple */
-const privateRelay = (email: string) => /@privaterelay\.appleid\.com$/i.test(email);
 const unsubscribeFor = async (userId: string) => `${FN_URL}?optout=${encodeURIComponent(await optOutToken(userId, SECRET))}`;
 
 type Mail = { subject: string; html: string; text: string };
@@ -179,7 +179,7 @@ async function proWelcomes(resendKey: string, now: number): Promise<number> {
     if (error) throw new Error(error.message);
     if (!claimed?.length) continue;
     const email = (await db.auth.admin.getUserById(id)).data.user?.email;
-    if (!email || privateRelay(email)) continue;
+    if (!email) continue;
     const unsubscribeUrl = await unsubscribeFor(id);
     const mail = lifecycleEmail('pro_welcome', { now, week: null, unsubscribeUrl });
     if (await sendMail(resendKey, email, 'pro_welcome', mail, unsubscribeUrl)) sent++;
@@ -294,7 +294,7 @@ async function monthlyRecipients(month: string, now: number): Promise<{ todo: Re
   const todo: Recipient[] = [];
   let done = 0;
   for (const u of users) {
-    if (!listable(u) || privateRelay(u.email!) || opted.has(u.id)) continue;
+    if (!listable(u) || opted.has(u.id)) continue;
     if (sent.has(u.id)) { done++; continue; }
     const email = u.email!;
     todo.push({ id: u.id, email, kommun: kommunOf.get(u.id) ?? null, pro: pro.has(u.id) || FREE_PREMIUM_EMAILS.includes(email.toLowerCase()) });
@@ -443,9 +443,8 @@ async function runLifecycle(resendKey: string, now: number) {
 
   const { data: rows, error } = await db.rpc('lifecycle_candidates');
   if (error) return { sent: 0, proWelcomed, reason: `lifecycle_candidates: ${error.message}` };
-  // Apple's private relay addresses only take mail from senders registered with Apple
   const accounts = ((rows ?? []) as { id: string; email: string; created_at: string; last_used: string | null }[])
-    .filter((r) => r.email && !privateRelay(r.email));
+    .filter((r) => r.email);
   if (!accounts.length) return { sent: 0, proWelcomed, reason: 'nothing_due' };
   const ids = accounts.map((a) => a.id);
 
