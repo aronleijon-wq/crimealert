@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { strToU8, zipSync } from 'fflate';
-import { countDygnslista, countMonthList, crimeCategory, isListDate, isMonthList, monthRange, readXlsxSheets, kommunName, suggestListDate, lanName, listDateFromFileName, parseCrimeTime, parseDygnslista, parseDygnslistaSheets, readXlsxRows } from './reportedCrimes';
+import { countDygnslista, countMonthList, crimeCategory, isListDate, isMonthList, monthRange, monthTimed, readXlsxSheets, timedNote, kommunName, suggestListDate, lanName, listDateFromFileName, parseCrimeTime, parseDygnslista, parseDygnslistaSheets, readXlsxRows } from './reportedCrimes';
 
 const HEADER = ['Brottskod klartext', 'Län', 'Kommun', 'Brottsdatum tid fr.o.m.', 'Brottsdatum tid t.o.m.'];
 
@@ -90,6 +90,22 @@ describe('reportedCrimes', () => {
     ]);
     expect(monthRange(counts)).toEqual({ from: '2026-11-01', to: '2026-11-30' });
     expect(monthRange([])).toBeNull();
+    // 3 of the 8 crimes have a date without a time, the rest none at all
+    expect(monthTimed(sheet)).toEqual({ reports: 8, timed: 0 });
+  });
+
+  it('counts the crimes with a time of day', () => {
+    const header = ['Län', 'Kommun', 'Deso', 'Brottskod kod/text', 'Inskrivningsdatum', 'Brottsdatum från', 'Antal brott'];
+    const sheet = [
+      header,
+      ['Skåne', 'Malmö', '-', '9801 Inbrottsstöld', '46330', '46330.5', '3'],
+      ['Skåne', 'Malmö', '-', '9801 Inbrottsstöld', '46330', '2026-11-03 21:15', '1'],
+      ['Skåne', 'Malmö', '-', '9801 Inbrottsstöld', '46330', '46329', '4'],
+      ['Skåne', 'Malmö', '-', '9801 Inbrottsstöld', '46330', '-', '2'],
+    ];
+    expect(monthTimed(sheet)).toEqual({ reports: 10, timed: 4 });
+    expect(timedNote(10, 4)).toBe('40 % med klockslag (4 av 10)');
+    expect(timedNote(0, 0)).toBe('0 % med klockslag (0 av 0)');
   });
 
   it('reads inline strings and escaped characters in a sheet', () => {

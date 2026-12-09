@@ -316,6 +316,28 @@ export function countMonthList(rows: string[][]): MonthCrimeCount[] {
   return [...counts.values()];
 }
 
+/** Of a monthly file's crimes, how many have a time of day for when they happened ("Brottsdatum från" with hour and minute) */
+export function monthTimed(rows: string[][]): { reports: number; timed: number } {
+  const at = monthHeaderAt(rows);
+  if (at < 0) return { reports: 0, timed: 0 };
+  const col = findMonthColumns(rows[at]);
+  let reports = 0;
+  let timed = 0;
+  for (const r of rows.slice(at + 1)) {
+    const n = Math.round(Number(r[col.count] ?? ''));
+    if (!r[col.crime] || !(n > 0)) continue;
+    reports += n;
+    if (col.occurred >= 0 && parseCrimeTime(excelDate(r[col.occurred] ?? '')).hasTime) timed += n;
+  }
+  return { reports, timed };
+}
+
+/** "84 % med klockslag (7 100 av 8 412)" for the upload's summary */
+export function timedNote(reports: number, timed: number): string {
+  const share = reports ? Math.round((timed / reports) * 100) : 0;
+  return `${share} % med klockslag (${timed.toLocaleString('sv-SE')} av ${reports.toLocaleString('sv-SE')})`;
+}
+
 /** The whole months a monthly file covers, from the first day of its first month to the last day of its last */
 export function monthRange(counts: MonthCrimeCount[]): { from: string; to: string } | null {
   if (!counts.length) return null;
