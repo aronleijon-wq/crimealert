@@ -13,6 +13,7 @@ import { canSellPro, hasAppDesign13, isNativeApp } from '@/lib/native';
 import { kommunPath } from '@/lib/kommunPages';
 import { areaStats, inArea, insights, kommunChanges, risingKommuner, WEEKDAYS_SHORT, type AreaStats, type StatEvent, type ThemeTrend } from './stats';
 import { useStatsEvents } from './useStatsEvents';
+import AllCrimesNote from '@/components/reportedCrimes/AllCrimesNote';
 import ShareCardButton from '@/components/ShareCardButton';
 import { drawTrendCard } from '@/lib/shareCard';
 import { Segmented } from './ui';
@@ -66,6 +67,7 @@ const Pulse = ({ stats, place }: { stats: AreaStats; place: string }) => {
         <span className="mb-1 shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-[14px] font-semibold" style={{ color, background: `${color}26` }}>{label}</span>
       </div>
       <div className={`mt-3 text-[13px] ${MUTED}`}>Ett vanligt dygn: {stats.pulse.perDay.toFixed(stats.pulse.perDay < 10 ? 1 : 0).replace('.', ',')} händelser</div>
+      <AllCrimesNote className="mt-3" />
     </Card>
   );
 };
@@ -229,6 +231,7 @@ const StatsTrends = () => {
           <Card title="Läget just nu">
             <div className="text-[44px] font-bold leading-none tracking-tight tabular-nums">{freeToday}</div>
             <div className={`mt-1 text-[15px] ${MUTED}`}>händelser senaste dygnet i {place}</div>
+            <AllCrimesNote className="mt-3" />
           </Card>
           <ProLock />
         </>

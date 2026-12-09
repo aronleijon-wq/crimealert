@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
 const state = vi.hoisted(() => ({ pro: false, app: false }));
@@ -10,31 +10,24 @@ import AllCrimesNote from './AllCrimesNote';
 
 const show = () => render(<MemoryRouter><AllCrimesNote /></MemoryRouter>);
 
-describe('the note that the statistics are only the published events', () => {
-  beforeEach(() => { Object.assign(state, { pro: false, app: false }); localStorage.clear(); });
+describe('the line that the numbers are only the published events', () => {
+  beforeEach(() => { Object.assign(state, { pro: false, app: false }); });
 
   it('points a visitor without Pro to all reported crimes', () => {
     show();
-    expect(screen.getByText('Det här är bara en del av brotten')).toBeInTheDocument();
+    expect(screen.getByText(/Bara en del av brotten/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Se alla anmälda brott/ })).toHaveAttribute('href', '/djupanalys');
   });
 
   it('opens Djupanalys for Pro', () => {
     state.pro = true;
     show();
-    expect(screen.getByRole('link', { name: /Öppna Djupanalys/ })).toHaveAttribute('href', '/djupanalys');
+    expect(screen.getByRole('link', { name: /Alla anmälda brott/ })).toHaveAttribute('href', '/djupanalys');
   });
 
-  it('stays away once closed, and is never in the app', () => {
-    const first = show();
-    fireEvent.click(screen.getByRole('button', { name: 'Stäng' }));
-    expect(screen.queryByText('Det här är bara en del av brotten')).toBeNull();
-    first.unmount();
-    show();
-    expect(screen.queryByText('Det här är bara en del av brotten')).toBeNull();
-    localStorage.clear();
+  it('is never in the app', () => {
     state.app = true;
-    const { container } = render(<MemoryRouter><AllCrimesNote /></MemoryRouter>);
+    const { container } = show();
     expect(container).toBeEmptyDOMElement();
   });
 });
