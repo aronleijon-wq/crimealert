@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import B2BOffer from './B2BOffer';
 import { BLACK_WEEK, FREE_PLAN_HAS_ADS, NORMAL_TRIAL_DAYS, PRICES, PRO_FEATURES, TRIAL_DAYS, YEARLY_DISCOUNT_PERCENT, type BillingCycle } from './plans';
 import { INVITE_DAYS } from '@/lib/invite';
-import { FREE_KOMMUN_LIMIT, FREE_QUESTIONS_PER_DAY, offerName, questionsText } from '../../../supabase/functions/_shared/planFacts';
+import { FREE_KOMMUN_LIMIT, FREE_QUESTIONS_PER_DAY, offerName, PRO_QUESTIONS_PER_DAY, questionsText } from '../../../supabase/functions/_shared/planFacts';
 
 const FREE_FEATURES: { icon: LucideIcon; text: string }[] = [
   { icon: MapIcon, text: 'Livekarta med Polisens händelser (15 min fördröjning)' },
@@ -39,7 +39,7 @@ const ROWS: { group: string; rows: Row[] }[] = [
       { feature: 'Välj vilka händelser du får notiser om', free: 'Med konto', pro: true },
       { feature: 'Gilla och kommentera', free: 'Med konto', pro: true },
       { feature: 'Medborgarrapporter: se och skicka', free: 'Med konto', pro: true },
-      { feature: 'Fråga AI om brotten där du bor', free: `${questionsText(FREE_QUESTIONS_PER_DAY)} per dag, med konto`, pro: 'Obegränsat, utförligare svar' },
+      { feature: 'Fråga AI om brotten där du bor', free: `${questionsText(FREE_QUESTIONS_PER_DAY)} per dag, med konto`, pro: `${questionsText(PRO_QUESTIONS_PER_DAY)} per dag, utförligare svar` },
     ],
   },
   {

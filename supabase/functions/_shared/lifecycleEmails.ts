@@ -349,7 +349,7 @@ function content(kind: LifecycleKind, ctx: EmailContext): Content {
     if (days <= 0) {
       return {
         subject: 'Se allt, direkt när det händer',
-        preheader: 'Händelserna direkt, hela beskrivningen och Fråga AI utan gräns.',
+        preheader: 'Händelserna direkt, hela beskrivningen och fler frågor till Fråga AI.',
         kicker: 'CrimeAlert Pro',
         title: 'Se allt, direkt när det händer',
         blocks: [
@@ -363,7 +363,7 @@ function content(kind: LifecycleKind, ctx: EmailContext): Content {
     }
     return {
       subject: `Prova Pro gratis i ${days} dagar`,
-      preheader: 'Händelserna direkt, hela beskrivningen och Fråga AI utan gräns.',
+      preheader: 'Händelserna direkt, hela beskrivningen och fler frågor till Fråga AI.',
       kicker: 'CrimeAlert Pro',
       title: 'Se allt, direkt när det händer',
       blocks: [
