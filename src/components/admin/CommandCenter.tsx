@@ -53,7 +53,7 @@ const CommandCenter = ({ pulse, generatedAt }: { pulse: Pulse; generatedAt: stri
     <section className="space-y-4" aria-label="Översikt">
       <div>
         <div className="flex items-baseline justify-between gap-2">
-          <h2 className="text-lg font-semibold">Senaste dygnet</h2>
+          <h2 className="text-lg font-semibold">Idag sedan 00</h2>
           <p className="text-xs text-muted-foreground">Kl. {time}</p>
         </div>
         <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
