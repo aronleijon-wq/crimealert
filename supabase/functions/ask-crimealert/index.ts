@@ -1,6 +1,7 @@
 // Fråga CrimeAlert: answers a question about crime where you live, with Claude counting Polisen's
-// events through two tools (./ask.ts). For signed-in accounts: three questions a Swedish
-// day without Pro, answered by Haiku; as many as you like with Pro (up to a hundred), the first
+// events and Brå's statistics through tools (./ask.ts, ./kommunStats.ts), and with Pro also every
+// reported crime from Polisen's lists, per month and per area (./reported.ts). For signed-in
+// accounts: three questions a Swedish day without Pro, answered by Haiku; as many as you like with Pro (up to a hundred), the first
 // three a day by Sonnet and the rest by Haiku. Body { messages } asks; { quota: true } only tells
 // how many are left.
 //
@@ -14,6 +15,10 @@ import {
   ASK_TOOLS, askSystem, betterLeft, cleanHistory, kommunEvents, kommunNamed, modelTier, questionsLeft, stockholmMidnight, swedenRanking, type AskEvent,
 } from './ask.ts';
 import { kommunStats, statsRanking } from './kommunStats.ts';
+import {
+  REPORTED_TOOLS, areaMonths, chosenMonth, reportedAreas, reportedKommun, reportedRanking, shiftMonth,
+  type AreaRow, type MonthInfo, type MonthKommunRow, type SeriesRow,
+} from './reported.ts';
 import { isFreePremiumEmail, isFresh, lookupProUntil, proUntilActive, readProStatus, rememberProStatus } from '../_shared/premium.ts';
 
 const corsHeaders = {
@@ -36,6 +41,67 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
 
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+
+type Db = ReturnType<typeof createClient>;
+/**
+ * The database as the asking user: Polisen's lists of reported crimes are Pro, and their database
+ * functions check that themselves (can_see_reported_crimes), so the answer never holds more than
+ * the user may see on Djupanalys.
+ */
+const dbAs = (token: string): Db => createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, {
+  global: { headers: { Authorization: `Bearer ${token}` } },
+  auth: { persistSession: false, autoRefreshToken: false },
+});
+
+/** Every row of a reported-crimes function, page by page in a fixed order (1 000 at a time) */
+async function rpcAll<T>(client: Db, name: string, args: Record<string, unknown>, order: string[]): Promise<T[]> {
+  const rows: T[] = [];
+  for (let page = 0; page < 50; page++) {
+    let query: any = client.rpc(name as never, args as never); // eslint-disable-line @typescript-eslint/no-explicit-any
+    for (const column of order) query = query.order(column);
+    const { data, error } = await query.range(rows.length, rows.length + 999);
+    if (error) throw new Error(error.message);
+    if (!data?.length) break;
+    rows.push(...data);
+    if (data.length < 1000) break;
+  }
+  return rows;
+}
+
+const NOT_PRO = JSON.stringify({ error: 'Polisens listor över anmälda brott ingår i Pro.' });
+const isNotAllowed = (e: unknown) => e instanceof Error && /not allowed/i.test(e.message);
+
+/** The tools on Polisen's lists of reported crimes, as the user */
+async function runReportedTool(name: string, input: Record<string, unknown>, client: Db): Promise<string> {
+  try {
+    const months = await rpcAll<MonthInfo>(client, 'reported_crime_months', {}, ['month']);
+    const chosen = chosenMonth(months);
+    if (name === 'anmalda_brott_ranking') {
+      const all = chosen ? await rpcAll<MonthKommunRow>(client, 'reported_month_kommuner', { _month: chosen.month }, ['kommun']) : [];
+      return JSON.stringify(reportedRanking(input, months, all));
+    }
+    const kommun = kommunNamed(String(input.kommun ?? ''));
+    if (!kommun) return JSON.stringify({ error: `Ingen svensk kommun heter "${String(input.kommun ?? '')}".` });
+    if (name === 'anmalda_brott_kommun') {
+      if (!chosen) return JSON.stringify(reportedKommun(input, kommun, months, [], []));
+      const [series, all] = await Promise.all([
+        rpcAll<SeriesRow>(client, 'reported_crime_series', { _kommun: kommun, _from: `${shiftMonth(chosen.month, -12)}-01`, _to: chosen.last_day }, ['month', 'category']),
+        rpcAll<MonthKommunRow>(client, 'reported_month_kommuner', { _month: chosen.month }, ['kommun']),
+      ]);
+      return JSON.stringify(reportedKommun(input, kommun, months, series, all));
+    }
+    if (name === 'anmalda_brott_omraden') {
+      const span = areaMonths(months, Number(input.manader));
+      if (!span) return JSON.stringify({ error: `Det finns inga uppgifter per område för ${kommun} än. De kommer från Polisens månadsfiler.` });
+      const rows = await rpcAll<AreaRow>(client, 'reported_crime_areas', { _kommun: kommun, _from: span.from, _to: span.to }, ['deso', 'category']);
+      return JSON.stringify(reportedAreas(input, kommun, span, rows));
+    }
+    return JSON.stringify({ error: `Okänt verktyg: ${name}` });
+  } catch (e) {
+    if (isNotAllowed(e)) return NOT_PRO;
+    throw e;
+  }
+}
 
 /** Pro now: as check-subscription last stored it, or Stripe when that is old */
 async function hasPro(userId: string, email: string | undefined, now: number): Promise<boolean> {
@@ -68,7 +134,8 @@ async function eventsSince(since: string, filter?: (q: any) => any, columns = CO
 }
 
 /** One tool call: its result for the model, as text */
-async function runTool(name: string, input: Record<string, unknown>, now: number): Promise<string> {
+async function runTool(name: string, input: Record<string, unknown>, now: number, user: { pro: boolean; db: Db }): Promise<string> {
+  if (REPORTED_TOOLS.some((t) => t.name === name)) return user.pro ? runReportedTool(name, input, user.db) : NOT_PRO;
   if (name === 'kommun_events') {
     const kommun = kommunNamed(String(input.kommun ?? ''));
     if (!kommun) return JSON.stringify(kommunEvents(input, [], now));
@@ -99,7 +166,7 @@ async function runTool(name: string, input: Record<string, unknown>, now: number
 
 /** Claude's answer, using the tools as often as it needs to (up to MAX_ROUNDS) */
 // Also what it used over all its rounds, and the model that gave it (the fallback, if one took over)
-async function answer(history: { role: 'user' | 'assistant'; content: string }[], now: number, model: string, spent: { usage: Usage; model: string }): Promise<string | null> {
+async function answer(history: { role: 'user' | 'assistant'; content: string }[], now: number, model: string, spent: { usage: Usage; model: string }, user: { pro: boolean; db: Db }): Promise<string | null> {
   if (!anthropic) return null;
   const messages: Anthropic.Beta.BetaMessageParam[] = history.map((t) => ({ role: t.role, content: t.content }));
   for (let round = 0; round <= MAX_ROUNDS; round++) {
@@ -111,8 +178,9 @@ async function answer(history: { role: 'user' | 'assistant'; content: string }[]
       // top-level marker, which moves to the end each round). Read back from the cache, they cost
       // a tenth; the answer is the same.
       cache_control: { type: 'ephemeral' },
-      system: [{ type: 'text', text: askSystem(now), cache_control: { type: 'ephemeral' } }],
-      tools: ASK_TOOLS,
+      system: [{ type: 'text', text: askSystem(now, user.pro), cache_control: { type: 'ephemeral' } }],
+      // Polisen's lists of every reported crime only for Pro
+      tools: user.pro ? [...ASK_TOOLS, ...REPORTED_TOOLS] : ASK_TOOLS,
       // After the last round of tools it must answer with what it has
       tool_choice: round === MAX_ROUNDS ? { type: 'none' } : { type: 'auto' },
       // Both models think adaptively; high effort lets them think through comparisons and per-capita figures
@@ -133,7 +201,7 @@ async function answer(history: { role: 'user' | 'assistant'; content: string }[]
     for (const block of response.content) {
       if (block.type !== 'tool_use') continue;
       try {
-        results.push({ type: 'tool_result', tool_use_id: block.id, content: await runTool(block.name, block.input as Record<string, unknown>, now) });
+        results.push({ type: 'tool_result', tool_use_id: block.id, content: await runTool(block.name, block.input as Record<string, unknown>, now, user) });
       } catch (error) {
         console.error('Tool failed', block.name, error);
         results.push({ type: 'tool_result', tool_use_id: block.id, content: 'Kunde inte hämta uppgifterna just nu.', is_error: true });
@@ -169,7 +237,7 @@ Deno.serve(async (req) => {
     if (!anthropic) return json({ error: 'Fråga CrimeAlert är inte igång än.' }, 503);
 
     const spent = { usage: NO_USAGE, model: MODELS[modelTier(used, pro)] };
-    const text = await answer(history, now, spent.model, spent);
+    const text = await answer(history, now, spent.model, spent, { pro, db: dbAs(token) });
     if (!text) return json({ error: 'Kunde inte svara just nu. Försök igen om en stund.' }, 502);
 
     // Counted only when answered; a month of rows is plenty to count a day

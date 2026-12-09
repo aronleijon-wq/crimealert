@@ -1,4 +1,4 @@
-"""SCB's DeSO-to-RegSO table as src/data/regso.json, so the reports can name the areas.
+"""SCB's DeSO-to-RegSO table as supabase/functions/_shared/data/regso.ts, so the reports can name the areas.
 
 Download "Koppling DeSO2025 - RegSO2025 (xlsx)" from
 https://www.scb.se/vara-tjanster/oppna-data/oppna-geodata/regso/ and run:
@@ -34,6 +34,12 @@ for row in rows:
         names.append([rcode, re.sub(r'^RegSO-', '', str(name).strip())])
     deso[code] = regso[rcode]
 
-out = Path(__file__).resolve().parents[2] / 'src' / 'data' / 'regso.json'
-out.write_text(json.dumps({'r': names, 'd': deso}, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+out = Path(__file__).resolve().parents[2] / 'supabase' / 'functions' / '_shared' / 'data' / 'regso.ts'
+head = (
+    "// GENERATED FILE - do not edit by hand. Built by scripts/omraden/regso.py from SCB's\n"
+    "// DeSO-to-RegSO table. r: the RegSO areas as [code, name]; d: each DeSO code -> its index in r.\n"
+    "// Read by the site (lib/crimeAreas) and Fråga AI (ask-crimealert/reported.ts).\n"
+    "export const REGSO: { r: [string, string][]; d: Record<string, number> } = "
+)
+out.write_text(head + json.dumps({'r': names, 'd': deso}, ensure_ascii=False, separators=(',', ':')) + ';\n', encoding='utf-8')
 print(f'{len(deso)} DeSO, {len(names)} RegSO -> {out}')
