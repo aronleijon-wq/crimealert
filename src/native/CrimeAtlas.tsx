@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowDownRight, ArrowUpRight, ChevronRight, MessagesSquare, Search, X } from 'lucide-react';
+import AllCrimesNote from '@/components/reportedCrimes/AllCrimesNote';
 import SituationCard from '@/components/SituationCard';
 import ShareCardButton from '@/components/ShareCardButton';
 import { fitSweden, SWEDEN_SHAPES } from '@/components/landing/swedenGeo';
@@ -163,6 +164,7 @@ const KommunView = ({ atlas, kommun, period, onPick }: { atlas: Atlas; kommun: s
         {profile.standout && (
           <p className="mt-4 rounded-xl bg-[rgba(255,69,58,0.12)] px-3 py-2.5 text-[15px] font-semibold leading-snug text-[#ff6961]">{title}</p>
         )}
+        <AllCrimesNote className="mt-4" />
       </Card>
 
       <SituationCard kommun={kommun} className="mx-4 mt-3" />

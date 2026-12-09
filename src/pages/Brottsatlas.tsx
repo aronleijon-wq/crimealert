@@ -6,7 +6,6 @@ import { useSEO } from '@/hooks/useSEO';
 import CrimeAtlas from '@/native/CrimeAtlas';
 import AccountGate from '@/components/AccountGate';
 import { ATLAS_GATE } from '@/lib/gateTexts';
-import AllCrimesNote from '@/components/reportedCrimes/AllCrimesNote';
 
 const Brottsatlas = () => {
   useSEO({
@@ -23,7 +22,6 @@ const Brottsatlas = () => {
           <p className="mt-1 px-5 text-[15px] leading-snug text-[rgba(235,235,245,0.6)]">
             Vad som är vanligast i din kommun jämfört med Sverige, och var ett brott är vanligast per invånare.
           </p>
-          <div className="mt-4 px-4"><AllCrimesNote /></div>
           <AccountGate {...ATLAS_GATE}><CrimeAtlas /></AccountGate>
         </div>
       </main>

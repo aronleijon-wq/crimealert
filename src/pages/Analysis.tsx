@@ -32,7 +32,6 @@ import { neighbourKommuner } from '@/lib/kommunPages';
 import { areaNames } from '@/lib/placeEvents';
 import { AreasCard, CompareCard, FocusChips, InsightsCard, TextFactsCard, WeekHeatmap } from '@/components/analysis/DeepCards';
 import ReportedCrimesDeep from '@/components/reportedCrimes/ReportedCrimesDeep';
-import AllCrimesNote from '@/components/reportedCrimes/AllCrimesNote';
 
 /**
  * On the website, above the full analysis: the app's statistics, trends where you live and
@@ -42,7 +41,6 @@ const Overview = () => (
   <section className="mx-auto max-w-7xl px-4 pt-6 md:px-6" aria-labelledby="oversikt-rubrik">
     <h1 id="oversikt-rubrik" className="text-xl font-bold text-foreground">Analys &amp; statistik</h1>
     <p className="mt-1 text-sm text-muted-foreground">Läget där du bor, hur brotten ändras och hur Sverige har förändrats sedan 2017.</p>
-    <AllCrimesNote className="mt-4" />
     <Link
       to="/brottsatlas"
       className="mt-4 flex items-center gap-4 rounded-2xl border border-[hsl(var(--ca-line-strong))] bg-card p-4 transition hover:border-[hsl(var(--ca-red)/0.5)]"
