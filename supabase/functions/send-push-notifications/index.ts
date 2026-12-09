@@ -165,7 +165,7 @@ async function sendWebPush(
     const expired = response.status === 404 || response.status === 410 || invalidKey;
 
     if (!response.ok) {
-      console.warn('Push provider returned non-OK status', { endpoint: subscription.endpoint, status: response.status, expired, responseText });
+      console.warn('Push provider returned non-OK status', { provider: pushProvider(subscription.endpoint), status: response.status, expired, responseText });
     }
 
     return {
@@ -288,6 +288,9 @@ function derToRaw(der: Uint8Array): Uint8Array {
 
   return raw;
 }
+
+/** Which push service a device uses (apns, fcm, mozilla…), for the logs: never the address itself */
+const pushProvider = (endpoint: string) => endpoint.startsWith('apns:') ? endpoint.split(':').slice(0, 2).join(':') : (() => { try { return new URL(endpoint).hostname; } catch { return 'unknown'; } })();
 
 function base64urlToUint8Array(base64url: string): Uint8Array<ArrayBuffer> {
   const base64 = base64url.replace(/-/g, '+').replace(/_/g, '/');
@@ -1043,7 +1046,7 @@ Deno.serve(async (req) => {
       });
 
       const result = await sendPush(sub, payload, vapidPublicKey, vapidPrivateKey);
-      console.log('Push live result', JSON.stringify({ userId: sub.user_id, endpoint: sub.endpoint, eventCount: events.length, result }));
+      console.log('Push live result', JSON.stringify({ userId: sub.user_id, provider: pushProvider(sub.endpoint), eventCount: events.length, result }));
 
       if (result.ok) {
         sentCount++;

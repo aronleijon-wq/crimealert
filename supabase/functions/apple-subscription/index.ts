@@ -1,7 +1,7 @@
 // Pro bought in the iPhone app (src/lib/appStore.ts). The app sends the ids of the transactions
 // the phone holds, after a purchase, a restore or at start; this asks Apple about each and gives
 // the signed-in account Pro for as long as Apple says it is paid. A subscription belongs to the
-// account it was bought with, and can't be moved to another one.
+// account it was bought with (the purchase's appAccountToken), and can't be moved to another one.
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.97.0";
 import { fetchAppleSubscription, type AppStoreKey } from "../_shared/appStore.ts";
@@ -52,6 +52,13 @@ serve(async (req) => {
       const { data: existing } = await admin
         .from("apple_subscriptions").select("user_id").eq("original_transaction_id", sub.originalTransactionId).maybeSingle();
       if (existing && existing.user_id !== user.id) {
+        otherAccount = true;
+        continue;
+      }
+      // A purchase without the account's id (the app sets it on every purchase) is only kept up to
+      // date for the account that already has it: a transaction id alone never gives Pro, as
+      // anyone who learnt someone else's could otherwise claim that purchase first
+      if (!sub.accountId && !existing) {
         otherAccount = true;
         continue;
       }
