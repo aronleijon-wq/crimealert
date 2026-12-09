@@ -41,13 +41,8 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version',
 };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
-const page = (title: string, text: string, status = 200) => new Response(
-  `<!doctype html><html lang="sv"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title></head>
-<body style="margin:0;background:#0B0B0C;color:#fff;font:16px/1.6 -apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Arial,sans-serif;display:flex;min-height:100vh;align-items:center;justify-content:center;padding:24px;box-sizing:border-box">
-<div style="max-width:420px;text-align:center"><h1 style="font-size:24px;margin:0 0 10px">${title}</h1><p style="color:#C9C9D1;margin:0 0 22px">${text}</p>
-<a href="https://crimealert.se" style="display:inline-block;background:#E5302A;color:#fff;text-decoration:none;font-weight:700;padding:13px 26px;border-radius:999px">Till CrimeAlert</a></div></body></html>`,
-  { status, headers: { 'Content-Type': 'text/html; charset=utf-8' } },
-);
+/** The site, where the opt-out link ends (pages/Avregistrerad) */
+const SITE_URL = 'https://crimealert.se';
 
 async function readAll<T>(fetchPage: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>): Promise<T[]> {
   const rows: T[] = [];
@@ -520,9 +515,8 @@ Deno.serve(async (req) => {
       const ok = await optOut(token);
       // Mail apps' one-click unsubscribe posts here and only needs the status
       if (req.method === 'POST') return new Response(null, { status: ok ? 200 : 400 });
-      return ok
-        ? page('Du är avregistrerad', 'Du får inga fler mejl av det här slaget från CrimeAlert. Ditt konto och dina notiser fungerar som vanligt.')
-        : page('Länken fungerar inte', 'Den här länken är ogiltig. Skriv till kontakt@crimealert.se så hjälper vi dig.', 400);
+      // Supabase shows a function's HTML as plain text, so the answer is a page on the site (pages/Avregistrerad)
+      return new Response(null, { status: 303, headers: { Location: `${SITE_URL}/avregistrerad${ok ? '' : '?fel=1'}` } });
     }
     if (req.method !== 'POST') return json({ error: 'POST' }, 405);
     const body = await req.clone().json().catch(() => ({}));
