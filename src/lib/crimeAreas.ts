@@ -1,7 +1,7 @@
 // The areas inside a municipality. Polisen's monthly file gives SCB's DeSO areas (700 to 2 700
 // people each, the finest level Polisen gives out); the reports name them by SCB's RegSO areas,
-// roughly a neighbourhood or part of a town, each made of one or more DeSO (data/regso.json,
-// built by scripts/omraden/regso.py).
+// roughly a neighbourhood or part of a town, each made of one or more DeSO
+// (supabase/functions/_shared/data/regso.ts, built by scripts/omraden/regso.py).
 
 import { zScore } from './reportedInsights';
 
@@ -37,13 +37,10 @@ const isDeso = (deso: unknown): deso is string => typeof deso === 'string' && /^
 let names: Promise<AreaNames> | null = null;
 /** SCB's RegSO names, loaded once and only when a report needs them */
 export function loadAreaNames(): Promise<AreaNames> {
-  names ??= import('@/data/regso.json')
-    .then(({ default: data }) => {
-      const { r, d } = data as unknown as { r: [string, string][]; d: Record<string, number> };
-      return (deso: string) => {
-        const found = r[d[deso]];
-        return found ? { id: found[0], name: found[1] } : null;
-      };
+  names ??= import('../../supabase/functions/_shared/data/regso')
+    .then(({ REGSO: { r, d } }) => (deso: string) => {
+      const found = r[d[deso]];
+      return found ? { id: found[0], name: found[1] } : null;
     })
     .catch((e) => { names = null; throw e; });
   return names;

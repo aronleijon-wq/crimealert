@@ -1,6 +1,6 @@
-// Fråga CrimeAlert: questions about crime where you live, answered by Claude from Polisen's events.
-// The model gets two tools that count the archive (police_events_archive) and answers only from
-// what they return. Three questions a day without Pro, answered by Haiku; as many as you like
+// Fråga CrimeAlert: questions about crime where you live, answered by Claude from Polisen's events,
+// Brå's statistics and, with Pro, Polisen's lists of every reported crime (./reported.ts). The
+// model answers only from what its tools return. Three questions a day without Pro, answered by Haiku; as many as you like
 // with Pro (a hundred, so a stuck script can't run up a bill), the first five a day by Sonnet. The ask-crimealert edge function runs it; the parts
 // here are plain functions so they can be tested.
 import { SWEDISH_MUNICIPALITIES } from '../_shared/data/municipalities.ts';
@@ -268,8 +268,18 @@ export function swedenRanking(
   };
 }
 
+/** What Pro adds to the instructions: Polisen's lists of every reported crime, and how to read them */
+const REPORTED_PRO = `
+
+Användaren har Pro, så du har också Polisens listor över alla anmälda brott (anmalda_brott_kommun, anmalda_brott_ranking, anmalda_brott_omraden). De räknar varje brott som anmäldes, månad för månad, och per område inom en kommun. De är det bästa underlaget för hur mycket brott det är och om det ökar eller minskar, och färskare än Brå:s årsstatistik. Använd dem först för frågor om nivåer, jämförelser mellan kommuner, utvecklingen och var i en kommun något sker, och Polisens händelser för vad som händer just nu. Jämför bara hela månader. Ett område med många brott i centrum eller ett handelsområde har ofta få boende, så säg inte att det är farligt att bo där.`;
+
+/** And without Pro: what the lists would give, said only when it would have helped */
+const REPORTED_FREE = `
+
+Användaren har inte Pro. Med Pro finns också Polisens listor över alla anmälda brott, månad för månad och per område inom en kommun (som stadsdelar). När en fråga gäller hur mycket brott det är, utvecklingen eller var i en kommun något sker, svara med det du har och lägg till en kort mening om att svaret med Pro kan bygga på alla anmälda brott, även per område.`;
+
 /** What the model is told, with today's date so "i går" and "den här veckan" mean something */
-export function askSystem(now: number): string {
+export function askSystem(now: number, pro = false): string {
   const today = new Date(now).toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   return `Du är Fråga CrimeAlert, en tjänst i appen CrimeAlert som svarar på frågor om brott och händelser i Sverige utifrån det Polisen har publicerat. Idag är det ${today}.
 
@@ -287,5 +297,7 @@ Peka aldrig ut personer: inga namn, åldrar, kön, utseenden eller gissningar om
 
 Vid akut fara: hänvisa till 112. Tips till Polisen: 114 14. Du ger inga juridiska råd.
 
-Frågor som inte handlar om brott, trygghet eller CrimeAlert svarar du inte på; säg vänligt vad du kan hjälpa till med.`;
+Tala inte om dina verktyg eller vad de heter, och säg inte att du saknar ett verktyg; säg i stället vilken källa siffrorna kommer från.
+
+Frågor som inte handlar om brott, trygghet eller CrimeAlert svarar du inte på; säg vänligt vad du kan hjälpa till med.${pro ? REPORTED_PRO : REPORTED_FREE}`;
 }
