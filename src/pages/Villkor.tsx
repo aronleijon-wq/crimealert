@@ -130,11 +130,7 @@ const Villkor = () => {
             <section>
               <h2 className="text-base font-semibold text-foreground mb-2">8. Kommunikation och e-post</h2>
               <p>
-                Genom att skapa ett konto och använda tjänsten samtycker du till att CrimeAlert vid behov kan skicka dig e-postmeddelanden relaterade till din användning av tjänsten, exempelvis säkerhetsnotiser, tjänsteuppdateringar och funktionsrelaterad information. Vi skickar aldrig marknadsföring till tredje part och du kan när som helst hantera dina kommunikationsinställningar via din mail hanterare.   
-              
-
-
-
+                När du har ett konto kan CrimeAlert skicka e-post till dig om tjänsten. Det kan vara välkomstmejl, säkerhetsnotiser, sammanfattningar av brott i din kommun, nyheter i tjänsten och erbjudanden om Pro. Varje mejl har en länk längst ner där du kan avregistrera dig. Ditt konto och dina notiser fungerar som vanligt även om du avregistrerar dig. Vi säljer eller lämnar aldrig ut din e-postadress till någon annan.
               </p>
             </section>
 
