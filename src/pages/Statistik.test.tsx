@@ -15,7 +15,7 @@ const renderPage = async () => {
 describe('Statistik', () => {
   it('shows shootings, explosions and reported crimes with their numbers', async () => {
     await renderPage();
-    expect(screen.getByRole('heading', { level: 1, name: 'Brottsutvecklingen i Sverige' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Brottsstatistik i Sverige' })).toBeInTheDocument();
     const shootings = screen.getByRole('heading', { level: 2, name: 'Skjutningar' }).closest('section')!;
     const rows = within(shootings).getAllByRole('row').map((r) => r.textContent);
     // År, skjutningar, döda, skadade

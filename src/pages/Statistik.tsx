@@ -20,10 +20,10 @@ const jsonLd = () =>
     {
       '@context': 'https://schema.org',
       '@type': 'Article',
-      headline: 'Brottsutvecklingen i Sverige: skjutningar, sprängningar och inbrott',
-      description: 'Officiella siffror från Polisen och Brå om hur skjutningar, sprängningar, inbrott och andra brott har förändrats i Sverige.',
+      headline: 'Brottsstatistik i Sverige: skjutningar, sprängningar och anmälda brott',
+      description: 'Brottsstatistik för Sverige 2025 och 2026: skjutningar, sprängningar, dödligt våld och anmälda brott. Officiella siffror från Polisen och Brå.',
       inLanguage: 'sv-SE',
-      dateModified: '2026-10-12',
+      dateModified: '2026-12-09',
       author: { '@type': 'Organization', name: 'CrimeAlert', url: 'https://crimealert.se' },
       publisher: { '@id': 'https://crimealert.se/#organization' },
       mainEntityOfPage: URL,
@@ -287,8 +287,8 @@ const ReportedCrimes = () => {
 /** National trends for everyone: Polisen's shootings and explosions, and Brå's reported crimes. */
 const Statistik = () => {
   useSEO({
-    title: 'Brottsstatistik Sverige: skjutningar, sprängningar och inbrott | CrimeAlert',
-    description: 'Så har skjutningar, sprängningar, inbrott och andra brott förändrats i Sverige de senaste åren, med officiella siffror från Polisen och Brå.',
+    title: 'Brottsstatistik Sverige 2025–2026 | Polisen och Brå | CrimeAlert',
+    description: 'Brottsstatistik för Sverige 2025 och 2026: skjutningar, sprängningar, dödligt våld och anmälda brott. Officiella siffror från Polisen och Brå.',
     canonical: URL,
   });
 
@@ -302,14 +302,28 @@ const Statistik = () => {
           <div className="pointer-events-none absolute inset-0 ca-vignette" />
           <div className="relative mx-auto max-w-5xl px-4 py-14 md:py-20">
             <p className="ca-eyebrow">// statistik</p>
-            <h1 className="ca-display mt-3 text-3xl text-foreground md:text-5xl">Brottsutvecklingen i Sverige</h1>
+            <h1 className="ca-display mt-3 text-3xl text-foreground md:text-5xl">Brottsstatistik i Sverige</h1>
             <p className="mt-5 max-w-2xl text-base leading-relaxed text-[hsl(var(--ca-text-2))] md:text-lg">
-              Hur har skjutningar, sprängningar och inbrott förändrats de senaste åren? Här är de officiella siffrorna från Polisen och
-              Brottsförebyggande rådet (Brå) för hela Sverige, samlade på ett ställe.
+              Här är en överblick över brottsstatistiken i Sverige för 2025 och 2026. Se hur skjutningar, sprängningar, dödligt våld,
+              inbrott och andra anmälda brott har förändrats. Alla siffror kommer från Polisen och Brottsförebyggande rådet (Brå).
             </p>
             <div className="mt-8 grid gap-3 sm:grid-cols-3">
               {headlineTiles().map((t) => <TrendTile key={t.label} {...t} />)}
             </div>
+            <section aria-labelledby="senaste-siffrorna-rubrik" className="mt-6 max-w-2xl border-l-2 border-[hsl(var(--ca-red))] pl-4">
+              <h2 id="senaste-siffrorna-rubrik" className="text-sm font-semibold text-foreground">Brottsstatistik 2025 och 2026 i korthet</h2>
+              <ul className="mt-3 space-y-2 text-sm leading-relaxed text-[hsl(var(--ca-text-2))]">
+                <li>
+                  <span className="font-semibold text-foreground">{SHOOTINGS.halfYear?.value} skjutningar</span> januari–juni 2026,
+                  mot {SHOOTINGS.halfYear?.before} under samma period 2025 ({formatChange(percentChange(SHOOTINGS.halfYear!.before, SHOOTINGS.halfYear!.value))}).
+                </li>
+                <li>
+                  <span className="font-semibold text-foreground">{EXPLOSIONS.halfYear?.value} sprängningar</span> januari–juni 2026,
+                  mot {EXPLOSIONS.halfYear?.before} under samma period 2025 ({formatChange(percentChange(EXPLOSIONS.halfYear!.before, EXPLOSIONS.halfYear!.value))}).
+                </li>
+                <li><span className="font-semibold text-foreground">Knappt 1,44 miljoner anmälda brott</span> under 2025, 3 % färre än 2024.</li>
+              </ul>
+            </section>
           </div>
         </section>
 
