@@ -1,5 +1,5 @@
-// Mails the owner a summary once a day at 22, Swedish time: how many made an account since the
-// last summary, and who started Pro (on the web through Stripe, or in the app through Apple).
+// Mails the owner a summary once a day at 22, Swedish time: how many made an account today
+// (from 00), and who started Pro (on the web through Stripe, or in the app through Apple).
 // Scheduled at 20 and 21 UTC (migration 20261209120000_admin_alerts_daily); only the run at 22 in
 // Sweden sends, winter and summer. Each subscription is told about once (admin_alert_log); the
 // very first run only notes what is there. The address comes from the ADMIN_ALERT_EMAIL secret, the mail goes through
@@ -9,6 +9,7 @@ import Stripe from "https://esm.sh/stripe@18.5.0";
 import { fetchAppleBilling, type AppStoreKey } from "../_shared/appStore.ts";
 import { alertKey, dailyEmail, proFromStripe, swedishHour, type NewPro } from "../_shared/adminAlerts.ts";
 import { RESEND_API } from "../_shared/newsletter.ts";
+import { swedishMidnight } from "../_shared/swedishDay.ts";
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 const STATE = "admin-alerts";
@@ -36,9 +37,9 @@ Deno.serve(async (req) => {
 
   const emailOf = async (userId: string) => (await db.auth.admin.getUserById(userId)).data.user?.email ?? "(okänd e-post)";
 
-  // New accounts since the last summary (the last 24 hours before the first one), counted
-  const accountsSince = new Date(sentState ? Date.parse(sentState.last_run_at) : now - 24 * 60 * 60 * 1000).toISOString();
-  const { count: accounts } = await db.from("profiles").select("id", { count: "exact", head: true }).gt("created_at", accountsSince);
+  // New accounts today, from 00 in Sweden, as the admin page counts them (CommandCenter)
+  const accountsSince = new Date(swedishMidnight(now)).toISOString();
+  const { count: accounts } = await db.from("profiles").select("id", { count: "exact", head: true }).gte("created_at", accountsSince);
   const candidates: { key: string; pro?: NewPro }[] = [];
 
   // New subscriptions on the web

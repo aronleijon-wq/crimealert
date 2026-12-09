@@ -32,7 +32,7 @@ export function dailyEmail(now: number, accounts: number, pros: NewPro[]): { sub
   const proLine = (p: NewPro) => `${p.email} · ${p.kind}${p.plan ? `, ${p.plan.toLowerCase()}` : ''} · via ${p.via}${p.at ? ` · ${time(p.at)}` : ''}`;
   const text = [
     `Sammanfattning för ${day}`,
-    `Nya konton: ${accounts}`,
+    `Nya konton sedan 00: ${accounts}`,
     pros.length ? `Ny Pro:\n${pros.map((p) => `- ${proLine(p)}`).join('\n')}` : 'Ny Pro: ingen',
     'Alla siffror finns på crimealert.se/admin.',
   ].join('\n\n');
@@ -40,7 +40,7 @@ export function dailyEmail(now: number, accounts: number, pros: NewPro[]): { sub
     `<td style="padding:14px 18px;border:1px solid #e5e5e5;border-radius:10px"><div style="font:12px Inter,Arial,sans-serif;color:#666">${label}</div><div style="font:700 26px Inter,Arial,sans-serif;color:#111">${value}</div></td>`;
   const html = `<div style="color:#111;font:14px/1.6 Inter,Arial,sans-serif">
 <p style="margin:0 0 14px;color:#666">Sammanfattning för ${esc(day)}</p>
-<table cellpadding="0" cellspacing="8" style="border-collapse:separate;margin-left:-8px"><tr>${stat('Nya konton', String(accounts))}${stat('Ny Pro', String(pros.length))}</tr></table>
+<table cellpadding="0" cellspacing="8" style="border-collapse:separate;margin-left:-8px"><tr>${stat('Nya konton sedan 00', String(accounts))}${stat('Ny Pro', String(pros.length))}</tr></table>
 ${pros.length ? `<h3 style="margin:18px 0 8px;font:600 15px Inter,Arial,sans-serif">Ny Pro</h3><ul style="margin:0;padding-left:18px">${pros.map((p) => `<li>${esc(proLine(p))}</li>`).join('')}</ul>` : ''}
 <p style="margin-top:22px;font-size:13px;color:#666">Alla siffror finns på <a href="https://crimealert.se/admin">crimealert.se/admin</a>.</p></div>`;
   return { subject, text, html };
