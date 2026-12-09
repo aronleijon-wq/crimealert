@@ -17,21 +17,21 @@ const SENT_STATE = "admin-alerts-sent";
 // Overlap with the run before, so nothing made during a run is missed (the log keeps it to once)
 const OVERLAP_MS = 60 * 60 * 1000;
 
-Deno.serve(async (req) => {
+Deno.serve(async () => {
   const to = Deno.env.get("ADMIN_ALERT_EMAIL");
   const resendKey = Deno.env.get("RESEND_API_KEY");
   if (!to || !resendKey) return json({ sent: false, reason: "ADMIN_ALERT_EMAIL eller RESEND_API_KEY saknas" });
   const db = createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "", { auth: { persistSession: false } });
   const now = Date.now();
-  // Only at 22 in Sweden (the schedule runs at both 20 and 21 UTC); { "force": true } sends now
-  const force = (await req.json().catch(() => ({})))?.force === true;
-  if (!force && swedishHour(now) !== 22) return json({ sent: false, reason: "not 22 in Sweden" });
+  // Only at 22 in Sweden (the schedule runs at both 20 and 21 UTC). Anyone can call this, so
+  // there is no way to send it at another time, and at most once a day (below).
+  if (swedishHour(now) !== 22) return json({ sent: false, reason: "not 22 in Sweden" });
 
   const { data: state } = await db.from("ingest_state").select("last_run_at").eq("key", STATE).maybeSingle();
   const firstRun = !state;
   // Once a day, also if the schedule fires twice
   const { data: sentState } = await db.from("ingest_state").select("last_run_at").eq("key", SENT_STATE).maybeSingle();
-  if (!force && sentState && now - Date.parse(sentState.last_run_at) < 20 * 60 * 60 * 1000) return json({ sent: false, reason: "already sent today" });
+  if (sentState && now - Date.parse(sentState.last_run_at) < 20 * 60 * 60 * 1000) return json({ sent: false, reason: "already sent today" });
   const since = new Date((state ? Date.parse(state.last_run_at) : now) - OVERLAP_MS).toISOString();
 
   const emailOf = async (userId: string) => (await db.auth.admin.getUserById(userId)).data.user?.email ?? "(okänd e-post)";
