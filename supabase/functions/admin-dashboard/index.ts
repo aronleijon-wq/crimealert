@@ -10,6 +10,7 @@ import { fromApple, fromStripe, lifeFromStripe, payingByMonth, summarize, type R
 import { summarizeAi } from "../_shared/aiCost.ts";
 import { freeMember, memberFromApple, memberFromInvite, memberFromStripe, mergeMembers, summarizeMembers, type AppleMemberInput, type ProMember, type StripeMemberLike } from "../_shared/members.ts";
 import { FREE_PREMIUM_EMAILS } from "../_shared/premium.ts";
+import { swedishDayKey, swedishMidnight } from "../_shared/swedishDay.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -209,14 +210,17 @@ serve(async (req) => {
     })),
   };
 
-  // ---- The command centre: the last day, who uses it, the way from a visit to paying ----
-  const [visits24, signups24, reports24, push24, ask24, reports7] = await Promise.all([
-    admin.from("page_stats").select("views").eq("day", dayKey(now)).then(({ data }) => (data ?? []).reduce((a, r) => a + (r.views ?? 0), 0)),
-    Promise.resolve(created.filter((t) => t > now - DAY).length),
-    count(rows("community_reports").gte("created_at", since(1))),
-    count(rows("sent_push_log").gte("sent_at", since(1))),
-    count(rows("ask_log").gte("created_at", since(1))),
+  // ---- The command centre: today since 00 in Sweden, who uses it, the way from a visit to paying ----
+  const todayStart = swedishMidnight(now);
+  const today = new Date(todayStart).toISOString();
+  const [visits24, signups24, reports24, push24, ask24, reports7, eventsToday] = await Promise.all([
+    admin.from("page_stats").select("views").eq("day", swedishDayKey(now)).then(({ data }) => (data ?? []).reduce((a, r) => a + (r.views ?? 0), 0)),
+    Promise.resolve(created.filter((t) => t >= todayStart).length),
+    count(rows("community_reports").gte("created_at", today)),
+    count(rows("sent_push_log").gte("sent_at", today)),
+    count(rows("ask_log").gte("created_at", today)),
     count(rows("community_reports").gte("created_at", since(7))),
+    count(rows("police_events_archive").gte("time", today)),
   ]);
   const { data: activity, error: activityError } = await admin.rpc("admin_activity");
   if (activityError) notes.push("Aktiva användare kunde inte räknas (är migrationen admin_activity körd?).");
@@ -261,7 +265,7 @@ serve(async (req) => {
     members: { summary: summarizeMembers(members), list: members },
     visits: [...viewsByDay].sort(([a], [b]) => a.localeCompare(b)).map(([day, v]) => ({ day, ...v })),
     pulse: {
-      last24: { visits: visits24, signups: signups24, reports: reports24, push: push24, ask: ask24, events: events24h },
+      last24: { visits: visits24, signups: signups24, reports: reports24, push: push24, ask: ask24, events: eventsToday },
       reports7,
       activity: activityError ? null : activity,
       growth: { thisWeek: created.filter((t) => t > now - 7 * DAY).length, weekBefore },
