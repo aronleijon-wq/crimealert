@@ -6,7 +6,7 @@ describe('the owner\'s daily mail about new accounts and Pro', () => {
     const at = Date.parse('2026-12-09T21:00:00Z');
     const mail = dailyEmail(at, 12, [{ email: 'cia@example.com', at: '2026-12-09T08:11:00Z', via: 'Apple', kind: 'Provperiod', plan: 'Månad' }]);
     expect(mail.subject).toBe('CrimeAlert idag: 12 nya konton, 1 ny Pro');
-    expect(mail.text).toContain('Nya konton: 12');
+    expect(mail.text).toContain('Nya konton sedan 00: 12');
     expect(mail.text).toContain('cia@example.com · Provperiod, månad · via Apple');
     expect(mail.text).toContain('onsdag 9 december');
   });

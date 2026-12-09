@@ -1,5 +1,5 @@
-// Mails the owner a summary once a day at 22, Swedish time: how many made an account since the
-// last summary, and who started Pro (on the web through Stripe, or in the app through Apple).
+// Mails the owner a summary once a day at 22, Swedish time: how many made an account today
+// (from 00), and who started Pro (on the web through Stripe, or in the app through Apple).
 // Scheduled at 20 and 21 UTC (migration 20261209120000_admin_alerts_daily); only the run at 22 in
 // Sweden sends, winter and summer. Each subscription is told about once (admin_alert_log); the
 // very first run only notes what is there. The address comes from the ADMIN_ALERT_EMAIL secret, the mail goes through
@@ -9,6 +9,7 @@ import Stripe from "https://esm.sh/stripe@18.5.0";
 import { fetchAppleBilling, type AppStoreKey } from "../_shared/appStore.ts";
 import { alertKey, dailyEmail, proFromStripe, swedishHour, type NewPro } from "../_shared/adminAlerts.ts";
 import { RESEND_API } from "../_shared/newsletter.ts";
+import { swedishMidnight } from "../_shared/swedishDay.ts";
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 const STATE = "admin-alerts";
@@ -17,28 +18,28 @@ const SENT_STATE = "admin-alerts-sent";
 // Overlap with the run before, so nothing made during a run is missed (the log keeps it to once)
 const OVERLAP_MS = 60 * 60 * 1000;
 
-Deno.serve(async (req) => {
+Deno.serve(async () => {
   const to = Deno.env.get("ADMIN_ALERT_EMAIL");
   const resendKey = Deno.env.get("RESEND_API_KEY");
   if (!to || !resendKey) return json({ sent: false, reason: "ADMIN_ALERT_EMAIL eller RESEND_API_KEY saknas" });
   const db = createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "", { auth: { persistSession: false } });
   const now = Date.now();
-  // Only at 22 in Sweden (the schedule runs at both 20 and 21 UTC); { "force": true } sends now
-  const force = (await req.json().catch(() => ({})))?.force === true;
-  if (!force && swedishHour(now) !== 22) return json({ sent: false, reason: "not 22 in Sweden" });
+  // Only at 22 in Sweden (the schedule runs at both 20 and 21 UTC). Anyone can call this, so
+  // there is no way to send it at another time, and at most once a day (below).
+  if (swedishHour(now) !== 22) return json({ sent: false, reason: "not 22 in Sweden" });
 
   const { data: state } = await db.from("ingest_state").select("last_run_at").eq("key", STATE).maybeSingle();
   const firstRun = !state;
   // Once a day, also if the schedule fires twice
   const { data: sentState } = await db.from("ingest_state").select("last_run_at").eq("key", SENT_STATE).maybeSingle();
-  if (!force && sentState && now - Date.parse(sentState.last_run_at) < 20 * 60 * 60 * 1000) return json({ sent: false, reason: "already sent today" });
+  if (sentState && now - Date.parse(sentState.last_run_at) < 20 * 60 * 60 * 1000) return json({ sent: false, reason: "already sent today" });
   const since = new Date((state ? Date.parse(state.last_run_at) : now) - OVERLAP_MS).toISOString();
 
   const emailOf = async (userId: string) => (await db.auth.admin.getUserById(userId)).data.user?.email ?? "(okänd e-post)";
 
-  // New accounts since the last summary (the last 24 hours before the first one), counted
-  const accountsSince = new Date(sentState ? Date.parse(sentState.last_run_at) : now - 24 * 60 * 60 * 1000).toISOString();
-  const { count: accounts } = await db.from("profiles").select("id", { count: "exact", head: true }).gt("created_at", accountsSince);
+  // New accounts today, from 00 in Sweden, as the admin page counts them (CommandCenter)
+  const accountsSince = new Date(swedishMidnight(now)).toISOString();
+  const { count: accounts } = await db.from("profiles").select("id", { count: "exact", head: true }).gte("created_at", accountsSince);
   const candidates: { key: string; pro?: NewPro }[] = [];
 
   // New subscriptions on the web
