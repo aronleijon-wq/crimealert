@@ -29,7 +29,7 @@ describe('Fråga AI', () => {
         ? { data: { left: 1, pro: false }, error: null }
         : { data: { answer: 'Polisen har rapporterat 12 händelser i Lund.', left: 0, pro: false }, error: null }));
     page();
-    expect(await screen.findByText('1 fråga kvar idag · obegränsat med Pro')).toBeInTheDocument();
+    expect(await screen.findByText('1 fråga kvar idag · fler med Pro')).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Din fråga'), { target: { value: 'Vad har hänt i Lund?' } });
     fireEvent.click(screen.getByRole('button', { name: 'Skicka' }));
     expect(await screen.findByText('Polisen har rapporterat 12 händelser i Lund.')).toBeInTheDocument();
@@ -41,7 +41,7 @@ describe('Fråga AI', () => {
     invoke.mockResolvedValue({ data: { left: 0, pro: false }, error: null });
     page();
     expect(await screen.findByText('Du har använt dagens fråga.')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Fråga obegränsat med Pro' })).toHaveAttribute('href', '/prisplan');
+    expect(screen.getByRole('link', { name: 'Fråga mer med Pro' })).toHaveAttribute('href', '/prisplan');
     await waitFor(() => expect(screen.queryByLabelText('Din fråga')).not.toBeInTheDocument());
   });
 

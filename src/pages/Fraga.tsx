@@ -143,7 +143,7 @@ const Fraga = () => {
             <p className="text-[15px] text-white">{pro ? 'Du har ställt många frågor idag.' : (FREE_PER_DAY === 1 ? 'Du har använt dagens fråga.' : `Du har använt dagens ${FREE_PER_DAY} frågor.`)}</p>
             <p className={`mt-0.5 text-[13px] ${MUTED}`}>Nya frågor i morgon.{pro ? '' : ' Med Pro frågar du så mycket du vill.'}</p>
             {!pro && canSellPro() && (
-              <Link to="/prisplan" className="mt-2.5 flex h-[50px] items-center justify-center rounded-[14px] bg-[#ff453a] text-[17px] font-semibold text-white">Fråga obegränsat med Pro</Link>
+              <Link to="/prisplan" className="mt-2.5 flex h-[50px] items-center justify-center rounded-[14px] bg-[#ff453a] text-[17px] font-semibold text-white">Fråga mer med Pro</Link>
             )}
           </div>
         ) : (
@@ -169,8 +169,8 @@ const Fraga = () => {
             </form>
             <p className={`mt-1.5 px-1 text-center text-[12px] ${MUTED}`}>
               {pro && better !== null
-                ? better > 0 ? `Pro: ${better} ${better === 1 ? 'utförligt svar' : 'utförliga svar'} kvar idag, sedan snabbare svar` : 'Pro: obegränsat, med snabbare svar resten av dagen'
-                : left === undefined || left === null ? 'Svar utifrån Polisens händelser. AI kan ha fel.' : `${left} ${left === 1 ? 'fråga' : 'frågor'} kvar idag · obegränsat med Pro`}
+                ? better > 0 ? `Pro: ${better} ${better === 1 ? 'utförligt svar' : 'utförliga svar'} kvar idag, sedan snabbare svar` : 'Pro: snabbare svar resten av dagen'
+                : left === undefined || left === null ? 'Svar utifrån Polisens händelser. AI kan ha fel.' : `${left} ${left === 1 ? 'fråga' : 'frågor'} kvar idag · fler med Pro`}
             </p>
           </>
         )}

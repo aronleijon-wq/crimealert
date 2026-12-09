@@ -20,8 +20,8 @@ describe('counting questions', () => {
     expect(questionsLeft(0, false)).toBe(1);
     expect(questionsLeft(1, false)).toBe(0);
     expect(questionsLeft(5, false)).toBe(0);
-    expect(questionsLeft(40, true)).toBeNull();
-    expect(questionsLeft(100, true)).toBe(0);
+    expect(questionsLeft(9, true)).toBeNull();
+    expect(questionsLeft(10, true)).toBe(0);
   });
 
   it('answers Pro\'s first five a day with the better model, the rest and all free ones with the fast one', () => {
