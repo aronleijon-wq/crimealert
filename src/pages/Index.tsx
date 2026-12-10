@@ -1,6 +1,6 @@
 import { LiveNowPill } from '@/components/community/LiveNow';
 import { useTrialOffer } from '@/hooks/useTrialOffer';
-import { useState, useCallback, useMemo, useEffect, useRef } from 'react';
+import { startTransition, useState, useCallback, useMemo, useEffect, useRef } from 'react';
 import Header from '@/components/Header';
 import { useSEO } from '@/hooks/useSEO';
 import FilterBar from '@/components/FilterBar';
@@ -73,6 +73,9 @@ const Index = () => {
 
   const [activeFilters, setActiveFilters] = useState<IncidentType[]>(getDefaultFilters());
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  // A tap on the map answers at once (the map opens its own callout); the rest of the page (the list,
+  // the panels) follows as a transition, so the tap isn't kept waiting for it (INP)
+  const selectFromMap = useCallback((id: string) => startTransition(() => setSelectedId(id || null)), []);
   // Counts the opening of an event on the map or in the list (lib/monitoring)
   useEffect(() => { trackEventView(selectedId); }, [selectedId]);
   const [flyToLocation, setFlyToLocation] = useState<{lat: number;lng: number;zoom: number;_ts?: number;} | null>(null);
@@ -271,7 +274,7 @@ const Index = () => {
           <AppleMap
             incidents={filtered}
             selectedId={selectedId}
-            onSelectIncident={(id) => setSelectedId(id || null)}
+            onSelectIncident={selectFromMap}
             flyToLocation={flyToLocation}
             mapType={mapType}
             myLocation={me.position}
@@ -280,7 +283,7 @@ const Index = () => {
           <MapView
             incidents={showHeat ? NO_INCIDENTS : filtered}
             selectedId={selectedId}
-            onSelectIncident={(id) => setSelectedId(id || null)}
+            onSelectIncident={selectFromMap}
             isPremium={isPremium}
             flyToLocation={flyToLocation}
             myLocation={me.position}
@@ -325,7 +328,7 @@ const Index = () => {
           
 
           <div className="hidden md:block">
-            <StatsBar incidents={filtered} onSelectIncident={(id) => setSelectedId(id)} />
+            <StatsBar incidents={filtered} onSelectIncident={selectFromMap} />
           </div>
           <FilterBar activeFilters={activeFilters} onToggleFilter={toggleFilter} incidentCount={filtered.length} activeCount={activeCount} showCommunityReports={showCommunityReports} onToggleCommunityReports={() => setShowCommunityReports(prev => !prev)} onSearchLocation={(lat, lng, zoom, name) => {setFlyToLocation({ lat, lng, zoom, _ts: Date.now() });
           }} />
@@ -412,7 +415,7 @@ const Index = () => {
               variant="web"
               incidents={filtered}
               selectedId={selectedId}
-              onSelectIncident={(id) => setSelectedId(id || null)}
+              onSelectIncident={selectFromMap}
               flyToLocation={flyToLocation}
               mapType={mapType}
               myLocation={me.position}
@@ -421,7 +424,7 @@ const Index = () => {
             <MapView
               incidents={showHeat ? NO_INCIDENTS : filtered}
               selectedId={selectedId}
-              onSelectIncident={(id) => setSelectedId(id || null)}
+              onSelectIncident={selectFromMap}
               isPremium={isPremium}
               flyToLocation={flyToLocation}
               myLocation={me.position}
