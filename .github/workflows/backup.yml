@@ -1,0 +1,69 @@
+# A copy of the database every Sunday night, kept on GitHub for 90 days, outside Lovable, so a
+# hacked or broken site can be brought back (docs/backup.md says how). The copy is encrypted:
+# only the BACKUP_PASSPHRASE opens it, so nobody who can see the repository can read the users.
+# Needs two repository secrets: DATABASE_URL (the database's Postgres connection string, from
+# Lovable) and BACKUP_PASSPHRASE (a long password the owner keeps somewhere safe).
+name: Backup
+
+on:
+  schedule:
+    - cron: '17 2 * * 0' # Sunday 03:17 Swedish winter time, 04:17 summer time
+  workflow_dispatch:
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check the secrets
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          if [ -z "$DATABASE_URL" ] || [ -z "$BACKUP_PASSPHRASE" ]; then
+            echo "::error::Lägg in DATABASE_URL och BACKUP_PASSPHRASE under Settings → Secrets and variables → Actions."
+            exit 1
+          fi
+          if [ "${#BACKUP_PASSPHRASE}" -lt 16 ]; then
+            echo "::error::BACKUP_PASSPHRASE ska vara minst 16 tecken."
+            exit 1
+          fi
+
+      - name: Dump the database
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          # A newer pg_dump reads older servers too; the database's own tables and the accounts
+          docker run --rm -e DATABASE_URL postgres:17 sh -c \
+            'pg_dump "$DATABASE_URL" --schema=public --schema=auth --no-owner --no-privileges --format=custom --compress=9' \
+            > crimealert.dump
+          size=$(stat -c %s crimealert.dump)
+          echo "Dump: $size bytes"
+          if [ "$size" -lt 10000 ]; then
+            echo "::error::Kopian är misstänkt liten ($size bytes). Kontrollera DATABASE_URL."
+            exit 1
+          fi
+
+      - name: Encrypt it
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          gpg --batch --yes --pinentry-mode loopback --passphrase "$BACKUP_PASSPHRASE" \
+            --symmetric --cipher-algo AES256 --output "crimealert-$(date -u +%F).dump.gpg" crimealert.dump
+          shred -u crimealert.dump
+          ls -l *.dump.gpg
+
+      - name: Keep it for 90 days
+        uses: actions/upload-artifact@v4
+        with:
+          name: crimealert-backup
+          path: '*.dump.gpg'
+          retention-days: 90
+          if-no-files-found: error
