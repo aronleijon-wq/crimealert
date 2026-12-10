@@ -101,5 +101,6 @@ Deno.serve(async () => {
   if (fresh.length) await db.from("admin_alert_log").upsert(fresh.map((c) => ({ key: c.key })), { onConflict: "key", ignoreDuplicates: true });
   await db.from("ingest_state").upsert({ key: STATE, last_run_at: new Date(now).toISOString() }, { onConflict: "key" });
   if (!firstRun) await db.from("ingest_state").upsert({ key: SENT_STATE, last_run_at: new Date(now).toISOString() }, { onConflict: "key" });
-  return json({ sent: !firstRun, accounts: accounts ?? 0, newPro: fresh.length, firstRun });
+  // No figures in the answer: anyone can call this, the figures go only to the owner's inbox
+  return json({ sent: !firstRun });
 });
