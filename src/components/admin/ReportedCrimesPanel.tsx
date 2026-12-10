@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { FileSpreadsheet, Loader2, Upload } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { countDygnslista, countMonthList, isListDate, isMonthList, listDateFromFileName, monthRange, parseDygnslistaSheets, readXlsxSheets, suggestListDate } from '@/lib/reportedCrimes';
+import { countDygnslista, countMonthList, isListDate, isMonthList, listDateFromFileName, monthRange, monthTimed, parseDygnslistaSheets, readXlsxSheets, suggestListDate, timedNote } from '@/lib/reportedCrimes';
 import { reportedRpc as rpc, reportedRpcAll } from '@/lib/reportedCrimeRpc';
 import MonthlyEmailPanel from './MonthlyEmailPanel';
 import ReportedCrimesReport from './ReportedCrimesReport';
@@ -64,7 +64,8 @@ const ReportedCrimesPanel = () => {
           : `uppladdningen stoppade (${error.message}). Ladda upp filen igen.`);
       }
     }
-    return `${period} (${nf.format(total)} brott, med områden)`;
+    const { reports, timed } = monthTimed(sheet);
+    return `${period} (${nf.format(total)} brott, med områden, ${timedNote(reports, timed)})`;
   };
 
   const upload = async (files: FileList | null) => {
@@ -101,7 +102,7 @@ const ReportedCrimesPanel = () => {
           const { error } = await rpc<number>('import_reported_crime_counts', { _list_date: listDate, _rows: counts.slice(i, i + CHUNK), _replace: i === 0 });
           if (error) throw new Error(`uppladdningen stoppade (${error.message}).`);
         }
-        done.push(`${dayLabel(listDate)} (${nf.format(rows.length)})`);
+        done.push(`${dayLabel(listDate)} (${timedNote(rows.length, rows.filter((r) => r.has_time).length)})`);
       } catch (e) {
         failed.push(`${file.name}: ${e instanceof Error ? e.message : String(e)}`);
       }
