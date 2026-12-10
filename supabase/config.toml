@@ -23,3 +23,5 @@ project_id = "pqoiwiiydtikouzjrllx"
     verify_jwt = false
   [functions.lifecycle-emails]
     verify_jwt = false
+  [functions.backup-export]
+    verify_jwt = false

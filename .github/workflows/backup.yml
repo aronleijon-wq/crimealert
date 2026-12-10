@@ -1,0 +1,87 @@
+# A copy of the database every Sunday night, kept on GitHub for 90 days, outside Lovable, so a
+# hacked or broken site can be brought back (docs/backup.md says how). Lovable Cloud has no
+# connection string, so the rows come from the backup-export function, a page at a time, with the
+# BACKUP_TOKEN secret. The copy is encrypted: only the BACKUP_PASSPHRASE opens it.
+# Needs two repository secrets: BACKUP_TOKEN (the same as in Lovable's secrets) and
+# BACKUP_PASSPHRASE (a long password the owner keeps somewhere safe).
+name: Backup
+
+on:
+  schedule:
+    - cron: '17 2 * * 0' # Sunday 03:17 Swedish winter time, 04:17 summer time
+  workflow_dispatch:
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  EXPORT_URL: https://pqoiwiiydtikouzjrllx.supabase.co/functions/v1/backup-export
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check the secrets
+        env:
+          BACKUP_TOKEN: ${{ secrets.BACKUP_TOKEN }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          if [ -z "$BACKUP_TOKEN" ] || [ -z "$BACKUP_PASSPHRASE" ]; then
+            echo "::error::Lägg in BACKUP_TOKEN och BACKUP_PASSPHRASE under Settings → Secrets and variables → Actions."
+            exit 1
+          fi
+          if [ "${#BACKUP_PASSPHRASE}" -lt 16 ]; then
+            echo "::error::BACKUP_PASSPHRASE ska vara minst 16 tecken."
+            exit 1
+          fi
+
+      - name: Fetch every table
+        env:
+          BACKUP_TOKEN: ${{ secrets.BACKUP_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p backup
+          get() { curl -sS --fail-with-body --retry 3 --retry-delay 5 -H "x-backup-token: $BACKUP_TOKEN" "$EXPORT_URL?$1"; }
+          tables=$(get "list=1" | jq -r '.tables[]')
+          for t in $tables; do
+            page=0
+            : > "backup/$t.jsonl"
+            while :; do
+              body=$(get "table=$t&page=$page")
+              echo "$body" | jq -c '.rows[]' >> "backup/$t.jsonl"
+              [ "$(echo "$body" | jq -r '.more')" = "true" ] || break
+              page=$((page + 1))
+            done
+            echo "$t: $(wc -l < "backup/$t.jsonl") rader"
+          done
+          rows=$(cat backup/*.jsonl | wc -l)
+          if [ "$rows" -lt 100 ]; then
+            echo "::error::Kopian är misstänkt liten ($rows rader)."
+            exit 1
+          fi
+
+      - name: Pack and encrypt
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          name="crimealert-$(date -u +%F)"
+          tar -czf "$name.tar.gz" backup
+          gpg --batch --yes --pinentry-mode loopback --passphrase "$BACKUP_PASSPHRASE" \
+            --symmetric --cipher-algo AES256 --output "$name.tar.gz.gpg" "$name.tar.gz"
+          shred -u "$name.tar.gz"
+          find backup -type f -exec shred -u {} +
+          ls -l *.gpg
+
+      - name: Keep it for 90 days
+        uses: actions/upload-artifact@v4
+        with:
+          name: crimealert-backup
+          path: '*.tar.gz.gpg'
+          retention-days: 90
+          if-no-files-found: error
