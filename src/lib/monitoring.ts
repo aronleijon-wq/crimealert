@@ -62,11 +62,27 @@ export function reportError(error: unknown, source = '') {
   });
 }
 
-function sendVital(name: string, value: number) {
+function sendVital(name: string, value: number, detail: string | null = null, page = pagePattern(window.location.pathname)) {
   void rpc('log_client_event', {
-    _kind: 'vital', _page: pagePattern(window.location.pathname), _name: name,
-    _value: Math.round(name === 'CLS' ? value * 1000 : value) / (name === 'CLS' ? 1000 : 1), _detail: null, _device: deviceType(),
+    _kind: 'vital', _page: page, _name: name,
+    _value: Math.round(name === 'CLS' ? value * 1000 : value) / (name === 'CLS' ? 1000 : 1), _detail: detail, _device: deviceType(),
   });
+}
+
+/**
+ * What was tapped, for finding the slow taps (INP): the element's tag, its first classes and its
+ * label, or those of the nearest button or link around it. "click · button.ca-pe-chip [Följ händelsen]".
+ * Only the page's own words (labels, test ids), never what a visitor wrote.
+ */
+export function describeTarget(type: string, target: Element | null | undefined): string {
+  const el = target?.closest?.('button, a, [role="button"], input, select, textarea, label, [data-testid], .leaflet-marker-icon, .maplibregl-marker, canvas') ?? target;
+  if (!el) return `${type} · (okänt)`;
+  const tag = el.tagName.toLowerCase();
+  const classes = (typeof el.className === 'string' ? el.className : '').split(/\s+/)
+    .filter((c) => c && !c.includes(':') && !c.includes('[') && c.length < 30).slice(0, 2);
+  const label = el.getAttribute('aria-label') || el.getAttribute('data-testid') || el.getAttribute('title') || '';
+  const kind = tag === 'input' ? `[type=${el.getAttribute('type') || 'text'}]` : label ? `[${label.slice(0, 40)}]` : '';
+  return `${type} · ${tag}${classes.map((c) => `.${c}`).join('')}${kind ? ` ${kind}` : ''}`.slice(0, 200);
 }
 
 /** Loading time of the first page: largest paint, first paint, server time, layout shift and responsiveness. */
@@ -75,7 +91,8 @@ function observeVitals() {
   const supported = PerformanceObserver.supportedEntryTypes ?? [];
   let lcp = 0;
   let cls = 0;
-  let inp = 0;
+  // The slowest tap, with what was tapped and on which page
+  let inp: { value: number; detail: string; page: string } | null = null;
   const observe = (type: string, onEntry: (entry: PerformanceEntry) => void, options: PerformanceObserverInit = {}) => {
     if (!supported.includes(type)) return;
     try {
@@ -87,7 +104,15 @@ function observeVitals() {
     const shift = e as PerformanceEntry & { value: number; hadRecentInput: boolean };
     if (!shift.hadRecentInput) cls += shift.value;
   });
-  observe('event', (e) => { inp = Math.max(inp, e.duration); }, { durationThreshold: 40 } as PerformanceObserverInit);
+  observe('event', (e) => {
+    if (inp && e.duration <= inp.value) return;
+    const ev = e as PerformanceEntry & { target?: Element | null; processingStart?: number; processingEnd?: number };
+    // Where the time went: waiting before the code ran, the code itself, and drawing the answer
+    const phases = ev.processingStart && ev.processingEnd
+      ? ` · vänta ${Math.round(ev.processingStart - e.startTime)} · kod ${Math.round(ev.processingEnd - ev.processingStart)} · rita ${Math.round(e.startTime + e.duration - ev.processingEnd)} ms`
+      : '';
+    inp = { value: e.duration, detail: `${describeTarget(e.name, ev.target)}${phases}`, page: pagePattern(window.location.pathname) };
+  }, { durationThreshold: 40 } as PerformanceObserverInit);
   observe('paint', (e) => { if (e.name === 'first-contentful-paint') sendVital('FCP', e.startTime); });
   const nav = performance.getEntriesByType?.('navigation')[0] as PerformanceNavigationTiming | undefined;
   if (nav && nav.responseStart > 0) sendVital('TTFB', nav.responseStart);
@@ -98,7 +123,7 @@ function observeVitals() {
     sent = true;
     if (lcp) sendVital('LCP', lcp);
     sendVital('CLS', cls);
-    if (inp) sendVital('INP', inp);
+    if (inp) sendVital('INP', inp.value, inp.detail, inp.page);
   };
   document.addEventListener('visibilitychange', flush);
 }

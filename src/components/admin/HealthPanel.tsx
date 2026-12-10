@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Activity, AlertTriangle, Gauge, Loader2, Share2 } from 'lucide-react';
+import { Activity, AlertTriangle, Gauge, Hand, Loader2, Share2 } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { supabase } from '@/integrations/supabase/client';
 import { sourceLabel } from '@/lib/monitoring';
@@ -9,6 +9,8 @@ interface Summary {
   top_pages: { page: string; views: number }[];
   vitals: { name: string; device: string; p75: number; samples: number }[];
   errors: { name: string; count: number; last_seen: string; pages: string[]; detail: string | null }[];
+  /** Taps slower than 200 ms (INP), what was tapped and where; missing before migration 20261210120000_slow_taps */
+  slow_taps?: { target: string; page: string; device: string; count: number; p75: number; example: string }[];
 }
 
 // Google's limits for a good and a poor experience (75th percentile)
@@ -157,6 +159,29 @@ const HealthPanel = () => {
                 </table>
               )}
             </section>
+
+            {summary.slow_taps && (
+              <section>
+                <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground"><Hand className="h-4 w-4" /> Långsamma tryck (över 0,2 s)</h3>
+                {summary.slow_taps.length === 0 ? (
+                  <p className="mt-2 text-sm text-muted-foreground">Inga långsamma tryck mätta än.</p>
+                ) : (
+                  <ul className="mt-2 space-y-2">
+                    {summary.slow_taps.map((t) => (
+                      <li key={`${t.target}${t.page}${t.device}`} className="rounded-md border border-border p-2">
+                        <div className="flex items-start justify-between gap-3">
+                          <span className="break-all font-mono text-xs text-foreground">{t.target}</span>
+                          <span className={`shrink-0 text-xs tabular-nums ${verdict('INP', t.p75)}`}>{formatVital('INP', t.p75)} · {t.count} st</span>
+                        </div>
+                        <p className="mt-1 text-[11px] text-muted-foreground">
+                          {t.page} · {t.device === 'mobile' ? 'mobil' : 'dator'} · {t.example.split(' · vänta')[1] ? `vänta${t.example.split(' · vänta')[1]}` : ''}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            )}
 
             <section>
               <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground"><AlertTriangle className="h-4 w-4" /> Fel</h3>

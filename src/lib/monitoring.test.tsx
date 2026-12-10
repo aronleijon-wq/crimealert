@@ -81,3 +81,14 @@ describe('event view sources', () => {
     expect(sourceLabel('nyhetsbrev')).toBe('nyhetsbrev');
   });
 });
+
+describe('what a slow tap was on', () => {
+  it('names the button around what was tapped, by its label, never by what a visitor wrote', async () => {
+    const { describeTarget } = await import('./monitoring');
+    document.body.innerHTML = '<button class="ca-pe-chip x" aria-label="Följ händelsen"><span id="in">Följ</span></button><p id="txt" class="ca-pe-text">Min kommentar</p><input id="f" type="search">';
+    expect(describeTarget('click', document.getElementById('in'))).toBe('click · button.ca-pe-chip.x [Följ händelsen]');
+    expect(describeTarget('pointerdown', document.getElementById('txt'))).toBe('pointerdown · p.ca-pe-text');
+    expect(describeTarget('keydown', document.getElementById('f'))).toBe('keydown · input [type=search]');
+    expect(describeTarget('click', null)).toBe('click · (okänt)');
+  });
+});
