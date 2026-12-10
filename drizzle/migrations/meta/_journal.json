@@ -253,6 +253,13 @@
       "when": 1796854902219,
       "tag": "0035_reports_not_self_approved",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1796903168270,
+      "tag": "0036_slow_taps",
+      "breakpoints": true
     }
   ]
 }
