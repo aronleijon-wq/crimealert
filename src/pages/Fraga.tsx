@@ -8,7 +8,8 @@ import Header from '@/components/Header';
 import { useAuth } from '@/hooks/useAuth';
 import { useSEO } from '@/hooks/useSEO';
 import { supabase } from '@/integrations/supabase/client';
-import { canSellPro, isNativeApp } from '@/lib/native';
+import { isNativeApp } from '@/lib/native';
+import { useProOffer } from '@/hooks/useProOffer';
 import LogoMark from '@/native/LogoMark';
 import '@/native/chat.css';
 import { FREE_QUESTIONS_PER_DAY } from '../../supabase/functions/_shared/planFacts';
@@ -34,6 +35,7 @@ const Typing = () => (
 );
 
 const Fraga = () => {
+  const offer = useProOffer();
   useSEO({ title: 'Fråga AI | CrimeAlert', description: 'Fråga om brotten där du bor. Svar utifrån Polisens händelser.' });
   const app = isNativeApp();
   const { user, loading: authLoading } = useAuth();
@@ -142,8 +144,11 @@ const Fraga = () => {
           <div className="px-1 py-2 text-center">
             <p className="text-[15px] text-white">{pro ? 'Du har ställt många frågor idag.' : (FREE_PER_DAY === 1 ? 'Du har använt dagens fråga.' : `Du har använt dagens ${FREE_PER_DAY} frågor.`)}</p>
             <p className={`mt-0.5 text-[13px] ${MUTED}`}>Nya frågor i morgon.{pro ? '' : ' Med Pro frågar du så mycket du vill.'}</p>
-            {!pro && canSellPro() && (
-              <Link to="/prisplan" className="mt-2.5 flex h-[50px] items-center justify-center rounded-[14px] bg-[#ff453a] text-[17px] font-semibold text-white">Fråga mer med Pro</Link>
+            {!pro && offer.canBuy && (
+              <>
+                <Link to="/prisplan" className="mt-2.5 flex h-[50px] items-center justify-center rounded-[14px] bg-[#ff453a] text-[17px] font-semibold text-white">{offer.trial ? offer.cta : 'Fråga mer med Pro'}</Link>
+                <p className={`mt-2 text-[12px] leading-snug ${MUTED}`}>{offer.note}</p>
+              </>
             )}
           </div>
         ) : (

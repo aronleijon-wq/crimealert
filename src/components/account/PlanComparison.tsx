@@ -179,7 +179,7 @@ const PlanComparison = ({ signedIn, isPremium, trialEligible, billingCycle, onBi
           </button>
           <p className="mt-2 text-center text-[11px] text-muted-foreground">
             {offerTrial
-              ? `${BLACK_WEEK ? `${offerName()}, bara t.o.m. 30 november: ` : ''}Gratis i ${TRIAL_DAYS} dagar, sedan ${price.price}${price.period}. Avsluta under provperioden så dras inget.`
+              ? `${BLACK_WEEK ? `${offerName()}, bara t.o.m. 30 november: ` : ''}Gratis i ${TRIAL_DAYS} dagar, sedan ${price.price}${price.period}. Avsluta när du vill. Avslutar du innan dag ${TRIAL_DAYS} kostar det ingenting.`
               : 'Avsluta när du vill. Pro gäller perioden ut.'}
           </p>
         </div>

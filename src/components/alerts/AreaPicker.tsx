@@ -2,6 +2,7 @@ import { useId, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Check, LocateFixed, Loader2, MapPin, MapPinned, Plus, Search, X } from 'lucide-react';
 import { nearestKommuner, searchKommuner } from '@/data/kommuner';
+import { useProOffer } from '@/hooks/useProOffer';
 
 const POPULAR = ['Stockholm', 'Göteborg', 'Malmö', 'Uppsala', 'Västerås', 'Örebro'];
 
@@ -18,16 +19,20 @@ interface AreaPickerProps {
 }
 
 /** In place of the search when a free account watches as many kommuner as it may */
-export const KommunLimitCard = ({ limit }: { limit: number }) => (
+export const KommunLimitCard = ({ limit }: { limit: number }) => {
+  const offer = useProOffer();
+  return (
   <div className="flex flex-wrap items-center gap-3 rounded-xl border border-primary/30 bg-primary/[0.06] px-4 py-3.5">
     <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary"><MapPinned className="h-4 w-4" aria-hidden /></span>
     <div className="min-w-0 flex-1">
       <p className="text-sm font-semibold text-foreground">Bevaka fler kommuner med Pro</p>
       <p className="text-xs text-muted-foreground">Med gratis bevakar du upp till {limit} kommuner. Ta bort en för att byta, eller skaffa Pro för fler.</p>
     </div>
-    <Link to="/prisplan" className="inline-flex h-9 items-center rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground transition hover:opacity-90">Se Pro</Link>
+    <Link to="/prisplan" className="inline-flex h-9 items-center rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground transition hover:opacity-90">{offer.trial ? 'Prova Pro gratis' : 'Se Pro'}</Link>
+    {offer.trial && <p className="w-full text-[11px] text-muted-foreground">{offer.note}</p>}
   </div>
-);
+  );
+};
 
 const SuggestionChip = ({ name, onAdd }: { name: string; onAdd: (k: string) => void }) => (
   <button

@@ -1,7 +1,6 @@
 import { Flame, Lock, Pause, Play, X } from 'lucide-react';
-import { canSellPro } from '@/lib/native';
 import { Link } from 'react-router-dom';
-import { TRIAL_DAYS } from '@/components/account/plans';
+import { useProOffer } from '@/hooks/useProOffer';
 import { HISTORY_RANGES, historyLabel, type HistoryRange } from '@/lib/history';
 
 interface HistoryPanelProps {
@@ -32,6 +31,7 @@ const chip = (active: boolean) =>
 const HistoryPanel = (props: HistoryPanelProps) => {
   const { isPremium, offerTrial, range, end, start, now, playing, heat, count, loading, onRange, onEnd, onPlay, onHeat, onClose } = props;
   const { step } = HISTORY_RANGES[range];
+  const offer = useProOffer();
 
   return (
     <div className="ca-glass w-[min(560px,calc(100vw-1.5rem))] rounded-2xl p-3 shadow-[0_12px_40px_rgba(0,0,0,0.55)]" role="region" aria-label="Tidslinje">
@@ -102,10 +102,13 @@ const HistoryPanel = (props: HistoryPanelProps) => {
             <p className="text-[13px] leading-relaxed text-[hsl(var(--ca-text))]">
               Med Pro spolar du tillbaka upp till 60 dagar, spelar upp hur händelserna spred sig och ser var det händer mest som värmekarta.
             </p>
-            {canSellPro() && (
-              <Link to="/prisplan" className="mt-2 inline-flex h-9 items-center rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground">
-                {offerTrial ? `Prova Pro gratis i ${TRIAL_DAYS} dagar` : 'Uppgradera till Pro'}
-              </Link>
+            {offer.canBuy && (
+              <>
+                <Link to="/prisplan" className="mt-2 inline-flex h-9 items-center rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground">
+                  {offer.cta}
+                </Link>
+                <p className="mt-1.5 text-[11px] leading-relaxed text-[hsl(var(--ca-text-3))]">{offer.note}</p>
+              </>
             )}
           </div>
         </div>
