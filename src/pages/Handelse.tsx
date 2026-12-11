@@ -12,6 +12,7 @@ import SwedenLocator from '@/components/SwedenLocator';
 import { SWEDISH_KOMMUNER } from '@/data/kommuner';
 import { incidentTypeConfig, type Incident } from '@/data/mockIncidents';
 import { useIsPremium } from '@/hooks/useIsPremium';
+import { useProOffer } from '@/hooks/useProOffer';
 import { fetchPoliceEvent, usePoliceEvents } from '@/hooks/usePoliceEvents';
 import { useTrafikverketEvents } from '@/hooks/useTrafikverketEvents';
 import { useSEO } from '@/hooks/useSEO';
@@ -42,6 +43,7 @@ const Handelse = () => {
   const isTraffic = id.startsWith('tv-');
   const { incidents: traffic, loading: trafficLoading } = useTrafikverketEvents();
   const { isPremium } = useIsPremium();
+  const offer = useProOffer();
   const listed = useMemo(() => (isTraffic ? traffic : incidents).find((i) => i.id === id) ?? null, [isTraffic, traffic, incidents, id]);
   // Opened from a notification the event is new: fetched on its own at once, not after the whole list
   const [single, setSingle] = useState<{ id: string; incident: Incident | null } | null>(null);
@@ -151,9 +153,12 @@ const Handelse = () => {
                       {incident.description}
                     </p>
                     {!isPremium && !isSummary && incident.descriptionTruncated && (
-                      <Link to="/prisplan" className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline">
-                        <Lock className="h-3.5 w-3.5" aria-hidden /> Läs mer med Pro
-                      </Link>
+                      <>
+                        <Link to="/prisplan" className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline">
+                          <Lock className="h-3.5 w-3.5" aria-hidden /> {offer.trial ? `Läs resten: ${offer.cta.charAt(0).toLowerCase()}${offer.cta.slice(1)}` : 'Läs mer med Pro'}
+                        </Link>
+                        {offer.trial && <p className="mt-1 text-xs text-muted-foreground">{offer.note}</p>}
+                      </>
                     )}
                   </div>
                 ) : incident.descriptionLocked ? (
@@ -171,7 +176,8 @@ const Handelse = () => {
                     <Lock className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
                     <p className="text-sm leading-relaxed text-[hsl(var(--ca-text-2))]">
                       Polisens beskrivning av händelsen finns med Pro.{' '}
-                      <Link to="/prisplan" className="font-medium text-primary hover:underline">Se vad Pro ger</Link>
+                      <Link to="/prisplan" className="font-medium text-primary hover:underline">{offer.trial ? offer.cta : 'Se vad Pro ger'}</Link>
+                      {offer.trial && <span className="mt-1 block text-xs text-muted-foreground">{offer.note}</span>}
                     </p>
                   </div>
                 )}

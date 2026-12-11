@@ -1,9 +1,6 @@
-import { useTrialOffer } from '@/hooks/useTrialOffer';
 import { Lock, Zap } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
-import { TRIAL_DAYS } from '@/components/account/plans';
-import { useAuth } from '@/hooks/useAuth';
-import { canSellPro } from '@/lib/native';
+import { useProOffer } from '@/hooks/useProOffer';
 
 interface PremiumGateProps {
   title: string;
@@ -14,8 +11,7 @@ interface PremiumGateProps {
 
 const PremiumGate = ({ title, description, free }: PremiumGateProps) => {
   const navigate = useNavigate();
-  const { user, subscription } = useAuth();
-  const offerTrial = useTrialOffer();
+  const offer = useProOffer();
 
   return (
     <div className="flex-1 flex items-center justify-center p-6">
@@ -25,13 +21,16 @@ const PremiumGate = ({ title, description, free }: PremiumGateProps) => {
         </div>
         <h2 className="text-lg font-bold text-foreground mb-2">{title}</h2>
         <p className="text-sm text-muted-foreground mb-6">{description}</p>
-        {canSellPro() ? (
-          <button
-            onClick={() => navigate('/prisplan')}
-            className="inline-flex items-center gap-2 px-5 py-2.5 bg-primary text-primary-foreground rounded-md text-sm font-semibold hover:bg-primary/90 transition glow-red"
-          >
-            <Zap className="w-4 h-4" /> {offerTrial ? `Prova Pro gratis i ${TRIAL_DAYS} dagar` : 'Uppgradera till Pro'}
-          </button>
+        {offer.canBuy ? (
+          <>
+            <button
+              onClick={() => navigate('/prisplan')}
+              className="inline-flex items-center gap-2 px-5 py-2.5 bg-primary text-primary-foreground rounded-md text-sm font-semibold hover:bg-primary/90 transition glow-red"
+            >
+              <Zap className="w-4 h-4" /> {offer.cta}
+            </button>
+            <p className="mt-3 text-xs leading-relaxed text-muted-foreground">{offer.note}</p>
+          </>
         ) : (
           <p className="inline-flex items-center gap-2 text-sm font-semibold text-primary"><Zap className="w-4 h-4" /> Ingår i CrimeAlert Pro</p>
         )}

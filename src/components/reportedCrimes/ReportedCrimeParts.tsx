@@ -1,10 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowDownRight, ArrowUpRight, ChevronDown, Lock, Zap } from 'lucide-react';
-import { TRIAL_DAYS } from '@/components/account/plans';
-import { useTrialOffer } from '@/hooks/useTrialOffer';
+import { useProOffer } from '@/hooks/useProOffer';
 import type { AreaGroup, AreaProfile, AreaSummary } from '@/lib/crimeAreas';
-import { canSellPro } from '@/lib/native';
 import { CATEGORY_COLORS } from '@/lib/reportedCrimes';
 import { allHeadings, monthBounds, UNCLEAR, type CategoryCount, type CategoryDetail, type CrimeHeading, type GroupVsRiket } from '@/lib/reportedCrimeSummary';
 import { reportedRpcAll } from '@/lib/reportedCrimeRpc';
@@ -100,7 +98,7 @@ export const Box = ({ label, value, note }: { label: string; value: string; note
 
 /** Without Pro: that the municipality's reported crimes exist, with no numbers, and the way to Pro */
 export const ProLock = ({ kommun, updated }: { kommun: string; updated?: string }) => {
-  const offerTrial = useTrialOffer();
+  const offer = useProOffer();
   return (
     <div className="mt-3 rounded-2xl border border-primary/30 bg-primary/[0.06] p-4">
       <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-primary">
@@ -112,10 +110,13 @@ export const ProLock = ({ kommun, updated }: { kommun: string; updated?: string 
       </p>
       {updated && <p className="mt-1 text-xs text-muted-foreground">Uppdateras varje månad. Senast med {updated}.</p>}
       <div className="mt-3">
-        {canSellPro() ? (
-          <Link to="/prisplan" className="inline-flex h-10 items-center gap-1.5 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground">
-            <Zap className="h-4 w-4" aria-hidden /> {offerTrial ? `Prova Pro gratis i ${TRIAL_DAYS} dagar` : 'Uppgradera till Pro'}
-          </Link>
+        {offer.canBuy ? (
+          <>
+            <Link to="/prisplan" className="inline-flex h-10 items-center gap-1.5 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground">
+              <Zap className="h-4 w-4" aria-hidden /> {offer.cta}
+            </Link>
+            <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{offer.note}</p>
+          </>
         ) : (
           <p className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary"><Zap className="h-4 w-4" aria-hidden /> Ingår i CrimeAlert Pro</p>
         )}

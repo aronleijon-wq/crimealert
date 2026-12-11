@@ -20,7 +20,8 @@ describe('AreaPicker and the free limit', () => {
     picker(true);
     expect(screen.queryByRole('combobox')).toBeNull();
     expect(screen.getByText('Bevaka fler kommuner med Pro')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Se Pro' })).toHaveAttribute('href', '/prisplan');
+    expect(screen.getByRole('link', { name: 'Prova Pro gratis' })).toHaveAttribute('href', '/prisplan');
+    expect(screen.getByText(/Avsluta när du vill/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Sluta bevaka Lund' })).toBeInTheDocument();
   });
 });

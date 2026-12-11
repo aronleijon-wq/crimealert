@@ -86,7 +86,9 @@ describe('event page', () => {
     state.incidents = [event('e1', 'Malmö', 1, { description: 'Brand i flerfamiljshus.', descriptionTruncated: true })];
     renderAt('/handelse/e1');
     expect(screen.getByText('Brand i flerfamiljshus.')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Läs mer med Pro/ })).toHaveAttribute('href', '/prisplan');
+    // The free week first, while one is offered
+    expect(screen.getByRole('link', { name: /Läs resten: prova Pro gratis i 7 dagar/ })).toHaveAttribute('href', '/prisplan');
+    expect(screen.getAllByText(/Avsluta när du vill/).length).toBeGreaterThan(0);
   });
 
   it('says the description is with Pro when the server sends none', () => {

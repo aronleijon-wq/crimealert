@@ -1,5 +1,6 @@
 import { Incident, incidentTypeConfig, riskConfig } from '@/data/mockIncidents';
 import { canSellPro } from '@/lib/native';
+import { useProOffer } from '@/hooks/useProOffer';
 import { isPoliceEvent } from '@/lib/share';
 import { X, MapPin, Clock, Shield, Radio, ExternalLink, Lock, Zap, Tag, Crosshair, Calendar } from 'lucide-react';
 import { incidentTypeIcon } from '@/lib/typeIcons';
@@ -45,6 +46,7 @@ const IncidentDetail = ({ incident, onClose }: IncidentDetailProps) => {
   const riskConf = riskConfig[incident.risk];
   const { isPremium } = useIsPremium();
   const navigate = useNavigate();
+  const offer = useProOffer();
 
   const ago = timeAgo(incident.time);
   const fullDate = formatFullDate(incident.time);
@@ -90,7 +92,7 @@ const IncidentDetail = ({ incident, onClose }: IncidentDetailProps) => {
           {!isPremium && incident.descriptionTruncated && (
             canSellPro() ? (
               <button onClick={() => navigate('/prisplan')} className="ml-1 inline-flex items-center gap-1 font-semibold text-primary hover:underline">
-                <Lock className="h-3 w-3" aria-hidden /> Läs mer med Pro
+                <Lock className="h-3 w-3" aria-hidden /> {offer.trial ? `Läs mer: ${offer.cta.charAt(0).toLowerCase()}${offer.cta.slice(1)}` : 'Läs mer med Pro'}
               </button>
             ) : (
               <span className="ml-1 inline-flex items-center gap-1 font-medium text-primary"><Lock className="h-3 w-3" aria-hidden /> Resten ingår i Pro</span>
@@ -108,7 +110,7 @@ const IncidentDetail = ({ incident, onClose }: IncidentDetailProps) => {
               onClick={() => canSellPro() && navigate('/prisplan')}
               className="flex items-center gap-1.5 px-3 py-1.5 bg-primary/10 border border-primary/20 rounded-md text-[11px] font-semibold text-primary hover:bg-primary/20 transition"
             >
-              <Lock className="w-3 h-3 drop-shadow-[0_0_4px_hsl(var(--destructive)/0.5)]" /> {canSellPro() ? 'Uppgradera för detaljer' : 'Detaljerna ingår i Pro'}
+              <Lock className="w-3 h-3 drop-shadow-[0_0_4px_hsl(var(--destructive)/0.5)]" /> {canSellPro() ? (offer.trial ? offer.cta : 'Uppgradera för detaljer') : 'Detaljerna ingår i Pro'}
             </button>
           </div>
         </div>

@@ -23,7 +23,7 @@ describe('PlanComparison', () => {
     fireEvent.click(screen.getByRole('button', { name: `Prova Pro gratis i ${TRIAL_DAYS} dagar` }));
     expect(onCheckout).toHaveBeenCalled();
     expect(screen.getByText(`${BLACK_WEEK ? `${offerName().toUpperCase()} · ` : ''}${TRIAL_DAYS} DAGAR GRATIS`)).toBeInTheDocument();
-    expect(screen.getByText(`${BLACK_WEEK ? `${offerName()}, bara t.o.m. 30 november: ` : ''}Gratis i ${TRIAL_DAYS} dagar, sedan 19 kr/mån. Avsluta under provperioden så dras inget.`)).toBeInTheDocument();
+    expect(screen.getByText(`${BLACK_WEEK ? `${offerName()}, bara t.o.m. 30 november: ` : ''}Gratis i ${TRIAL_DAYS} dagar, sedan 19 kr/mån. Avsluta när du vill. Avslutar du innan dag ${TRIAL_DAYS} kostar det ingenting.`)).toBeInTheDocument();
   });
 
   it('shows Black Week to everyone without Pro through 30 November', () => {

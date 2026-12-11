@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowUpRight, Construction, Eye, Lock, MapPin, Megaphone, MessageCircle, Newspaper, Shield, type LucideIcon } from 'lucide-react';
 import { incidentTypeConfig } from '@/data/mockIncidents';
 import { useAuth } from '@/hooks/useAuth';
+import { useProOffer } from '@/hooks/useProOffer';
 import type { Engagement } from '@/hooks/useEngagementCounts';
 import ShareButton from '@/components/ShareButton';
 import { REACTION_TYPES } from '@/hooks/useIncidentReactions';
@@ -54,6 +55,7 @@ interface FeedCardProps {
 }
 
 const FeedCard = ({ item, engagement, onToggleReaction, onCommentCount }: FeedCardProps) => {
+  const offer = useProOffer();
   const { user } = useAuth();
   const [expanded, setExpanded] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
@@ -147,7 +149,7 @@ const FeedCard = ({ item, engagement, onToggleReaction, onCommentCount }: FeedCa
         {item.bodyLocked && (item.bodyIsPreview ? (
           <Link to="/prisplan" className="mt-1.5 inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline">
             <Lock className="h-3 w-3" aria-hidden />
-            Läs mer med Pro
+            {offer.trial ? `Läs mer: ${offer.cta.charAt(0).toLowerCase()}${offer.cta.slice(1)}` : 'Läs mer med Pro'}
           </Link>
         ) : (
           <Link
@@ -155,7 +157,9 @@ const FeedCard = ({ item, engagement, onToggleReaction, onCommentCount }: FeedCa
             className="mt-3 flex items-center gap-2 rounded-lg border border-dashed border-[hsl(var(--ca-line-strong))] px-3 py-2 text-xs text-muted-foreground transition hover:border-primary/50 hover:text-foreground"
           >
             <Lock className="h-3.5 w-3.5 text-primary" />
-            Hela beskrivningen ingår i <span className="font-semibold text-primary">Pro</span>
+            {offer.trial
+              ? <>Hela beskrivningen ingår i Pro. <span className="font-semibold text-primary">{offer.cta}</span>, avsluta när du vill.</>
+              : <>Hela beskrivningen ingår i <span className="font-semibold text-primary">Pro</span></>}
           </Link>
         ))}
 
