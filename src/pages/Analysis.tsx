@@ -540,8 +540,15 @@ const Analysis = ({ deep = false }: { deep?: boolean }) => {
       {web && !deep && <Overview />}
       {!showDeep ? null : !isPremium ?
       <PremiumGate
-        title="Riskanalys & Statistik"
-        description="Med Pro ser du alla anmälda brott per kommun, månad för månad: karta, trender, upptäckter och jämförelser mellan kommuner. Dessutom mest aktiva tider och riskindex upp till 60 dagar bakåt, och export till PDF och CSV."
+        kicker="Djupanalys · Pro"
+        title="Alla anmälda brott. Varenda en."
+        description="Polisen berättar om en bråkdel av det som händer. Här ser du allt som anmäls i din kommun, månad för månad."
+        points={[
+          'Vilka brott som anmäls, jämfört med riket',
+          'Var i kommunen det händer, område för område',
+          'Din kommun mot alla andra, per invånare',
+          'Mest aktiva tider och export till PDF och CSV',
+        ]}
         free={{ to: '/statistik', label: 'Se brottsutvecklingen i hela Sverige gratis' }} /> :
 
 

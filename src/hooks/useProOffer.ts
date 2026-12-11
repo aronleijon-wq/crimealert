@@ -34,10 +34,10 @@ export function useProOffer(): ProOffer {
   const canBuy = canSellPro();
   if (app) {
     return appTrial
-      ? { canBuy, trial: true, cta: `Prova Pro gratis i ${periodLabel(appTrial, true)}`, note: 'Avsluta när du vill i App Store. Avslutar du innan provperioden är slut kostar det ingenting.' }
+      ? { canBuy, trial: true, cta: `Prova Pro gratis i ${periodLabel(appTrial, true)}`, note: 'Avsluta när du vill i App Store. Under provperioden betalar du ingenting.' }
       : { canBuy, trial: false, cta: 'Se CrimeAlert Pro', note: 'Avsluta när du vill i App Store.' };
   }
   return webTrial
-    ? { canBuy, trial: true, cta: `Prova Pro gratis i ${TRIAL_DAYS} dagar`, note: `Gratis i ${TRIAL_DAYS} dagar, sedan ${MONTHLY_KR} kr i månaden. Avsluta när du vill. Avslutar du innan dag ${TRIAL_DAYS} kostar det ingenting.` }
+    ? { canBuy, trial: true, cta: `Prova Pro gratis i ${TRIAL_DAYS} dagar`, note: `Sedan ${MONTHLY_KR} kr i månaden. Avsluta när du vill. Inom ${TRIAL_DAYS} dagar betalar du ingenting.` }
     : { canBuy, trial: false, cta: 'Uppgradera till Pro', note: `Från ${MONTHLY_KR} kr i månaden. Avsluta när du vill.` };
 }

@@ -15,7 +15,7 @@ describe('what a paywall offers', () => {
     Object.assign(state, { webTrial: true, native: false });
     const offer = renderHook(() => useProOffer()).result.current;
     expect(offer.cta).toBe('Prova Pro gratis i 7 dagar');
-    expect(offer.note).toBe('Gratis i 7 dagar, sedan 19 kr i månaden. Avsluta när du vill. Avslutar du innan dag 7 kostar det ingenting.');
+    expect(offer.note).toBe('Sedan 19 kr i månaden. Avsluta när du vill. Inom 7 dagar betalar du ingenting.');
   });
 
   it('on the web without a trial, the price and that it can be cancelled', () => {

@@ -100,22 +100,25 @@ export const Box = ({ label, value, note }: { label: string; value: string; note
 export const ProLock = ({ kommun, updated }: { kommun: string; updated?: string }) => {
   const offer = useProOffer();
   return (
-    <div className="mt-3 rounded-2xl border border-primary/30 bg-primary/[0.06] p-4">
-      <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-primary">
+    <div className="relative mt-3 overflow-hidden rounded-2xl border border-primary/30 bg-primary/[0.06] p-5">
+      <div className="pointer-events-none absolute -right-16 -top-16 h-44 w-44 rounded-full bg-[hsl(var(--ca-red)/0.16)] blur-3xl" aria-hidden />
+      <p className="relative flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-primary">
         <Lock className="h-3 w-3" aria-hidden /> Ingår i Pro
       </p>
-      <p className="mt-2 text-sm leading-relaxed text-foreground">
-        Alla brott som anmälts till Polisen i {kommun}, inte bara de händelser Polisen berättar om. Se vilka brott som är vanligast och hur {kommun} står
-        sig mot andra kommuner.
+      <p className="relative mt-2.5 font-['Archivo',Inter,sans-serif] text-xl font-extrabold leading-tight tracking-[-0.01em] text-foreground">
+        Alla anmälda brott i {kommun}. Varenda en.
       </p>
-      {updated && <p className="mt-1 text-xs text-muted-foreground">Uppdateras varje månad. Senast med {updated}.</p>}
-      <div className="mt-3">
+      <p className="relative mt-2 text-sm leading-relaxed text-muted-foreground">
+        Polisen berättar om en bråkdel. Här ser du allt som anmäls: vilka brott, var i {kommun} och hur kommunen står sig mot resten av Sverige.
+      </p>
+      {updated && <p className="relative mt-1.5 text-xs text-muted-foreground">Uppdateras varje månad. Senast med {updated}.</p>}
+      <div className="relative mt-4">
         {offer.canBuy ? (
           <>
-            <Link to="/prisplan" className="inline-flex h-10 items-center gap-1.5 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground">
+            <Link to="/prisplan" className="inline-flex h-11 items-center gap-1.5 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-[0_10px_30px_-12px_hsl(var(--ca-red)/0.7)] transition hover:bg-primary/90">
               <Zap className="h-4 w-4" aria-hidden /> {offer.cta}
             </Link>
-            <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{offer.note}</p>
+            <p className="mt-2.5 text-xs leading-relaxed text-muted-foreground">{offer.note}</p>
           </>
         ) : (
           <p className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary"><Zap className="h-4 w-4" aria-hidden /> Ingår i CrimeAlert Pro</p>
