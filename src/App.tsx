@@ -2,7 +2,6 @@ import { FirstSteps } from "@/components/SetupNudge";
 import ReturnAfterSignIn from "@/components/ReturnAfterSignIn";
 import WideScreen from "@/components/WideScreen";
 import { Toaster } from "@/components/ui/toaster";
-import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Navigate, Routes, Route, useLocation } from "react-router-dom";
@@ -20,6 +19,9 @@ import NativeAppBridge from "@/components/native/NativeAppBridge";
 import InviteRedeemer from "@/components/InviteRedeemer";
 import CookieBanner from "@/components/CookieBanner";
 const Index = lazyPage(() => import("./pages/Index"));
+// The second kind of message box (sonner), used only by citizen reports and the admin page; loaded
+// after the page is up so its code isn't part of the first view
+const Sonner = lazy(() => import("@/components/ui/sonner").then((m) => ({ default: m.Toaster })));
 
 // Lazy load non-critical routes for better initial load
 const Analysis = lazyPage(() => import("./pages/Analysis"));
@@ -99,7 +101,7 @@ const App = () => (
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
       <Toaster />
-      <Sonner />
+      <Suspense fallback={null}><Sonner /></Suspense>
       {/* Moving to another page keeps this one on screen until the next is ready, instead of a spinner */}
       <BrowserRouter future={{ v7_startTransition: true }}>
         <PageViews />

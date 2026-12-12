@@ -64,7 +64,7 @@ const LandingFooter = () => {
         <div>
           <div className="flex items-center gap-2.5">
             <img
-              src="/lovable-uploads/c2e577a8-2adc-46ca-b331-79142ec40f70.png"
+              src="/logo-96.webp"
               alt="CrimeAlert"
               width={28}
               height={28}

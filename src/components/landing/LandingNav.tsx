@@ -39,12 +39,11 @@ const LandingNav = ({ banner }: { banner?: React.ReactNode }) => {
       <div className="max-w-[1400px] mx-auto px-5 md:px-10 h-14 md:h-16 flex items-center justify-between">
         <Link to="/" className="flex items-center gap-2.5 shrink-0">
           <img
-            src="/lovable-uploads/c2e577a8-2adc-46ca-b331-79142ec40f70.png"
+            src="/logo-96.webp"
             alt="CrimeAlert"
             width={30}
             height={30}
             className="w-[30px] h-[30px] rounded-md object-cover"
-            fetchPriority="high"
             decoding="async"
           />
           <DotWordmark />

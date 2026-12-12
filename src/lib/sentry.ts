@@ -2,20 +2,39 @@
 // Only on crimealert.se (also inside the iPhone app) and in local development. Nothing that
 // identifies the visitor: no cookies, no user data, no headers, no request bodies, no query strings,
 // and page addresses are sent as patterns (/handelse/:id), not as the event a visitor looked at.
-import * as Sentry from '@sentry/react';
-import { BUILD_ID } from './appVersion';
-import { pagePattern } from './monitoring';
-import { isNativeApp } from './native';
+//
+// Sentry itself (lib/sentryClient) loads once the page is up, so it doesn't hold up the first
+// view. Errors from before that are kept and sent when it has loaded. Page load times are not
+// lost: the browser keeps them, and Sentry reads them back.
+export { isNoise } from './sentryNoise';
 
 /** The crimealert-web project in Sentry. A DSN is public: it only lets a browser send events. */
 const DEFAULT_DSN = 'https://cdabb6d2104fb739eda32fab56aafd1e@o4512532897202176.ingest.de.sentry.io/4512532953497680';
 
 const isLive = (hostname: string) => /(^|\.)crimealert\.se$/.test(hostname);
 
-/** Same noise lib/monitoring skips: browser extensions, aborted requests, a dropped connection. */
-export function isNoise(message: string): boolean {
-  if (/ResizeObserver loop|chrome-extension:|moz-extension:|AbortError/i.test(message)) return true;
-  return /^(TypeError: )?(Failed to fetch|Load failed|NetworkError when attempting to fetch resource\.)$/.test(message);
+type Client = typeof import('./sentryClient');
+
+let enabled = false;
+let client: Client | null = null;
+/** Errors caught before Sentry has loaded */
+const waiting: Array<{ error: unknown; componentStack?: string }> = [];
+/** At most this many are kept; a page that keeps failing would otherwise fill the memory */
+const MAX_WAITING = 20;
+
+function keep(error: unknown, componentStack?: string) {
+  if (waiting.length < MAX_WAITING) waiting.push({ error, componentStack });
+}
+
+const onError = (event: ErrorEvent) => keep(event.error ?? event.message);
+const onRejection = (event: PromiseRejectionEvent) => keep(event.reason);
+
+/** When the page has loaded and the browser has a moment to spare */
+function whenIdle(run: () => void) {
+  // Safari has no requestIdleCallback
+  const idle = () => (typeof window.requestIdleCallback === 'function' ? window.requestIdleCallback(run, { timeout: 4000 }) : setTimeout(run, 1500));
+  if (document.readyState === 'complete') idle();
+  else window.addEventListener('load', idle, { once: true });
 }
 
 export function initSentry() {
@@ -23,48 +42,28 @@ export function initSentry() {
   const dev = import.meta.env.DEV;
   if (!dev && !isLive(window.location.hostname)) return;
   const dsn = import.meta.env.VITE_SENTRY_DSN || DEFAULT_DSN;
+  enabled = true;
 
-  Sentry.init({
-    dsn,
-    environment: dev ? 'development' : 'production',
-    release: `crimealert-web@${BUILD_ID}`,
-    integrations: [
-      Sentry.browserTracingIntegration({
-        // Name each page load and navigation after the page, not the address someone visited
-        beforeStartSpan: (options) => ({ ...options, name: pagePattern(window.location.pathname) }),
-      }),
-      Sentry.consoleLoggingIntegration({ levels: ['warn', 'error'] }),
-    ],
-    // Every trace while developing; one page load in ten on the live site
-    tracesSampleRate: dev ? 1.0 : 0.1,
-    dataCollection: {
-      userInfo: false,
-      cookies: false,
-      httpHeaders: false,
-      httpBodies: [],
-      urlQueryParams: false,
-    },
-    initialScope: { tags: { app: isNativeApp() ? 'iphone' : 'web' } },
-    beforeSend(event, hint) {
-      const error = hint.originalException;
-      const message = error instanceof Error ? `${error.name}: ${error.message}` : String(error ?? event.message ?? '');
-      if (isNoise(message)) return null;
-      if (event.request?.url) event.request.url = new URL(pagePattern(window.location.pathname), window.location.origin).href;
-      return event;
-    },
-    beforeBreadcrumb(crumb) {
-      if (crumb.category === 'navigation' && crumb.data) {
-        crumb.data = { from: pagePattern(String(crumb.data.from ?? '')), to: pagePattern(String(crumb.data.to ?? '')) };
-      }
-      if ((crumb.category === 'fetch' || crumb.category === 'xhr') && typeof crumb.data?.url === 'string') {
-        crumb.data = { ...crumb.data, url: crumb.data.url.split('?')[0] };
-      }
-      return crumb;
-    },
+  // Sentry catches these itself once it runs; until then they are kept here
+  window.addEventListener('error', onError);
+  window.addEventListener('unhandledrejection', onRejection);
+
+  whenIdle(() => {
+    import('./sentryClient')
+      .then((loaded) => {
+        loaded.startSentry(dsn, dev);
+        window.removeEventListener('error', onError);
+        window.removeEventListener('unhandledrejection', onRejection);
+        client = loaded;
+        for (const { error, componentStack } of waiting.splice(0)) loaded.captureException(error, componentStack);
+      })
+      // A page from an older build can find its files gone; lib/monitoring still reports its errors
+      .catch(() => undefined);
   });
 }
 
 /** Sends an error the app caught itself, such as one an error boundary stopped. */
 export function captureError(error: unknown, componentStack?: string) {
-  Sentry.captureException(error, componentStack ? { contexts: { react: { componentStack } } } : undefined);
+  if (client) client.captureException(error, componentStack);
+  else if (enabled) keep(error, componentStack);
 }
