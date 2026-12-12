@@ -49,6 +49,19 @@ export function reportToIncident(r: ReportRow): Incident {
 
 export const isReport = (i: Pick<Incident, 'source'>) => i.source === REPORT_SOURCE;
 
+/**
+ * One report as an event, by its map id ("cr-<uuid>"), for its own page (pages/Handelse), opened
+ * from the map or from a reply in its comments. Null when it is gone, not yet reviewed, hidden from
+ * this account, or the visitor is signed out (the database gives reports to signed-in users only).
+ */
+export async function fetchCommunityReport(mapId: string): Promise<Incident | null> {
+  const uuid = mapId.startsWith('cr-') ? mapId.slice(3) : '';
+  if (!/^[0-9a-f-]{36}$/i.test(uuid)) return null;
+  const { data, error } = await supabase.from('community_reports_public').select('*').eq('id', uuid).maybeSingle();
+  if (error || !data) return null;
+  return reportToIncident(data as ReportRow);
+}
+
 export type SourceFilter = 'alla' | 'polisen' | 'rapporter';
 export const SOURCE_OPTIONS: { value: SourceFilter; label: string }[] = [
   { value: 'alla', label: 'Allt' },

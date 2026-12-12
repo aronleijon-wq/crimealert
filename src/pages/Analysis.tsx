@@ -690,7 +690,7 @@ const Analysis = ({ deep = false }: { deep?: boolean }) => {
                                 : cleanPoliceTitle(inc.title).replace(new RegExp(`,\\s*${(selectedArea ?? '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i'), '');
                               return (
                                 <li key={inc.id} className="border-b border-[rgba(84,84,88,0.65)] last:border-0">
-                                  <Link to={isReport(inc) ? (inc.eventId ? eventPath(inc.eventId) : '/flode') : eventPath(inc.id)} className="flex items-center gap-3 py-2 active:opacity-60">
+                                  <Link to={eventPath(inc.id)} className="flex items-center gap-3 py-2 active:opacity-60">
                                     <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: TYPE_COLORS[inc.type] || TYPE_COLORS.other }} aria-hidden />
                                     <span className="min-w-0 flex-1 truncate text-[15px]">
                                       {what}

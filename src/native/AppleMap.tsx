@@ -244,12 +244,12 @@ const AppleMap = ({ incidents, selectedId, onSelectIncident, flyToLocation, mapT
           title: cleanPoliceTitle(incident.title),
           subtitle: [incident.area, formatTimeAgo(incident.time)].filter(Boolean).join(' · '),
           data: { id, pulse, size },
-          // An event opens on its own page; a citizen report has none
-          callout: community ? undefined : {
+          // An event opens on its own page, a citizen report too (pages/Handelse)
+          callout: {
             calloutRightAccessoryForAnnotation: () => {
               const button = document.createElement('button');
               button.type = 'button';
-              button.setAttribute('aria-label', 'Öppna händelsen');
+              button.setAttribute('aria-label', community ? 'Öppna rapporten' : 'Öppna händelsen');
               button.textContent = '›';
               button.style.cssText = 'font: 600 26px -apple-system, system-ui; color: #ff453a; background: none; border: 0; padding: 0 4px 2px 10px; line-height: 1;';
               button.addEventListener('click', () => handlers.current.navigate(eventPath(id)));
