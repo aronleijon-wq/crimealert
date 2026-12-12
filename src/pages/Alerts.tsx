@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { isNativeApp } from '@/lib/native';
 import { Link } from 'react-router-dom';
-import { ArrowRight, BellRing, CalendarDays, Check, ChevronRight, MapPin, Settings2, Smartphone, Sparkles } from 'lucide-react';
+import { ArrowRight, BellRing, CalendarDays, Check, ChevronDown, ChevronRight, MapPin, Settings2, Sparkles } from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
 import Header from '@/components/Header';
 import AreaPicker from '@/components/alerts/AreaPicker';
@@ -15,7 +15,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useIsPremium } from '@/hooks/useIsPremium';
 import { useToast } from '@/hooks/use-toast';
 import { isKommunLimit, useNotificationPreferences } from '@/hooks/useNotificationPreferences';
-import { FREE_KOMMUN_LIMIT } from '../../supabase/functions/_shared/planFacts';
+import { FREE_DELAY_MINUTES, FREE_KOMMUN_LIMIT } from '../../supabase/functions/_shared/planFacts';
 import { useNotificationSettings } from '@/hooks/useNotificationSettings';
 import { usePoliceEvents } from '@/hooks/usePoliceEvents';
 import { usePushNotifications } from '@/hooks/usePushNotifications';
@@ -42,9 +42,12 @@ const friendlyError = (error: string | null) => {
   return 'Det gick inte att slå på notiser just nu. Försök igen om en stund.';
 };
 
-const Section = ({ id, icon: Icon, title, description, aside, children }: {
+const Section = ({ id, icon: Icon, step, done, title, description, aside, children }: {
   id?: string;
-  icon: typeof MapPin;
+  icon?: typeof MapPin;
+  /** A numbered step of the setup; a green tick once done */
+  step?: number;
+  done?: boolean;
   title: string;
   description?: string;
   aside?: React.ReactNode;
@@ -52,10 +55,19 @@ const Section = ({ id, icon: Icon, title, description, aside, children }: {
 }) => (
   <section id={id} className="scroll-mt-4 rounded-2xl border border-[hsl(var(--ca-line-strong))] bg-card p-4 shadow-[0_1px_0_hsl(var(--ca-line)),0_20px_40px_-24px_rgba(0,0,0,0.6)] sm:p-5">
     <div className="mb-4 flex items-start gap-3">
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10">
-        <Icon className="h-4 w-4 text-primary" />
-      </span>
-      <div className="min-w-0 flex-1">
+      {step !== undefined ? (
+        <span
+          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-extrabold ${done ? 'bg-[hsl(var(--cr-green))] text-white' : 'bg-primary/15 text-primary'}`}
+          aria-label={done ? `Steg ${step}, klart` : `Steg ${step}`}
+        >
+          {done ? <Check className="h-4 w-4" /> : step}
+        </span>
+      ) : Icon && (
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10">
+          <Icon className="h-4 w-4 text-primary" />
+        </span>
+      )}
+      <div className="min-w-0 flex-1 self-center">
         <h2 className="font-['Archivo',Inter,sans-serif] text-base font-extrabold tracking-[-0.01em] text-foreground">{title}</h2>
         {description && <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{description}</p>}
       </div>
@@ -94,19 +106,6 @@ const EventRow = ({ incident, highlight }: { incident: Incident; highlight?: boo
   );
 };
 
-const SetupStep = ({ done, href, title, detail }: { done: boolean; href: string; title: string; detail: string }) => (
-  <a href={href} className="flex items-center gap-3 rounded-xl px-2 py-2 transition hover:bg-[hsl(var(--ca-panel-3))]">
-    <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border ${done ? 'border-[hsl(var(--cr-green))] bg-[hsl(var(--cr-green))] text-white' : 'border-[hsl(var(--ca-line-strong))]'}`}>
-      {done && <Check className="h-3.5 w-3.5" />}
-    </span>
-    <span className="min-w-0 flex-1">
-      <span className={`block text-sm font-medium ${done ? 'text-[hsl(var(--ca-text-2))]' : 'text-foreground'}`}>{title}</span>
-      <span className="block truncate text-[11px] text-muted-foreground">{detail}</span>
-    </span>
-    {!done && <ChevronRight className="h-4 w-4 text-muted-foreground" />}
-  </a>
-);
-
 const listNames = (names: string[]) =>
   names.length <= 2 ? names.join(' och ') : `${names.slice(0, 2).join(', ')} och ${names.length - 2} till`;
 
@@ -130,6 +129,7 @@ const Alerts = () => {
   const push = native ? nativePush : webPush;
   const { toast } = useToast();
   const [attempted, setAttempted] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
 
   const device = getDevicePushInfo();
   const deviceState: DeviceState = native
@@ -240,7 +240,6 @@ const Alerts = () => {
   // A new account comes here first (components/SetupNudge, FirstSteps)
   const welcome = new URLSearchParams(window.location.search).has('valkommen');
   const allSet = kommuner.length > 0 && deviceState === 'on';
-  const stepsLeft = (kommuner.length > 0 ? 0 : 1) + (deviceState === 'on' ? 0 : 1);
   const latestInSweden = sortedIncidents.slice(0, 6);
 
   return (
@@ -259,9 +258,9 @@ const Alerts = () => {
         />
 
         <div className="relative mx-auto max-w-2xl space-y-4 px-4 pb-20">
-          <section className="pb-2 pt-8 sm:pt-12">
+          <section className="pb-1 pt-6 sm:pt-10">
             <p className="ca-eyebrow flex items-center gap-2"><BellRing className="h-3 w-3" /> Bevakning · Pushnotiser</p>
-            <h1 className="ca-display mt-3 text-5xl uppercase text-foreground sm:text-6xl">Notiser</h1>
+            <h1 className="ca-display mt-2 text-4xl uppercase text-foreground sm:text-5xl">Notiser</h1>
             <p className="mt-3 max-w-md text-sm leading-relaxed text-[hsl(var(--ca-text-2))]">
               Få veta direkt när något händer där du bor, jobbar eller där dina nära finns.
             </p>
@@ -317,56 +316,27 @@ const Alerts = () => {
                   </div>
                 </section>
               )}
-              {deviceState === 'checking' || areasLoading ? (
-                <div className="h-[84px] animate-pulse rounded-2xl bg-[hsl(var(--ca-panel-3))]" aria-hidden />
-              ) : (
-              <section className="rounded-2xl border border-[hsl(var(--ca-line-strong))] bg-card/80 p-4 backdrop-blur sm:p-5" aria-live="polite">
-                <div className="flex items-center gap-4">
-                  <span className={`relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ${allSet ? 'bg-[hsl(var(--cr-green)/0.15)]' : 'bg-primary/10'}`}>
-                    {allSet && <span className="absolute inset-0 animate-ping rounded-2xl bg-[hsl(var(--cr-green)/0.2)]" aria-hidden />}
-                    <BellRing className={`relative h-5 w-5 ${allSet ? 'text-[hsl(var(--cr-green))]' : 'text-primary'}`} />
-                  </span>
+              {allSet && (
+                <section className="flex items-center gap-3 rounded-2xl border border-[hsl(var(--cr-green)/0.35)] bg-[hsl(var(--cr-green)/0.08)] px-4 py-3" aria-live="polite">
+                  <BellRing className="h-5 w-5 shrink-0 text-[hsl(var(--cr-green))]" />
                   <div className="min-w-0">
-                    <p className="font-['Archivo',Inter,sans-serif] text-lg font-extrabold text-foreground">
-                      {allSet ? 'Notiser är på' : 'Kom igång med notiser'}
-                    </p>
-                    <p className="text-[13px] text-[hsl(var(--ca-text-2))]">
-                      {allSet
-                        ? `Du får en notis när något händer i ${listNames(kommuner)}.`
-                        : `${stepsLeft} steg kvar, sedan får du notiser.`}
-                    </p>
-                    {!isPremium && (
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        Med gratiskonto kommer notisen 15 minuter efter händelsen, samtidigt som den syns på kartan.{' '}
-                        <Link to="/prisplan" className="font-medium text-primary hover:underline">Med Pro direkt</Link>
-                      </p>
-                    )}
+                    <p className="text-sm font-semibold text-foreground">Notiser är på</p>
+                    <p className="text-[13px] text-[hsl(var(--ca-text-2))]">Du får en notis när något händer i {listNames(kommuner)}.</p>
                   </div>
-                </div>
-                {!allSet && (
-                  <div className="mt-3 space-y-1 border-t border-[hsl(var(--ca-line))] pt-3">
-                    <SetupStep
-                      done={kommuner.length > 0}
-                      href="#omraden"
-                      title="Välj områden"
-                      detail={kommuner.length > 0 ? listNames(kommuner) : 'Vilka kommuner vill du bevaka?'}
-                    />
-                    {deviceState !== 'app' && <SetupStep
-                      done={deviceState === 'on'}
-                      href="#enhet"
-                      title="Slå på notiser i den här enheten"
-                      detail={deviceState === 'on' ? 'Klart' : deviceState === 'install' ? 'Hämta appen eller lägg till CrimeAlert på hemskärmen' : native ? 'Ett tryck, sedan godkänner du' : 'Ett tryck, sedan godkänner du i webbläsaren'}
-                    />}
-                  </div>
-                )}
-              </section>
+                </section>
               )}
 
-              <Section id="omraden" icon={MapPin} title="Dina områden" description="Du får notiser för händelser i de här kommunerna.">
+              <Section id="omraden" step={1} done={kommuner.length > 0} title="Dina områden" description="Styr notiserna, ditt flöde och mejlen från oss.">
                 <AreaPicker kommuner={kommuner} loading={areasLoading} recentCounts={recentCounts} onAdd={handleAdd} onRemove={handleRemove} atLimit={atLimit} limit={limit} />
               </Section>
 
-              <Section id="enhet" icon={Smartphone} title="Den här enheten" description="Mobilen eller datorn du använder nu." aside={<DeviceBadge state={deviceState} />}>
+              <Section
+                id="enhet"
+                step={2}
+                done={deviceState === 'on'}
+                title={deviceState === 'install' ? 'Notiser i mobilen' : 'Notiser i den här enheten'}
+                aside={deviceState === 'install' ? undefined : <DeviceBadge state={deviceState} />}
+              >
                 <DeviceCard
                   state={deviceState}
                   inApp={native}
@@ -377,45 +347,68 @@ const Alerts = () => {
                   onDisable={handleDisable}
                   onTest={handleTest}
                 />
-                <div className="mt-5 rounded-xl bg-[hsl(var(--ca-panel-2))] p-3 ca-hud">
-                  <p className="ca-meta mb-2 !text-[9px]">Så ser en notis ut</p>
-                  <NotificationPreview incident={inMyAreas[0]} area={kommuner[0]} />
-                </div>
+                {!isPremium && deviceState !== 'app' && (
+                  <p className="mt-4 border-t border-[hsl(var(--ca-line))] pt-3 text-xs text-muted-foreground">
+                    Med gratiskonto kommer notisen {FREE_DELAY_MINUTES} minuter efter händelsen, samtidigt som den syns på kartan.{' '}
+                    <Link to="/prisplan" className="font-medium text-primary hover:underline">Med Pro direkt</Link>
+                  </p>
+                )}
               </Section>
 
-              {extrasAvailable && (
-                <Section id="allt" icon={Sparkles} title="Allt som händer" description="Mer än polisens händelser i dina områden. Välj vad du vill ha.">
-                  <div className="space-y-3">
-                    <label className="flex cursor-pointer items-center justify-between gap-4 border-b border-[hsl(var(--ca-line))] pb-3">
-                      <span className="text-sm font-semibold text-foreground">Allt<span className="block text-xs font-normal text-muted-foreground">Alla händelser, chattar och rapporter</span></span>
-                      <Switch checked={allOn(extras)} disabled={saving} onCheckedChange={(on) => handleExtras(on ? ALL_EXTRAS : DEFAULT_EXTRAS)} aria-label="Allt" />
-                    </label>
-                    {EXTRA_CHOICES.map((c) => (
-                      <label key={c.key} className="flex cursor-pointer items-center justify-between gap-4">
-                        <span className="text-sm text-foreground">{c.label}<span className="block text-xs text-muted-foreground">{c.detail}</span></span>
-                        <Switch checked={extras[c.key]} disabled={saving} onCheckedChange={(on) => handleExtras({ ...extras, [c.key]: on })} aria-label={c.label} />
-                      </label>
-                    ))}
-                  </div>
-                  <p className="mt-3 text-xs text-muted-foreground">{extras.allSweden ? `${ALL_SWEDEN_HINT} ${EXTRAS_FOOTER}` : EXTRAS_FOOTER}</p>
-                </Section>
-              )}
+              {(settingsAvailable || extrasAvailable || weeklyAvailable || moreAvailable) && (
+                <section>
+                  <button
+                    type="button"
+                    onClick={() => setMoreOpen((open) => !open)}
+                    aria-expanded={moreOpen}
+                    className="flex w-full items-center gap-3 rounded-2xl border border-dashed border-[hsl(var(--ca-line-strong))] px-4 py-3.5 text-left transition hover:border-primary/50"
+                  >
+                    <Settings2 className="h-4 w-4 shrink-0 text-muted-foreground" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-semibold text-foreground">Fler inställningar</span>
+                      <span className="block truncate text-xs text-muted-foreground">Typ av händelser, platser, chattar och veckosammanfattning</span>
+                    </span>
+                    <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition ${moreOpen ? 'rotate-180' : ''}`} />
+                  </button>
+                  {moreOpen && (
+                    <div className="mt-4 space-y-4">
+                      {settingsAvailable && (
+                        <Section id="amnen" icon={Settings2} title="Vad vill du få notiser om?" description="Gäller alla dina områden och enheter.">
+                          <TopicSettings settings={settings} saving={saving} onChange={handleSettings} />
+                        </Section>
+                      )}
 
-              {settingsAvailable && (
-                <Section id="amnen" icon={Settings2} title="Vad vill du få notiser om?" description="Gäller alla dina områden och enheter.">
-                  <TopicSettings settings={settings} saving={saving} onChange={handleSettings} />
-                </Section>
-              )}
+                      {moreAvailable && <MoreNotificationSettings settings={settings} saving={saving} onChange={handleSettings} isPremium={isPremium} />}
 
-              {moreAvailable && <MoreNotificationSettings settings={settings} saving={saving} onChange={handleSettings} isPremium={isPremium} />}
+                      {extrasAvailable && (
+                        <Section id="allt" icon={Sparkles} title="Allt som händer" description="Mer än polisens händelser i dina områden. Välj vad du vill ha.">
+                          <div className="space-y-3">
+                            <label className="flex cursor-pointer items-center justify-between gap-4 border-b border-[hsl(var(--ca-line))] pb-3">
+                              <span className="text-sm font-semibold text-foreground">Allt<span className="block text-xs font-normal text-muted-foreground">Alla händelser, chattar och rapporter</span></span>
+                              <Switch checked={allOn(extras)} disabled={saving} onCheckedChange={(on) => handleExtras(on ? ALL_EXTRAS : DEFAULT_EXTRAS)} aria-label="Allt" />
+                            </label>
+                            {EXTRA_CHOICES.map((c) => (
+                              <label key={c.key} className="flex cursor-pointer items-center justify-between gap-4">
+                                <span className="text-sm text-foreground">{c.label}<span className="block text-xs text-muted-foreground">{c.detail}</span></span>
+                                <Switch checked={extras[c.key]} disabled={saving} onCheckedChange={(on) => handleExtras({ ...extras, [c.key]: on })} aria-label={c.label} />
+                              </label>
+                            ))}
+                          </div>
+                          <p className="mt-3 text-xs text-muted-foreground">{extras.allSweden ? `${ALL_SWEDEN_HINT} ${EXTRAS_FOOTER}` : EXTRAS_FOOTER}</p>
+                        </Section>
+                      )}
 
-              {weeklyAvailable && (
-                <Section id="vecka" icon={CalendarDays} title="Veckosammanfattning" description="Söndag kväll: veckans händelser i dina områden, jämfört med veckan innan.">
-                  <label className="flex cursor-pointer items-center justify-between gap-4">
-                    <span className="text-sm text-foreground">Skicka en sammanfattning varje söndag</span>
-                    <Switch checked={weeklySummary} disabled={saving} onCheckedChange={handleWeekly} aria-label="Veckosammanfattning" />
-                  </label>
-                </Section>
+                      {weeklyAvailable && (
+                        <Section id="vecka" icon={CalendarDays} title="Veckosammanfattning" description="En notis på söndag kväll: veckans händelser i dina områden, jämfört med veckan innan.">
+                          <label className="flex cursor-pointer items-center justify-between gap-4">
+                            <span className="text-sm text-foreground">Skicka en sammanfattning varje söndag</span>
+                            <Switch checked={weeklySummary} disabled={saving} onCheckedChange={handleWeekly} aria-label="Veckosammanfattning" />
+                          </label>
+                        </Section>
+                      )}
+                    </div>
+                  )}
+                </section>
               )}
 
               {kommuner.length > 0 && (
