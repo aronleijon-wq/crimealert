@@ -1,3 +1,4 @@
+import AppStoreBadge from '@/components/landing/AppStoreBadge';
 import { BellOff, BellRing, Loader2, RotateCw, Send, Share, ShieldAlert, SquarePlus } from 'lucide-react';
 
 export type DeviceState = 'checking' | 'on' | 'off' | 'blocked' | 'install' | 'unsupported' | 'app';
@@ -82,7 +83,11 @@ const DeviceCard = ({ state, busy, hasAreas, error, onEnable, onDisable, onTest,
       {state === 'install' && (
         <>
           <p className="text-[13px] leading-relaxed text-[hsl(var(--ca-text-2))]">
-            På iPhone och iPad fungerar notiser bara när CrimeAlert är tillagt på hemskärmen. Det tar tio sekunder:
+            Enklast på iPhone är appen. Hämta CrimeAlert, logga in och slå på notiser där.
+          </p>
+          <AppStoreBadge className="mt-4" />
+          <p className="mt-5 text-[13px] leading-relaxed text-[hsl(var(--ca-text-2))]">
+            Vill du inte ha appen? Lägg till CrimeAlert på hemskärmen i stället. Det tar tio sekunder:
           </p>
           <ol className="mt-3 space-y-2.5">
             <Step n={1}>Tryck på <Share className="inline h-3.5 w-3.5 -translate-y-px text-foreground" aria-label="Dela" /> <strong className="text-foreground">Dela</strong> längst ner i Safari.</Step>

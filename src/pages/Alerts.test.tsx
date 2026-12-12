@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import type { Incident } from '@/data/mockIncidents';
+import { APP_STORE_URL } from '@/lib/appStoreLink';
 
 const minutesAgo = (m: number) => new Date(Date.now() - m * 60 * 1000).toISOString();
 const incident = (id: string, area: string, extra: Partial<Incident> = {}): Incident => ({
@@ -112,8 +113,9 @@ describe('Alerts page', () => {
 
   it('walks through the setup and turns notifications on', async () => {
     await renderAlerts();
-    expect(screen.getByText('Kom igång med notiser')).toBeInTheDocument();
-    expect(screen.getByText('2 steg kvar, sedan får du notiser.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Steg 1')).toBeInTheDocument();
+    expect(screen.getByLabelText('Steg 2')).toBeInTheDocument();
+    expect(screen.queryByText('Notiser är på')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /Slå på notiser/ }));
     expect(subscribe).toHaveBeenCalled();
   });
@@ -124,6 +126,8 @@ describe('Alerts page', () => {
     await renderAlerts();
     expect(screen.getByText('Notiser är på')).toBeInTheDocument();
     expect(screen.getByText('Du får en notis när något händer i Uppsala, Lund och 1 till.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Steg 1, klart')).toBeInTheDocument();
+    expect(screen.getByLabelText('Steg 2, klart')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Skicka testnotis/ })).toBeInTheDocument();
     expect(screen.getByText(/Med gratiskonto kommer notisen 15 minuter efter händelsen/)).toBeInTheDocument();
   });
@@ -140,6 +144,7 @@ describe('Alerts page', () => {
 
   it('turns the Sunday summary off', async () => {
     await renderAlerts();
+    fireEvent.click(screen.getByRole('button', { name: /Fler inställningar/ }));
     const toggle = screen.getByRole('switch', { name: 'Veckosammanfattning' });
     expect(toggle).toBeChecked();
     fireEvent.click(toggle);
@@ -148,6 +153,7 @@ describe('Alerts page', () => {
 
   it('turns on notifications for everything: all of Sweden, kommun chat and reports', async () => {
     await renderAlerts();
+    fireEvent.click(screen.getByRole('button', { name: /Fler inställningar/ }));
     expect(screen.getByRole('switch', { name: 'Rapporter från folk på plats' })).toBeChecked();
     fireEvent.click(screen.getByRole('switch', { name: 'Nya inlägg i kommunchatten' }));
     await vi.waitFor(() => expect(saveExtras).toHaveBeenCalledWith({ allSweden: false, kommunChat: true, reports: true }));
@@ -167,7 +173,8 @@ describe('Alerts page', () => {
   it('explains how to install on iPhone first', async () => {
     state.device = { isIos: true, isStandalone: false };
     await renderAlerts();
-    expect(screen.getByText(/fungerar notiser bara när CrimeAlert är tillagt på hemskärmen/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Hämta CrimeAlert i App Store' })).toHaveAttribute('href', APP_STORE_URL);
+    expect(screen.getByText(/Lägg till CrimeAlert på hemskärmen i stället/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Slå på notiser/ })).toBeNull();
   });
 
@@ -179,6 +186,7 @@ describe('Alerts page', () => {
 
   it('saves which kinds of events to notify about, keeping at least one', async () => {
     await renderAlerts();
+    fireEvent.click(screen.getByRole('button', { name: /Fler inställningar/ }));
     fireEvent.click(screen.getByRole('switch', { name: /Bränder/ }));
     expect(save).toHaveBeenCalledWith({ types: ['police', 'ambulance', 'traffic', 'other'], minRisk: 'low' });
     fireEvent.click(screen.getByRole('radio', { name: 'Bara allvarligt' }));
@@ -189,5 +197,12 @@ describe('Alerts page', () => {
     state.settingsAvailable = false;
     await renderAlerts();
     expect(screen.queryByText('Vad vill du få notiser om?')).toBeNull();
+  });
+
+  it('keeps the extra settings folded away until asked for', async () => {
+    await renderAlerts();
+    expect(screen.queryByText('Vad vill du få notiser om?')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Fler inställningar/ }));
+    expect(screen.getByText('Vad vill du få notiser om?')).toBeInTheDocument();
   });
 });
