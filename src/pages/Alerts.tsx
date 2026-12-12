@@ -355,7 +355,7 @@ const Alerts = () => {
                       done={deviceState === 'on'}
                       href="#enhet"
                       title="Slå på notiser i den här enheten"
-                      detail={deviceState === 'on' ? 'Klart' : deviceState === 'install' ? 'Lägg först till CrimeAlert på hemskärmen' : native ? 'Ett tryck, sedan godkänner du' : 'Ett tryck, sedan godkänner du i webbläsaren'}
+                      detail={deviceState === 'on' ? 'Klart' : deviceState === 'install' ? 'Hämta appen eller lägg till CrimeAlert på hemskärmen' : native ? 'Ett tryck, sedan godkänner du' : 'Ett tryck, sedan godkänner du i webbläsaren'}
                     />}
                   </div>
                 )}

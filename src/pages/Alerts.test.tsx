@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import type { Incident } from '@/data/mockIncidents';
+import { APP_STORE_URL } from '@/lib/appStoreLink';
 
 const minutesAgo = (m: number) => new Date(Date.now() - m * 60 * 1000).toISOString();
 const incident = (id: string, area: string, extra: Partial<Incident> = {}): Incident => ({
@@ -167,7 +168,8 @@ describe('Alerts page', () => {
   it('explains how to install on iPhone first', async () => {
     state.device = { isIos: true, isStandalone: false };
     await renderAlerts();
-    expect(screen.getByText(/fungerar notiser bara när CrimeAlert är tillagt på hemskärmen/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Hämta CrimeAlert i App Store' })).toHaveAttribute('href', APP_STORE_URL);
+    expect(screen.getByText(/Lägg till CrimeAlert på hemskärmen i stället/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Slå på notiser/ })).toBeNull();
   });
 
