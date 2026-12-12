@@ -134,7 +134,8 @@ const Post = memo(({ item, engagement, signedIn, onReact, onCommentCount }: Post
   const comments = engagement?.commentCount ?? 0;
   const handleCount = useCallback((n: number) => onCommentCount(item.id, n), [item.id, onCommentCount]);
   const open = () => {
-    if (item.kind === 'police') navigate(`/handelse/${encodeURIComponent(item.id)}`);
+    // Polisen's events and citizen reports have a page of their own
+    if (item.kind === 'police' || item.kind === 'community') navigate(`/handelse/${encodeURIComponent(item.id)}`);
     else if (item.mapLink) navigate(item.mapLink);
     else if (item.url) window.open(item.url, '_blank');
   };

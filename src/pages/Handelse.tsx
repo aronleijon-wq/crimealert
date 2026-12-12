@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
-import { ChevronRight, ExternalLink, Lock, Map as MapIcon } from 'lucide-react';
+import { ChevronRight, ExternalLink, Lock, Map as MapIcon, Users } from 'lucide-react';
 import Discussion from '@/components/community/Discussion';
 import OnTheSpot from '@/components/community/OnTheSpot';
 import FollowButton from '@/components/community/FollowButton';
@@ -11,6 +11,7 @@ import ShareCardButton from '@/components/ShareCardButton';
 import SwedenLocator from '@/components/SwedenLocator';
 import { SWEDISH_KOMMUNER } from '@/data/kommuner';
 import { incidentTypeConfig, type Incident } from '@/data/mockIncidents';
+import { useAuth } from '@/hooks/useAuth';
 import { useIsPremium } from '@/hooks/useIsPremium';
 import { useProOffer } from '@/hooks/useProOffer';
 import { fetchPoliceEvent, usePoliceEvents } from '@/hooks/usePoliceEvents';
@@ -22,6 +23,7 @@ import { kommunPath, kommunStats } from '@/lib/kommunPages';
 import { eventPath, eventUrl } from '@/lib/share';
 import { cardTime, drawEventCard } from '@/lib/shareCard';
 import { formatTimeAgo } from '@/lib/timeAgo';
+import { fetchCommunityReport } from '@/lib/reportEvents';
 import { trackEventView } from '@/lib/monitoring';
 import { illustrationFocus, illustrationFor } from '@/lib/eventIllustration';
 import { isSummaryPart } from '../../supabase/functions/_shared/summaryEvents';
@@ -41,6 +43,10 @@ const Handelse = () => {
   const { incidents, loading: policeLoading } = usePoliceEvents();
   // Trafikverket's disruptions (ids "tv-…") open here too, from the same live list as the map
   const isTraffic = id.startsWith('tv-');
+  // Citizen reports (ids "cr-…") open here too, like Polisen's events: from the map, the feed, and
+  // a reply in their comments
+  const isCitizen = id.startsWith('cr-');
+  const { user, loading: authLoading } = useAuth();
   const { incidents: traffic, loading: trafficLoading } = useTrafikverketEvents();
   const { isPremium } = useIsPremium();
   const offer = useProOffer();
@@ -49,14 +55,16 @@ const Handelse = () => {
   const [single, setSingle] = useState<{ id: string; incident: Incident | null } | null>(null);
   useEffect(() => {
     if (isTraffic || listed || !id) return;
+    // A report is fetched only once the account is known: the database gives reports to signed-in users
+    if (isCitizen && authLoading) return;
     let live = true;
-    fetchPoliceEvent(id).catch(() => null).then((found) => { if (live) setSingle({ id, incident: found }); });
+    (isCitizen ? fetchCommunityReport(id) : fetchPoliceEvent(id)).catch(() => null).then((found) => { if (live) setSingle({ id, incident: found }); });
     return () => { live = false; };
-  }, [id, isTraffic, listed]);
+  }, [id, isTraffic, isCitizen, listed, authLoading, user?.id]);
   const incident = listed ?? (single?.id === id ? single.incident : null);
   // Waiting, until the event is here or neither the list nor the single fetch has it
   const singlePending = !isTraffic && !listed && single?.id !== id;
-  const loading = !incident && ((isTraffic ? trafficLoading : policeLoading) || singlePending);
+  const loading = !incident && (isCitizen ? singlePending : (isTraffic ? trafficLoading : policeLoading) || singlePending);
   // Counts the opening once the event is found (lib/monitoring)
   const foundId = incident?.id;
   useEffect(() => { trackEventView(foundId); }, [foundId]);
@@ -77,7 +85,9 @@ const Handelse = () => {
 
   const isSummary = !!incident?.originalType?.toLowerCase().includes('sammanfattning');
   // A picture of the kind of event (lib/eventIllustration); not of the place itself
-  const illustration = incident ? illustrationFor(incident) : null;
+  // A report's own photo when it has one, else a picture of the kind of event
+  const photo = isCitizen ? incident?.image_url ?? null : null;
+  const illustration = incident && !photo ? illustrationFor(incident) : null;
   const policeUrl = incident?.url?.startsWith('/') ? `https://polisen.se${incident.url}` : incident?.url ?? null;
   const config = incident ? incidentTypeConfig[incident.type] ?? incidentTypeConfig.other : null;
 
@@ -101,13 +111,19 @@ const Handelse = () => {
             <section className="py-16 text-center">
               <h1 className="ca-display text-4xl uppercase text-foreground">Händelsen visas inte</h1>
               <p className="mx-auto mt-3 max-w-sm text-sm leading-relaxed text-[hsl(var(--ca-text-2))]">
-                {isTraffic
-                  ? 'Trafikstörningen är över, eller så har Trafikverket tagit bort den.'
-                  : 'Den är äldre än en vecka, eller så hände den nyss: utan Pro syns Polisens händelser efter 15 minuter.'}
+                {isCitizen
+                  ? (user ? 'Rapporten är borttagen, eller så väntar den fortfarande på granskning.' : 'Medborgarrapporter syns för alla med ett konto. Logga in för att se den.')
+                  : isTraffic
+                    ? 'Trafikstörningen är över, eller så har Trafikverket tagit bort den.'
+                    : 'Den är äldre än en vecka, eller så hände den nyss: utan Pro syns Polisens händelser efter 15 minuter.'}
               </p>
               <div className="mt-6 flex flex-wrap justify-center gap-2">
-                <Link to="/karta" className={primaryButton}><MapIcon className="h-4 w-4" /> Till kartan</Link>
-                {!isTraffic && <Link to="/prisplan" className={secondaryButton}>Om Pro</Link>}
+                {isCitizen && !user ? (
+                  <Link to={`/auth?next=${encodeURIComponent(eventPath(id))}`} className={primaryButton}>Logga in</Link>
+                ) : (
+                  <Link to="/karta" className={primaryButton}><MapIcon className="h-4 w-4" /> Till kartan</Link>
+                )}
+                {!isTraffic && !isCitizen && <Link to="/prisplan" className={secondaryButton}>Om Pro</Link>}
               </div>
             </section>
           ) : (
@@ -126,8 +142,8 @@ const Handelse = () => {
                 <section className="flex items-start justify-between gap-4 pb-6 pt-4">
                   <div className="min-w-0">
                     <p className="ca-eyebrow flex items-center gap-2">
-                      <span className="h-2 w-2 rounded-full" style={{ background: config.color }} aria-hidden />
-                      {incident.originalType || config.label}
+                      <span className="h-2 w-2 rounded-full" style={{ background: isCitizen ? '#a855f7' : config.color }} aria-hidden />
+                      {isCitizen ? (incident.originalType && incident.originalType !== 'Medborgarrapport' ? `Medborgarrapport · ${incident.originalType}` : 'Medborgarrapport') : incident.originalType || config.label}
                     </p>
                     <h1 className="mt-3 break-words font-['Archivo',Inter,sans-serif] text-3xl font-extrabold leading-tight tracking-[-0.01em] text-foreground sm:text-4xl">
                       {title}
@@ -138,6 +154,23 @@ const Handelse = () => {
                   </div>
                   <SwedenLocator lat={incident.lat} lng={incident.lng} label={`${incident.area} på Sverigekartan`} className="h-32 w-auto shrink-0 sm:h-40" />
                 </section>
+
+                {isCitizen && (
+                  <p className="mb-5 flex items-start gap-2.5 rounded-xl border border-[hsl(270_70%_60%/0.35)] bg-[hsl(270_70%_60%/0.08)] px-4 py-3 text-[13px] leading-relaxed text-[hsl(var(--ca-text-2))]">
+                    <Users className="mt-0.5 h-4 w-4 shrink-0 text-[#c084fc]" aria-hidden />
+                    <span>
+                      Rapporterad av en användare på plats, inte bekräftad av Polisen.
+                      {incident.eventId && <> Hör ihop med <Link to={eventPath(incident.eventId)} className="font-semibold text-primary hover:underline">Polisens händelse</Link>.</>}
+                    </span>
+                  </p>
+                )}
+
+                {photo && (
+                  <figure className="relative mb-5 overflow-hidden rounded-2xl border border-[hsl(var(--ca-line-strong))] bg-[hsl(var(--ca-base-3))]">
+                    <img src={photo} alt="Bild från rapporten" loading="lazy" decoding="async" className="max-h-[520px] w-full object-cover" />
+                    <figcaption className="absolute bottom-2 right-3 rounded bg-black/55 px-1.5 py-0.5 text-[10px] text-white/90 backdrop-blur">Foto från rapporten</figcaption>
+                  </figure>
+                )}
 
                 {illustration && (
                   <figure className="relative mb-5 overflow-hidden rounded-2xl border border-[hsl(var(--ca-line-strong))] bg-[hsl(var(--ca-base-3))]">
@@ -171,7 +204,7 @@ const Handelse = () => {
                       <Link to="/auth" className="ml-3 text-sm font-medium text-primary hover:underline">Logga in</Link>
                     </div>
                   </div>
-                ) : (
+                ) : isCitizen ? null : (
                   <div className="flex items-start gap-3 rounded-2xl border border-[hsl(var(--ca-line-strong))] bg-card p-5">
                     <Lock className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
                     <p className="text-sm leading-relaxed text-[hsl(var(--ca-text-2))]">
@@ -206,12 +239,12 @@ const Handelse = () => {
               </article>
 
               {/* What people on the spot saw, and "Är du på plats?" (not for a night's summary) */}
-              {!isSummary && !isTraffic && <OnTheSpot event={incident} />}
+              {!isSummary && !isTraffic && !isCitizen && <OnTheSpot event={incident} />}
 
               <Discussion
                 threadId={incident.id}
                 title="Kommentarer"
-                intro="Vet du mer, eller hörde du något? Skriv vad du såg. Inga namn på misstänkta."
+                intro={isCitizen ? 'Såg du också något? Skriv vad du vet. Inga namn på misstänkta.' : 'Vet du mer, eller hörde du något? Skriv vad du såg. Inga namn på misstänkta.'}
                 focus={wantsChat}
                 follow
                 more={kommun ? { to: `${kommunPath(kommun)}?chatt=1`, label: <>Prata om {kommun} i kommunens diskussion</> } : undefined}

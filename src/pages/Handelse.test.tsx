@@ -10,7 +10,7 @@ const event = (id: string, area: string, h: number, extra: Partial<Incident> = {
   url: '/aktuellt/handelser/2026/oktober/3/brand-malmo/', ...extra,
 });
 
-const state = { incidents: [] as Incident[], traffic: [] as Incident[], loading: false, isPremium: false, single: null as Incident | null };
+const state = { incidents: [] as Incident[], traffic: [] as Incident[], loading: false, isPremium: false, single: null as Incident | null, report: null as Incident | null };
 vi.mock('@/integrations/supabase/client', () => ({ supabase: {} }));
 vi.mock('@/components/Header', () => ({ default: () => null }));
 vi.mock('@/hooks/useSEO', () => ({ useSEO: () => {} }));
@@ -19,6 +19,10 @@ vi.mock('@/hooks/usePoliceEvents', () => ({
   fetchPoliceEvent: vi.fn(async () => state.single),
 }));
 vi.mock('@/hooks/useTrafikverketEvents', () => ({ useTrafikverketEvents: () => ({ incidents: state.traffic ?? [], loading: false }) }));
+vi.mock('@/lib/reportEvents', async (original) => ({
+  ...(await original<typeof import('@/lib/reportEvents')>()),
+  fetchCommunityReport: vi.fn(async () => state.report),
+}));
 vi.mock('@/hooks/useIsPremium', () => ({ useIsPremium: () => ({ isPremium: state.isPremium, isLoggedIn: false }) }));
 
 const { default: Handelse } = await import('./Handelse');
@@ -30,10 +34,31 @@ const renderAt = (path: string) =>
   );
 
 beforeEach(() => {
-  Object.assign(state, { incidents: [event('e1', 'Malmö', 1), event('e2', 'Malmö', 3, { type: 'police', title: '03 oktober 08.00, Rån, Malmö' }), event('e3', 'Lund', 2)], loading: false, isPremium: false, single: null });
+  Object.assign(state, { incidents: [event('e1', 'Malmö', 1), event('e2', 'Malmö', 3, { type: 'police', title: '03 oktober 08.00, Rån, Malmö' }), event('e3', 'Lund', 2)], loading: false, isPremium: false, single: null, report: null });
 });
 
 describe('event page', () => {
+  it('opens a citizen report like an event: its photo, that a user reported it, and its comments', async () => {
+    state.report = event('cr-2b1f6a52-1c3e-4c2a-9d1e-0a8b2c4d6e8f', 'Nacka', 1, {
+      title: 'Bråk vid busshållplatsen', description: 'Två personer bråkar högljutt.', source: 'Medborgarrapport',
+      originalType: 'Bråk', type: 'other', url: undefined, image_url: 'https://example.test/foto.jpg', eventId: 'e9',
+    });
+    renderAt('/handelse/cr-2b1f6a52-1c3e-4c2a-9d1e-0a8b2c4d6e8f');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Bråk vid busshållplatsen' })).toBeInTheDocument();
+    expect(screen.getByText('Medborgarrapport · Bråk')).toBeInTheDocument();
+    expect(screen.getByText(/inte bekräftad av Polisen/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Polisens händelse' })).toHaveAttribute('href', '/handelse/e9');
+    expect(screen.getByRole('img', { name: 'Bild från rapporten' })).toHaveAttribute('src', 'https://example.test/foto.jpg');
+    expect(screen.getByText('Två personer bråkar högljutt.')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Polisen\.se/ })).toBeNull();
+  });
+
+  it('asks to sign in for a citizen report it cannot show to a visitor without an account', async () => {
+    renderAt('/handelse/cr-2b1f6a52-1c3e-4c2a-9d1e-0a8b2c4d6e8f');
+    expect(await screen.findByText(/Logga in för att se den/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Logga in' })).toHaveAttribute('href', '/auth?next=%2Fhandelse%2Fcr-2b1f6a52-1c3e-4c2a-9d1e-0a8b2c4d6e8f');
+  });
+
   it('shows an event from a notification at once, before the whole list has loaded', async () => {
     Object.assign(state, { incidents: [], loading: true, single: event('new1', 'Stockholm', 0, { title: '08 december 20.16, Misshandel, grov, Stockholm' }) });
     renderAt('/handelse/new1');
