@@ -126,12 +126,11 @@ const Header = () => {
       <div className="mx-auto flex h-14 max-w-[1400px] items-center justify-between gap-3 px-4 md:h-16 md:px-6 xl:px-10">
         <Link to="/" className="flex shrink-0 items-center gap-2.5">
           <img
-            src="/lovable-uploads/c2e577a8-2adc-46ca-b331-79142ec40f70.png"
+            src="/logo-96.webp"
             alt="CrimeAlert"
             width={30}
             height={30}
             className="h-[30px] w-[30px] rounded-md object-cover"
-            fetchPriority="high"
             decoding="async"
           />
           <DotWordmark />
