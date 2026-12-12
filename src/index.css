@@ -291,6 +291,14 @@
 .ca-dark .ca-mono {
   font-family: 'JetBrains Mono', ui-monospace, monospace;
 }
+/* The start page's headings: bold and calm, in normal case */
+.ca-dark .ca-title {
+  font-family: 'Archivo', 'Inter', system-ui, sans-serif;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.08;
+  color: hsl(var(--ca-text));
+}
 
 /* ==========================================================
    Ljust läge — samma formspråk, vita ytor
