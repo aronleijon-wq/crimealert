@@ -1,6 +1,6 @@
 import { memo, useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, Construction, Eye, Lock, MapPin, Megaphone, MessageCircle, Newspaper, Shield, type LucideIcon } from 'lucide-react';
+import { ArrowUpRight, ChevronRight, Construction, Eye, Lock, MapPin, Megaphone, MessageCircle, Newspaper, Shield, type LucideIcon } from 'lucide-react';
 import { incidentTypeConfig } from '@/data/mockIncidents';
 import { useAuth } from '@/hooks/useAuth';
 import { useProOffer } from '@/hooks/useProOffer';
@@ -10,6 +10,7 @@ import { REACTION_TYPES } from '@/hooks/useIncidentReactions';
 import type { FeedItem } from '@/lib/feed';
 import { sourceName } from '@/lib/externalEvents';
 import { trackEventView } from '@/lib/monitoring';
+import { eventPath } from '@/lib/share';
 import { formatTimeAgo } from '@/lib/timeAgo';
 import { incidentTypeIcon } from '@/lib/typeIcons';
 import CommentThread from './CommentThread';
@@ -73,6 +74,8 @@ const FeedCard = ({ item, engagement, onToggleReaction, onCommentCount }: FeedCa
     : KINDS[item.kind];
   const isLongBody = item.body.length > 260;
   const isNews = item.kind === 'news';
+  // Polisen's events and citizen reports open on their own page (pages/Handelse), as in the app
+  const page = item.kind === 'police' || item.kind === 'community' ? eventPath(item.id) : null;
   // Police events no longer link out to polisen.se; news items keep their article link.
   const showSourceLink = isNews && !!item.url;
   const totalReactions = engagement?.reactions.reduce((sum, r) => sum + r.count, 0) ?? 0;
@@ -120,6 +123,8 @@ const FeedCard = ({ item, engagement, onToggleReaction, onCommentCount }: FeedCa
             <a href={item.url} target="_blank" rel="noopener noreferrer" className="hover:underline decoration-[hsl(var(--ca-red))] underline-offset-4">
               {item.title}
             </a>
+          ) : page ? (
+            <Link to={page} className="hover:underline decoration-[hsl(var(--ca-red))] underline-offset-4">{item.title}</Link>
           ) : item.title}
         </h2>
 
@@ -170,8 +175,16 @@ const FeedCard = ({ item, engagement, onToggleReaction, onCommentCount }: FeedCa
           </p>
         )}
 
-        {(showSourceLink || item.mapLink) && (
+        {(showSourceLink || item.mapLink || page) && (
           <div className="mt-3 flex flex-wrap gap-2">
+            {page && (
+              <Link
+                to={page}
+                className="inline-flex items-center gap-1 rounded-full border border-[hsl(var(--ca-red)/0.4)] bg-[hsl(var(--ca-red)/0.08)] px-3 py-1 text-xs font-semibold text-foreground transition hover:border-primary hover:bg-primary/15"
+              >
+                {item.kind === 'community' ? 'Öppna rapporten' : 'Öppna händelsen'} <ChevronRight className="h-3 w-3" />
+              </Link>
+            )}
             {showSourceLink && (
               <a
                 href={item.url}

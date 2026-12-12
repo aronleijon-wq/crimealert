@@ -71,6 +71,14 @@ describe('Feed page', () => {
     expect(within(policeCard).getByRole('link', { name: /Visa på kartan/ })).toHaveAttribute('href', '/karta?incident=pol-1');
   });
 
+  it('opens a police event on its own page, from its title or the button', async () => {
+    await renderFeed();
+    const policeCard = screen.getAllByRole('article')[2];
+    expect(within(policeCard).getByRole('link', { name: /Öppna händelsen/ })).toHaveAttribute('href', '/handelse/pol-1');
+    const title = within(policeCard).getByRole('heading', { level: 2 });
+    expect(within(title).getByRole('link')).toHaveAttribute('href', '/handelse/pol-1');
+  });
+
   it('does not link police events out to polisen.se, but keeps the news article link', async () => {
     await renderFeed();
     const policeCard = screen.getAllByRole('article')[2];
