@@ -1,6 +1,6 @@
 import { memo, useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, ChevronRight, Construction, Eye, Lock, MapPin, Megaphone, MessageCircle, Newspaper, Shield, type LucideIcon } from 'lucide-react';
+import { ArrowUpRight, Camera, ChevronRight, Construction, Eye, Lock, MapPin, Megaphone, MessageCircle, Newspaper, Shield, type LucideIcon } from 'lucide-react';
 import { incidentTypeConfig } from '@/data/mockIncidents';
 import { useAuth } from '@/hooks/useAuth';
 import { useProOffer } from '@/hooks/useProOffer';
@@ -11,6 +11,8 @@ import type { FeedItem } from '@/lib/feed';
 import { sourceName } from '@/lib/externalEvents';
 import { trackEventView } from '@/lib/monitoring';
 import { eventPath } from '@/lib/share';
+import { distanceFrom } from '@/lib/nearMe';
+import { useNearMe } from '@/hooks/useNearMe';
 import { formatTimeAgo } from '@/lib/timeAgo';
 import { incidentTypeIcon } from '@/lib/typeIcons';
 import CommentThread from './CommentThread';
@@ -53,9 +55,11 @@ interface FeedCardProps {
   engagement?: Engagement;
   onToggleReaction: (id: string, type: string) => void;
   onCommentCount: (id: string, count: number) => void;
+  /** Photos people on the spot added to this police event (hooks/useEventReports) */
+  photoCount?: number;
 }
 
-const FeedCard = ({ item, engagement, onToggleReaction, onCommentCount }: FeedCardProps) => {
+const FeedCard = ({ item, engagement, onToggleReaction, onCommentCount, photoCount = 0 }: FeedCardProps) => {
   const offer = useProOffer();
   const { user } = useAuth();
   const [expanded, setExpanded] = useState(false);
@@ -76,6 +80,9 @@ const FeedCard = ({ item, engagement, onToggleReaction, onCommentCount }: FeedCa
   const isNews = item.kind === 'news';
   // Polisen's events and citizen reports open on their own page (pages/Handelse), as in the app
   const page = item.kind === 'police' || item.kind === 'community' ? eventPath(item.id) : null;
+  // "1,2 km från dig" when the browser already knows where the visitor is (lib/nearMe)
+  const me = useNearMe();
+  const away = item.kind === 'news' ? null : distanceFrom(me, item, item.precise === true);
   // Police events no longer link out to polisen.se; news items keep their article link.
   const showSourceLink = isNews && !!item.url;
   const totalReactions = engagement?.reactions.reduce((sum, r) => sum + r.count, 0) ?? 0;
@@ -105,6 +112,7 @@ const FeedCard = ({ item, engagement, onToggleReaction, onCommentCount }: FeedCa
             <p className="truncate text-xs font-semibold text-foreground">{item.source}</p>
             <p className="ca-meta !text-[9px]">
               <time dateTime={item.time}>{formatTimeAgo(item.time)}</time>
+              {away && <> · {away} från dig</>}
             </p>
           </div>
           {item.active && !isNews && (
@@ -183,6 +191,14 @@ const FeedCard = ({ item, engagement, onToggleReaction, onCommentCount }: FeedCa
                 className="inline-flex items-center gap-1 rounded-full border border-[hsl(var(--ca-red)/0.4)] bg-[hsl(var(--ca-red)/0.08)] px-3 py-1 text-xs font-semibold text-foreground transition hover:border-primary hover:bg-primary/15"
               >
                 {item.kind === 'community' ? 'Öppna rapporten' : 'Öppna händelsen'} <ChevronRight className="h-3 w-3" />
+              </Link>
+            )}
+            {page && photoCount > 0 && (
+              <Link
+                to={page}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[hsl(var(--ca-line-strong))] px-3 py-1 text-xs font-medium text-foreground transition hover:border-primary/50"
+              >
+                <Camera className="h-3 w-3" aria-hidden />{photoCount === 1 ? '1 foto' : `${photoCount} foton`} från platsen
               </Link>
             )}
             {showSourceLink && (

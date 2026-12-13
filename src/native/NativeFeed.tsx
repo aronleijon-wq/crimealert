@@ -1,12 +1,15 @@
 import { LiveNowCards } from '@/components/community/LiveNow';
 import { Fragment, memo, useCallback, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ChevronRight, Construction, Eye, Lock, Megaphone, MessageCircle, MessagesSquare, Newspaper, Send, Shield, SmilePlus, type LucideIcon } from 'lucide-react';
+import { Camera, ChevronRight, Construction, Eye, Lock, Megaphone, MessageCircle, MessagesSquare, Newspaper, Send, Shield, SmilePlus, type LucideIcon } from 'lucide-react';
 import CommentThread from '@/components/feed/CommentThread';
 import ShareCardButton from '@/components/ShareCardButton';
 import SituationCard from '@/components/SituationCard';
 import { incidentTypeConfig } from '@/data/mockIncidents';
 import { useAuth } from '@/hooks/useAuth';
+import { useEventPhotoCounts, withSpotPhoto } from '@/hooks/useEventReports';
+import { useNearMe } from '@/hooks/useNearMe';
+import { distanceFrom } from '@/lib/nearMe';
 import { useCommunityReports } from '@/hooks/useCommunityReports';
 import { useEngagementCounts, type Engagement } from '@/hooks/useEngagementCounts';
 import { useExternalEvents } from '@/hooks/useExternalEvents';
@@ -115,6 +118,8 @@ interface PostProps {
   signedIn: boolean;
   onReact: (id: string, type: string) => void;
   onCommentCount: (id: string, count: number) => void;
+  /** Photos people on the spot added to this police event */
+  photoCount?: number;
 }
 
 const action = 'flex h-9 items-center gap-1.5 pr-4 text-[13px] text-[rgba(235,235,245,0.6)] active:opacity-50';
@@ -123,7 +128,7 @@ const ACTION_ICON = 'h-[18px] w-[18px]';
 /** "12 min", "3 tim": the time ago, short, as a list of news writes it */
 const shortAgo = (time: string) => formatTimeAgo(time).replace(/ sedan$/, '');
 
-const Post = memo(({ item, engagement, signedIn, onReact, onCommentCount }: PostProps) => {
+const Post = memo(({ item, engagement, signedIn, onReact, onCommentCount, photoCount = 0 }: PostProps) => {
   const navigate = useNavigate();
   const { icon: Icon, color } = lookOf(item);
   const [commentsOpen, setCommentsOpen] = useState(false);
@@ -145,6 +150,8 @@ const Post = memo(({ item, engagement, signedIn, onReact, onCommentCount }: Post
     else navigate('/auth');
   };
   const where = item.kind === 'news' ? item.source : item.area || item.source;
+  const me = useNearMe();
+  const away = item.kind === 'news' ? null : distanceFrom(me, item, item.precise === true);
   const news = item.related[0];
 
   return (
@@ -156,6 +163,12 @@ const Post = memo(({ item, engagement, signedIn, onReact, onCommentCount }: Post
             <span className="truncate">{where}</span>
             <span aria-hidden>·</span>
             <span className="shrink-0">{shortAgo(item.time)}</span>
+            {away && <><span aria-hidden>·</span><span className="shrink-0">{away}</span></>}
+            {photoCount > 0 && (
+              <span className="flex shrink-0 items-center gap-1" aria-label={photoCount === 1 ? '1 foto från platsen' : `${photoCount} foton från platsen`}>
+                <Camera className="h-[13px] w-[13px]" aria-hidden />{photoCount}
+              </span>
+            )}
             {item.active && item.kind !== 'news' && (
               <span className="flex shrink-0 items-center gap-1 font-medium text-[#ff453a]">
                 <span className="h-1.5 w-1.5 rounded-full bg-[#ff453a]" aria-hidden />Pågår
@@ -265,6 +278,7 @@ const NativeFeed = () => {
   const shown = filtered.slice(0, count);
   const ids = useMemo(() => shown.map((i) => i.id), [shown]);
   const { engagement, toggleReaction, setCommentCount } = useEngagementCounts(ids);
+  const photoCounts = useEventPhotoCounts(ids, Boolean(user));
   const hourAgo = Date.now() - HOUR;
 
   return (
@@ -321,7 +335,7 @@ const NativeFeed = () => {
         <div className="mt-1">
           {shown.map((item, i) => (
             <Fragment key={item.id}>
-              <Post item={item} engagement={engagement[item.id]} signedIn={!!user} onReact={toggleReaction} onCommentCount={setCommentCount} />
+              <Post item={withSpotPhoto(item, photoCounts[item.id])} engagement={engagement[item.id]} signedIn={!!user} onReact={toggleReaction} onCommentCount={setCommentCount} photoCount={photoCounts[item.id]?.count} />
               {i === Math.min(NUDGE_AFTER, shown.length) - 1 && nudge && !(nudge === 'invite' && isPremium) && (
                 <FeedNudge nudge={nudge} onDone={() => setNudge(null)} />
               )}

@@ -6,7 +6,8 @@ import type { Incident } from '@/data/mockIncidents';
 const auth: { user: { id: string } | null } = { user: { id: 'u1' } };
 vi.mock('@/hooks/useAuth', () => ({ useAuth: () => auth }));
 const state: { reports: Partial<Incident>[] } = { reports: [] };
-vi.mock('@/hooks/useCommunityReports', () => ({ useCommunityReports: () => ({ reports: state.reports }) }));
+// The hook asks for the reports of this event only; the stand-in filters like the database does
+vi.mock('@/hooks/useEventReports', () => ({ useEventReports: (id: string) => state.reports.filter((r) => r.eventId === id) }));
 
 const { default: OnTheSpot } = await import('./OnTheSpot');
 

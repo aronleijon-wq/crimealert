@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
-import { ChevronRight, ExternalLink, Lock, Map as MapIcon, Users } from 'lucide-react';
+import { ChevronRight, ExternalLink, Lock, Map as MapIcon, MapPin, Users } from 'lucide-react';
 import Discussion from '@/components/community/Discussion';
-import OnTheSpot from '@/components/community/OnTheSpot';
+import OnTheSpot, { isOnTheSpotTime } from '@/components/community/OnTheSpot';
+import EventPhotos from '@/components/community/EventPhotos';
 import FollowButton from '@/components/community/FollowButton';
 import KommunGlance from '@/components/community/KommunGlance';
 import Header from '@/components/Header';
@@ -12,6 +13,8 @@ import SwedenLocator from '@/components/SwedenLocator';
 import { SWEDISH_KOMMUNER } from '@/data/kommuner';
 import { incidentTypeConfig, type Incident } from '@/data/mockIncidents';
 import { useAuth } from '@/hooks/useAuth';
+import { photosOf, useEventReports } from '@/hooks/useEventReports';
+import { useNearMe } from '@/hooks/useNearMe';
 import { useIsPremium } from '@/hooks/useIsPremium';
 import { useProOffer } from '@/hooks/useProOffer';
 import { fetchPoliceEvent, usePoliceEvents } from '@/hooks/usePoliceEvents';
@@ -21,6 +24,8 @@ import { cleanPoliceTitle } from '@/lib/feed';
 import { parseIncidentTime } from '@/lib/incidentTime';
 import { kommunPath, kommunStats } from '@/lib/kommunPages';
 import { eventPath, eventUrl } from '@/lib/share';
+import { distanceFrom } from '@/lib/nearMe';
+import { reportFromEventUrl } from '@/lib/communityReports';
 import { cardTime, drawEventCard } from '@/lib/shareCard';
 import { formatTimeAgo } from '@/lib/timeAgo';
 import { fetchCommunityReport } from '@/lib/reportEvents';
@@ -87,7 +92,14 @@ const Handelse = () => {
   // A picture of the kind of event (lib/eventIllustration); not of the place itself
   // A report's own photo when it has one, else a picture of the kind of event
   const photo = isCitizen ? incident?.image_url ?? null : null;
-  const illustration = incident && !photo ? illustrationFor(incident) : null;
+  // Photos from people on the spot of a police event (their reports carry its id); they take the
+  // illustration's place, since a real picture says more
+  const forSpot = !!incident && !isSummary && !isTraffic && !isCitizen;
+  const spotPhotos = photosOf(useEventReports(incident?.id ?? '', forSpot && Boolean(user)));
+  const illustration = incident && !photo && spotPhotos.length === 0 ? illustrationFor(incident) : null;
+  // "120 m från dig", when the browser already knows where the visitor is (lib/nearMe)
+  const me = useNearMe();
+  const away = incident ? distanceFrom(me, incident, isCitizen || !incident.approximate) : null;
   const policeUrl = incident?.url?.startsWith('/') ? `https://polisen.se${incident.url}` : incident?.url ?? null;
   const config = incident ? incidentTypeConfig[incident.type] ?? incidentTypeConfig.other : null;
 
@@ -151,6 +163,11 @@ const Handelse = () => {
                     <p className="ca-meta mt-3 !text-[11px]">
                       <time dateTime={parseIncidentTime(incident.time)?.toISOString()}>{fullTime(incident.time)}</time> · {formatTimeAgo(incident.time)}
                     </p>
+                    {away && (
+                      <p className="mt-1.5 flex items-center gap-1 text-[13px] font-medium text-foreground">
+                        <MapPin className="h-3.5 w-3.5 text-primary" aria-hidden />{away} från dig
+                      </p>
+                    )}
                   </div>
                   <SwedenLocator lat={incident.lat} lng={incident.lng} label={`${incident.area} på Sverigekartan`} className="h-32 w-auto shrink-0 sm:h-40" />
                 </section>
@@ -171,6 +188,8 @@ const Handelse = () => {
                     <figcaption className="absolute bottom-2 right-3 rounded bg-black/55 px-1.5 py-0.5 text-[10px] text-white/90 backdrop-blur">Foto från rapporten</figcaption>
                   </figure>
                 )}
+
+                {forSpot && <EventPhotos photos={spotPhotos} addTo={isOnTheSpotTime(incident.time) ? reportFromEventUrl(incident) : null} />}
 
                 {illustration && (
                   <figure className="relative mb-5 overflow-hidden rounded-2xl border border-[hsl(var(--ca-line-strong))] bg-[hsl(var(--ca-base-3))]">

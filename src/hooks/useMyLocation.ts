@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { rememberPosition } from '@/lib/nearMe';
 
 export interface MyPosition {
   lat: number;
@@ -41,6 +42,8 @@ export function useMyLocation(onFirstFix?: (position: MyPosition) => void) {
         const next = { lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy };
         setPosition(next);
         setStatus('on');
+        // Lets the feed and event pages say how far away things are (lib/nearMe), in this tab only
+        rememberPosition(next);
         if (!fixed) {
           fixed = true;
           first.current?.(next);
