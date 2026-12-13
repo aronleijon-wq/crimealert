@@ -39,6 +39,8 @@
     <meta http-equiv="X-Content-Type-Options" content="nosniff" />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
     <meta http-equiv="Permissions-Policy" content="camera=(), microphone=(), payment=()" />
+    <!-- Proves the site belongs to our AdSense account (with public/ads.txt). Nothing from AdSense is loaded. -->
+    <meta name="google-adsense-account" content="ca-pub-3945855440160391" />
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://cdn.apple-mapkit.com https://www.google.com https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://unpkg.com https://fonts.googleapis.com; img-src 'self' data: blob: https: http:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://www.google.se https://*.apple-mapkit.com https://*.ls.apple.com https://*.geo.apple.com https://*.supabase.co https://*.supabase.in wss://*.supabase.co https://*.ingest.de.sentry.io https://polisen.se https://nominatim.openstreetmap.org https://*.doubleclick.net https://www.google.com https://csi.gstatic.com; frame-src https://accounts.google.com https://www.googletagmanager.com https://*.doubleclick.net https://www.google.com; worker-src 'self' blob:; child-src 'self' blob:; object-src 'none'; base-uri 'self';" />
     <title>CrimeAlert — Livekarta över polishändelser i Sverige</title>
     <script>
@@ -157,7 +159,6 @@
         ]
       }
     </script>
-    <!-- AdSense is loaded by AdsController for free users only (Pro has no ads) -->
   </head>
   <body>
     <script>document.documentElement.classList.add(localStorage.getItem('crimeradar-theme') || 'dark');</script>
