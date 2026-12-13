@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { GUIDES } from '@/content/guides';
 import { SWEDISH_KOMMUNER } from '@/data/kommuner';
+import { monthReportPages } from '@/lib/sitemapMonths';
 import { CLEAR_ELSEWHERE, escapeHtml, renderPage, staticPages } from './pages';
 
 const TEMPLATE = `<html><head><title>Gammal</title><meta name="description" content="gammal"><meta property="og:title" content="gammal"></head><body><div id="root"></div></body></html>`;
@@ -8,10 +9,11 @@ const TEMPLATE = `<html><head><title>Gammal</title><meta name="description" cont
 describe('the finished pages', () => {
   const pages = staticPages();
 
-  it('cover the start page, the guides and every kommun, once each', () => {
-    expect(pages).toHaveLength(1 + 1 + GUIDES.length + 1 + SWEDISH_KOMMUNER.length);
+  it('cover the start page, the guides, every kommun and the bigger kommuners\' monthly reports, once each', () => {
+    expect(monthReportPages().length).toBeGreaterThan(0);
+    expect(pages).toHaveLength(1 + 1 + GUIDES.length + 1 + SWEDISH_KOMMUNER.length + monthReportPages().length);
     expect(new Set(pages.map((p) => p.path)).size).toBe(pages.length);
-    for (const path of ['/', '/guider', '/kommun', '/kommun/goteborg', `/guider/${GUIDES[0].slug}`]) {
+    for (const path of ['/', '/guider', '/kommun', '/kommun/goteborg', `/guider/${GUIDES[0].slug}`, '/kommun/malmo/2026-09']) {
       expect(pages.some((p) => p.path === path), path).toBe(true);
     }
   });

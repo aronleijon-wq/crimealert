@@ -1,5 +1,5 @@
 // Finished HTML for the pages search engines and Google's ad review read: the start page, the guides
-// and the kommun pages. The site is drawn by React in the browser, so without this every page is sent
+// the kommun pages and the bigger kommuners' monthly reports. The site is drawn by React in the browser, so without this every page is sent
 // out empty. The build (vite.config, prerenderPages) writes each page to dist/<path>/index.html with
 // its text inside #root; React replaces it as soon as the app starts. Only text the live pages show,
 // taken from the same sources, so what a crawler reads is what a visitor sees.
@@ -7,6 +7,8 @@ import { GUIDES, parseLinks, type Guide } from '@/content/guides';
 import { FAQ_ITEMS, faqAnswerText } from '@/components/landing/faqItems';
 import { SWEDISH_KOMMUNER } from '@/data/kommuner';
 import { kommunerByLetter, kommunFaq, kommunLongName, kommunPath, neighbourKommuner } from '@/lib/kommunPages';
+import { monthLabel } from '@/lib/monthlyReport';
+import { monthReportPages } from '@/lib/sitemapMonths';
 
 export interface StaticPage {
   /** "/" or "/guider/..." */
@@ -144,8 +146,29 @@ function kommunPage(name: string): StaticPage {
   };
 }
 
-export function staticPages(): StaticPage[] {
-  return [startPage(), guidesPage(), ...GUIDES.map(guidePage), kommunerPage(), ...SWEDISH_KOMMUNER.map(kommunPage)];
+/** A monthly report's title, description and links; its numbers are fetched when the page opens */
+function monthPage({ kommun, month, path }: { kommun: string; month: string; path: string }): StaticPage {
+  const label = monthLabel(month);
+  const long = kommunLongName(kommun);
+  const near = neighbourKommuner(kommun);
+  return {
+    path,
+    title: `Polisen ${kommun} ${label} – månadsrapport | CrimeAlert`,
+    description: `Polisens händelser i ${kommun} i ${label}: antal, vanligaste händelserna och utvecklingen dag för dag.`,
+    html: frame(
+      path,
+      `<p>${link('/kommun', 'Kommuner')} · ${link(kommunPath(kommun), kommun)}</p><h1>${escapeHtml(`${kommun} i ${label}`)}</h1>` +
+        `<p>Månadsrapport över det Polisen rapporterat i ${escapeHtml(long)} i ${escapeHtml(label)}: hur många händelser, vilka sorter som var vanligast, var de skedde och hur det såg ut dag för dag.</p>` +
+        `<p>Uppgifterna är Polisens händelsenotiser, ett urval av Polisens insatser och inte all brottslighet.</p>` +
+        `<p>${link(kommunPath(kommun), `Det senaste i ${kommun}`)} · ${link(`/karta?kommun=${encodeURIComponent(kommun)}`, `Visa ${kommun} på kartan`)} · ${link('/alerts', `Få notiser för ${kommun}`)}</p>` +
+        (near.length ? `<h2>Kommuner i närheten</h2><ul>${near.map((n) => `<li>${link(kommunPath(n), n)}</li>`).join('')}</ul>` : '') +
+        `<h2>Guider</h2>${guideList()}`,
+    ),
+  };
+}
+
+export function staticPages(now = Date.now()): StaticPage[] {
+  return [startPage(), guidesPage(), ...GUIDES.map(guidePage), kommunerPage(), ...SWEDISH_KOMMUNER.map(kommunPage), ...monthReportPages(now).map(monthPage)];
 }
 
 /** Empties #root before the first paint when the address is not the page the text was written for */

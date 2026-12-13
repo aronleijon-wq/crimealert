@@ -5,6 +5,7 @@ import fs from "fs";
 import { pathToFileURL } from "url";
 import { componentTagger } from "lovable-tagger";
 import { VitePWA } from "vite-plugin-pwa";
+import { withMonthReports } from "./src/lib/sitemapMonths";
 
 // Each build's id: written to /version.json and into the app, so an open page can tell that a
 // newer build is live (src/lib/appVersion.ts), and added to the service worker's script so the
@@ -73,6 +74,22 @@ const prerenderPages = () => {
   };
 };
 
+/** sitemap.xml with the finished monthly reports of the bigger kommuner (src/lib/sitemapMonths) */
+const sitemapMonths = () => {
+  let outDir = "dist";
+  return {
+    name: "sitemap-months",
+    apply: "build" as const,
+    configResolved(config: { root: string; build: { outDir: string } }) {
+      outDir = path.resolve(config.root, config.build.outDir);
+    },
+    closeBundle() {
+      const file = path.join(outDir, "sitemap.xml");
+      if (fs.existsSync(file)) fs.writeFileSync(file, withMonthReports(fs.readFileSync(file, "utf8")));
+    },
+  };
+};
+
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => ({
   define: {
@@ -89,6 +106,7 @@ export default defineConfig(({ mode }) => ({
     react(),
     mode === "development" && componentTagger(),
     versionFile(),
+    sitemapMonths(),
     prerenderPages(),
     VitePWA({
       // A new version takes over as soon as it is installed and the old version's files are
