@@ -11,11 +11,14 @@
 // preview sends the three versions to the admin, start puts the month in line (ingest_state
 // monthly-email:YYYY-MM) and the hourly run sends a little a day, under Resend's free 100 a day,
 // until all have it; stop takes it out of line. Each is logged as monthly:YYYY-MM, so nobody gets two.
+// Last in each hourly run, the Gratis and Pro segments in Resend are brought in line with who has
+// Pro (_shared/newsletterSegments), so a broadcast to Gratis never reaches someone who pays.
 //
 // Needs RESEND_API_KEY (as admin-alerts); LIFECYCLE_FROM picks the sender, else
 // CrimeAlert <hej@crimealert.se>. Without the key it does nothing.
 import { createClient } from 'npm:@supabase/supabase-js@2.97.0';
-import { listable, RESEND_API } from '../_shared/newsletter.ts';
+import { listable, newsletterEnv, RESEND_API } from '../_shared/newsletter.ts';
+import { segmentEnv, syncSegments } from '../_shared/newsletterSegments.ts';
 import { FREE_PREMIUM_EMAILS, proUntilActive } from '../_shared/premium.ts';
 import { kommunSlug } from '../_shared/kommunSlug.ts';
 import { summarizeKommun, type SummaryEvent } from '../_shared/weeklySummary.ts';
@@ -261,8 +264,8 @@ function factsOf(data: NonNullable<Awaited<ReturnType<typeof monthData>>>, kommu
 
 interface Recipient { id: string; email: string; kommun: string | null; pro: boolean }
 
-/** Everyone who should get the month's e-mail and has not yet; and how many already have */
-async function monthlyRecipients(month: string, now: number): Promise<{ todo: Recipient[]; done: number }> {
+/** Every account with a confirmed address, and whether it has Pro now (Stripe, Apple, an invite or the free list) */
+async function accountsWithPro(now: number): Promise<{ id: string; email: string; pro: boolean }[]> {
   const users: { id: string; email?: string | null; email_confirmed_at?: string | null }[] = [];
   for (let page = 1; ; page++) {
     const { data, error } = await db.auth.admin.listUsers({ page, perPage: 1000 });
@@ -271,31 +274,40 @@ async function monthlyRecipients(month: string, now: number): Promise<{ todo: Re
     if (data.users.length < 1000) break;
   }
   const at = new Date(now).toISOString();
-  const [optouts, logs, prefs, pros, apple, invites] = await Promise.all([
-    readAll<{ user_id: string }>((f, t) => db.from('email_optouts').select('user_id').order('user_id').range(f, t)),
-    readAll<{ user_id: string }>((f, t) => db.from('lifecycle_email_log').select('user_id').eq('kind', `monthly:${month}`).order('user_id').range(f, t)),
-    readAll<{ user_id: string; kommun: string }>((f, t) => db.from('notification_preferences').select('user_id, kommun').order('created_at').order('user_id').order('kommun').range(f, t)),
+  const [pros, apple, invites] = await Promise.all([
     readAll<{ user_id: string; pro_until: string | null }>((f, t) => db.from('pro_status').select('user_id, pro_until').order('user_id').range(f, t)),
     readAll<{ user_id: string | null }>((f, t) => db.from('apple_subscriptions').select('user_id').gt('expires_at', at).order('original_transaction_id').range(f, t)),
     readAll<{ user_id: string }>((f, t) => db.from('invite_codes').select('user_id').gt('pro_until', at).order('user_id').range(f, t)),
   ]);
-  const opted = new Set(optouts.map((o) => o.user_id));
-  const sent = new Set(logs.map((l) => l.user_id));
-  const kommunOf = new Map<string, string>();
-  for (const p of prefs) if (!kommunOf.has(p.user_id)) kommunOf.set(p.user_id, p.kommun);
   const pro = new Set([
     ...pros.filter((p) => proUntilActive(p.pro_until, now)).map((p) => p.user_id),
     ...apple.map((a) => a.user_id).filter((id): id is string => !!id),
     ...invites.map((i) => i.user_id),
   ]);
+  return users.filter(listable).map((u) => ({
+    id: u.id, email: u.email!, pro: pro.has(u.id) || FREE_PREMIUM_EMAILS.includes(u.email!.toLowerCase()),
+  }));
+}
+
+/** Everyone who should get the month's e-mail and has not yet; and how many already have */
+async function monthlyRecipients(month: string, now: number): Promise<{ todo: Recipient[]; done: number }> {
+  const [accounts, optouts, logs, prefs] = await Promise.all([
+    accountsWithPro(now),
+    readAll<{ user_id: string }>((f, t) => db.from('email_optouts').select('user_id').order('user_id').range(f, t)),
+    readAll<{ user_id: string }>((f, t) => db.from('lifecycle_email_log').select('user_id').eq('kind', `monthly:${month}`).order('user_id').range(f, t)),
+    readAll<{ user_id: string; kommun: string }>((f, t) => db.from('notification_preferences').select('user_id, kommun').order('created_at').order('user_id').order('kommun').range(f, t)),
+  ]);
+  const opted = new Set(optouts.map((o) => o.user_id));
+  const sent = new Set(logs.map((l) => l.user_id));
+  const kommunOf = new Map<string, string>();
+  for (const p of prefs) if (!kommunOf.has(p.user_id)) kommunOf.set(p.user_id, p.kommun);
 
   const todo: Recipient[] = [];
   let done = 0;
-  for (const u of users) {
-    if (!listable(u) || opted.has(u.id)) continue;
-    if (sent.has(u.id)) { done++; continue; }
-    const email = u.email!;
-    todo.push({ id: u.id, email, kommun: kommunOf.get(u.id) ?? null, pro: pro.has(u.id) || FREE_PREMIUM_EMAILS.includes(email.toLowerCase()) });
+  for (const a of accounts) {
+    if (opted.has(a.id)) continue;
+    if (sent.has(a.id)) { done++; continue; }
+    todo.push({ id: a.id, email: a.email, kommun: kommunOf.get(a.id) ?? null, pro: a.pro });
   }
   return { todo, done };
 }
@@ -425,13 +437,24 @@ async function monthly(req: Request, body: { month?: unknown; count?: boolean; p
   });
 }
 
-/** Every hour: the e-mails to new accounts first, then the month's e-mail with what room is left */
+/** The Gratis and Pro segments get what time is left; they stop this long after the run began */
+const SEGMENTS_STOP_MS = 120_000;
+const SEGMENTS_MAX_MS = 60_000;
+
+/**
+ * Every hour: the e-mails to new accounts first, then the month's e-mail with what room is left,
+ * then the Gratis and Pro segments in Resend (_shared/newsletterSegments)
+ */
 async function run(now: number) {
   const resendKey = Deno.env.get('RESEND_API_KEY');
   if (!resendKey) return { sent: 0, reason: 'RESEND_API_KEY saknas' };
   const result = await runLifecycle(resendKey, now);
   const monthly = await monthlyDrip(resendKey, now).catch((e) => { console.error('[lifecycle-emails] monthly', e); return null; });
-  return { ...result, monthly };
+  const deadline = Math.min(now + SEGMENTS_STOP_MS, Date.now() + SEGMENTS_MAX_MS);
+  const segments = await accountsWithPro(now)
+    .then((accounts) => syncSegments(segmentEnv(newsletterEnv()), accounts, deadline))
+    .catch((e) => { console.error('[lifecycle-emails] segments', e); return null; });
+  return { ...result, monthly, segments };
 }
 
 async function runLifecycle(resendKey: string, now: number) {
