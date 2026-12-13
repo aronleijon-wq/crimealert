@@ -17,6 +17,9 @@ import { Row, Screen, Section } from './ui';
 import FeedbackSheet from './FeedbackSheet';
 import { readNudges, saveNudges } from './nudges';
 import ProCard from './ProCard';
+import PlacesSection from './PlacesSection';
+import { useWatchPlaces } from '@/hooks/useWatchPlaces';
+import { useMyContributions } from '@/hooks/useMyContributions';
 
 /** "Pro t.o.m. 2026-12-01" → "t.o.m. 2026-12-01", "Provperiod t.o.m. …" → "provperiod t.o.m. …", plain "Pro" → nothing */
 const proPlan = (label: string) => label.replace(/^Pro ?/, '').replace(/^Provperiod/, 'provperiod') || undefined;
@@ -75,6 +78,8 @@ const NativeProfile = () => {
   const [editing, setEditing] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [feedback, setFeedback] = useState(false);
+  const watch = useWatchPlaces();
+  const mine = useMyContributions(user?.id);
 
   useEffect(() => {
     if (!user) return;
@@ -134,18 +139,36 @@ const NativeProfile = () => {
     <Screen title="Profil">
       <Section>
         <div className="flex items-center gap-3.5 px-4 py-3">
-          <span className="flex h-[60px] w-[60px] shrink-0 items-center justify-center rounded-full bg-[#636366] text-[26px] font-semibold">
+          <span className="flex h-[60px] w-[60px] shrink-0 items-center justify-center rounded-full bg-[#ff453a] text-[26px] font-semibold text-white">
             {shown.charAt(0).toUpperCase()}
           </span>
           <span className="min-w-0">
             <span className="block truncate text-[20px] font-semibold">{shown || '\u00a0'}</span>
             <span className="block truncate text-[15px] text-[rgba(235,235,245,0.6)]">{user.email}</span>
+            {isPremium && (
+              <span className="mt-1.5 inline-flex items-center gap-1 rounded-md border border-[rgba(255,214,10,0.4)] bg-[rgba(255,214,10,0.12)] px-2 py-0.5 text-[12px] font-semibold text-[#ffd60a]">
+                <Star className="h-3 w-3 fill-current" aria-hidden />CrimeAlert Pro
+              </span>
+            )}
           </span>
         </div>
+        {/* What they have added, once there is something: reports, photos, comments */}
+        {mine && mine.reports + mine.comments > 0 && (
+          <div className="grid grid-cols-3 border-t border-[rgba(84,84,88,0.65)]">
+            {([['Rapporter', mine.reports], ['Foton', mine.photos], ['Kommentarer', mine.comments]] as const).map(([label, n], i) => (
+              <div key={label} className={`py-3 text-center ${i ? 'border-l border-[rgba(84,84,88,0.65)]' : ''}`}>
+                <span className="block text-[20px] font-semibold tabular-nums">{n}</span>
+                <span className="block text-[13px] text-[rgba(235,235,245,0.6)]">{label}</span>
+              </div>
+            ))}
+          </div>
+        )}
       </Section>
 
       <ProCard isPremium={isPremium} plan={isPremium ? proPlan(planLabel(true, subscription)) : undefined} canBuy={canSellPro()} />
 
+      {/* Home, work, school with their distances: the same as on Notiser, here at hand */}
+      <PlacesSection isPremium={isPremium} watch={watch} />
       {/* From app version 1.3 (NativeInvite) */}
       {hasAppDesign13() && (
         <Section>
