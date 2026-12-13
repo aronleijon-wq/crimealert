@@ -19,7 +19,10 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.97.0';
 import { listable, newsletterEnv, RESEND_API } from '../_shared/newsletter.ts';
 import { segmentEnv, syncSegments } from '../_shared/newsletterSegments.ts';
-import { FREE_PREMIUM_EMAILS, proUntilActive } from '../_shared/premium.ts';
+import Stripe from 'https://esm.sh/stripe@18.5.0';
+import {
+  FREE_PREMIUM_EMAILS, lookupProUntil, needsRenewalCheck, proUntilActive, rememberProStatus, type ProStatusRow,
+} from '../_shared/premium.ts';
 import { kommunSlug } from '../_shared/kommunSlug.ts';
 import { summarizeKommun, type SummaryEvent } from '../_shared/weeklySummary.ts';
 import {
@@ -264,6 +267,32 @@ function factsOf(data: NonNullable<Awaited<ReturnType<typeof monthData>>>, kommu
 
 interface Recipient { id: string; email: string; kommun: string | null; pro: boolean }
 
+/** At most this many ended Pro periods are checked with Stripe in a run; the rest wait an hour */
+const RENEWAL_CHECKS_PER_RUN = 25;
+
+/**
+ * pro_status with each Pro that ran out unchecked (needsRenewalCheck) asked of Stripe again, so a
+ * trial that turned paid, or a renewal, counts as Pro without the user opening the app
+ */
+async function renewalChecked(rows: ProStatusRow[], users: { id: string; email?: string | null }[], now: number): Promise<ProStatusRow[]> {
+  const due = rows.filter((r) => needsRenewalCheck(r, now)).slice(0, RENEWAL_CHECKS_PER_RUN);
+  const stripeKey = Deno.env.get('STRIPE_SECRET_KEY');
+  if (!due.length || !stripeKey) return rows;
+  const stripe = new Stripe(stripeKey, { apiVersion: '2025-08-27.basil' });
+  const emailOf = new Map(users.map((u) => [u.id, u.email]));
+  const fresh = new Map<string, string | null>();
+  for (const r of due) {
+    const email = emailOf.get(r.user_id);
+    if (!email) continue;
+    try {
+      fresh.set(r.user_id, await rememberProStatus(db, r.user_id, await lookupProUntil(stripe, email, now)));
+    } catch (e) {
+      console.warn('[lifecycle-emails] renewal check', e instanceof Error ? e.message : e);
+    }
+  }
+  return rows.map((r) => (fresh.has(r.user_id) ? { ...r, pro_until: fresh.get(r.user_id)! } : r));
+}
+
 /** Every account with a confirmed address, and whether it has Pro now (Stripe, Apple, an invite or the free list) */
 async function accountsWithPro(now: number): Promise<{ id: string; email: string; pro: boolean }[]> {
   const users: { id: string; email?: string | null; email_confirmed_at?: string | null }[] = [];
@@ -274,11 +303,12 @@ async function accountsWithPro(now: number): Promise<{ id: string; email: string
     if (data.users.length < 1000) break;
   }
   const at = new Date(now).toISOString();
-  const [pros, apple, invites] = await Promise.all([
-    readAll<{ user_id: string; pro_until: string | null }>((f, t) => db.from('pro_status').select('user_id, pro_until').order('user_id').range(f, t)),
+  const [stored, apple, invites] = await Promise.all([
+    readAll<ProStatusRow>((f, t) => db.from('pro_status').select('user_id, pro_until, checked_at').order('user_id').range(f, t)),
     readAll<{ user_id: string | null }>((f, t) => db.from('apple_subscriptions').select('user_id').gt('expires_at', at).order('original_transaction_id').range(f, t)),
     readAll<{ user_id: string }>((f, t) => db.from('invite_codes').select('user_id').gt('pro_until', at).order('user_id').range(f, t)),
   ]);
+  const pros = await renewalChecked(stored, users, now);
   const pro = new Set([
     ...pros.filter((p) => proUntilActive(p.pro_until, now)).map((p) => p.user_id),
     ...apple.map((a) => a.user_id).filter((id): id is string => !!id),
