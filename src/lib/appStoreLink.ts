@@ -1,6 +1,13 @@
 /** CrimeAlert's page in the Swedish App Store (app id 6826326029). */
 export const APP_STORE_ID = '6826326029';
 export const APP_STORE_URL = `https://apps.apple.com/se/app/crimealert-brottsplatskarta/id${APP_STORE_ID}`;
+/** Opens the App Store straight on "Skriv ett omdöme" for CrimeAlert */
+export const APP_STORE_REVIEW_URL = `https://apps.apple.com/se/app/id${APP_STORE_ID}?action=write-review`;
+
+/** An iPhone or iPad, in the app or in a browser (iPadOS says it is a Mac, but has touch) */
+export const isAppleMobile = () =>
+  typeof navigator !== 'undefined' &&
+  (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
 
 import { offerName } from '../../supabase/functions/_shared/planFacts';
 

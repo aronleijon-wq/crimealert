@@ -4,6 +4,9 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, Loader2 } from 'lucide-react';
 import { FEEDBACK_MAX, RATINGS, followUp, sendFeedback } from '@/lib/feedback';
+import { APP_STORE_REVIEW_URL, isAppleMobile } from '@/lib/appStoreLink';
+import { isNativeApp } from '@/lib/native';
+import { TRUSTPILOT_REVIEW_URL } from '@/lib/trustpilot';
 import { haptics } from './haptics';
 
 const MUTED = 'text-[rgba(235,235,245,0.6)]';
@@ -49,6 +52,8 @@ const FeedbackSheet = ({ initialRating = null, onClose, onSent }: Props) => {
   const [state, setState] = useState<'idle' | 'sending' | 'sent' | 'too_many' | 'error'>('idle');
   const [shown, setShown] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
+  // The App Store only where the app can be rated: the app itself, or an iPhone or iPad
+  const appleDevice = isNativeApp() || isAppleMobile();
 
   // Slides up once it is on the page
   useEffect(() => { const id = requestAnimationFrame(() => setShown(true)); return () => cancelAnimationFrame(id); }, []);
@@ -77,7 +82,23 @@ const FeedbackSheet = ({ initialRating = null, onClose, onSent }: Props) => {
             </span>
             <p className="mt-4 text-[20px] font-semibold">Tack!</p>
             <p className={`mt-1.5 max-w-[300px] text-[15px] leading-snug ${MUTED}`}>Vi läser allt som kommer in och gör CrimeAlert bättre utifrån det.</p>
-            <button type="button" onClick={onClose} className="mt-6 h-[50px] w-full rounded-[14px] bg-[#2c2c2e] text-[17px] font-semibold active:opacity-70">Klar</button>
+            {/* Everyone gets the same offer, whatever face they picked */}
+            <p className="mt-6 text-[15px] font-semibold">Vill du hjälpa fler att hitta CrimeAlert?</p>
+            <p className={`mt-1 text-[14px] ${MUTED}`}>Ett betyg tar en minut.</p>
+            {appleDevice && (
+              <a href={APP_STORE_REVIEW_URL} target="_blank" rel="noopener noreferrer" className="mt-4 flex h-[50px] w-full items-center justify-center rounded-[14px] bg-[#ff453a] text-[17px] font-semibold text-white active:scale-[0.98]">
+                Betygsätt i App Store
+              </a>
+            )}
+            <a
+              href={TRUSTPILOT_REVIEW_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`flex h-[50px] w-full items-center justify-center rounded-[14px] text-[17px] font-semibold active:scale-[0.98] ${appleDevice ? 'mt-2 bg-[#2c2c2e] text-white' : 'mt-4 bg-[#ff453a] text-white'}`}
+            >
+              Skriv ett omdöme på Trustpilot
+            </a>
+            <button type="button" onClick={onClose} className={`mt-1 h-11 w-full text-[16px] ${MUTED}`}>Klar</button>
           </div>
         ) : (
           <div className="px-5 pb-2 pt-5">

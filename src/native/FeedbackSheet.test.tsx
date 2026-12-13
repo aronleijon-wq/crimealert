@@ -31,4 +31,24 @@ describe('Tyck till', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Skicka' }));
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('redan skickat'));
   });
+
+  it('then offers Trustpilot to everyone, whatever face they picked', async () => {
+    rpc.mockResolvedValue({ data: 'ok', error: null });
+    render(<FeedbackSheet initialRating={2} onClose={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Skicka' }));
+    await waitFor(() => expect(screen.getByText('Tack!')).toBeInTheDocument());
+    expect(screen.getByRole('link', { name: 'Skriv ett omdöme på Trustpilot' })).toHaveAttribute('href', 'https://se.trustpilot.com/evaluate/crimealert.se');
+    // Not an iPhone here, so no App Store
+    expect(screen.queryByRole('link', { name: 'Betygsätt i App Store' })).toBeNull();
+  });
+
+  it('and the App Store on an iPhone', async () => {
+    const ua = vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)');
+    rpc.mockResolvedValue({ data: 'ok', error: null });
+    render(<FeedbackSheet initialRating={5} onClose={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Skicka' }));
+    await waitFor(() => expect(screen.getByText('Tack!')).toBeInTheDocument());
+    expect(screen.getByRole('link', { name: 'Betygsätt i App Store' })).toHaveAttribute('href', 'https://apps.apple.com/se/app/id6826326029?action=write-review');
+    ua.mockRestore();
+  });
 });
