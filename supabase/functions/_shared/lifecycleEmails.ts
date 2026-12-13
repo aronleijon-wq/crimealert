@@ -14,9 +14,11 @@ const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 
 export const SITE = 'https://crimealert.se';
-export const APP_STORE_URL = 'https://apps.apple.com/se/app/crimealert-brottsplatskarta/id6826326029';
+// Every link in the e-mails points at crimealert.se, the sending domain (mail filters distrust
+// mixed addresses). The site sends these on to the App Store (pages/AppLink).
+export const APP_STORE_URL = `${SITE}/app`;
 /** Opens the App Store straight on writing a review of the app */
-export const APP_REVIEW_URL = `${APP_STORE_URL}?action=write-review`;
+export const APP_REVIEW_URL = `${SITE}/app/betyg`;
 
 export interface Candidate {
   createdAt: number;

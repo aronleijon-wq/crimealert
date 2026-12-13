@@ -152,16 +152,26 @@ describe('the offer name', () => {
 });
 
 describe('the ask for a rating', () => {
-  it('ends the welcome to Pro and the day 3 e-mail with a link that opens the review in the App Store, not the day 7 offer', async () => {
+  it('ends the welcome to Pro and the day 3 e-mail with a link to the review in the App Store, through crimealert.se, not the day 7 offer', async () => {
     const { lifecycleEmail, APP_REVIEW_URL } = await import('../../supabase/functions/_shared/lifecycleEmails');
     const ctx = { now: Date.parse('2026-12-05T12:00:00Z'), week: null, unsubscribeUrl: 'https://x.test/u' };
-    expect(APP_REVIEW_URL).toMatch(/id6826326029\?action=write-review$/);
+    // The site sends it on to the App Store (pages/AppLink); the e-mail itself only links to the sending domain
+    expect(APP_REVIEW_URL).toBe('https://crimealert.se/app/betyg');
     for (const kind of ['pro_welcome', 'day3'] as const) {
       const mail = lifecycleEmail(kind, ctx);
       expect(mail.html).toContain(`href="${APP_REVIEW_URL}"`);
       expect(mail.text).toContain(`Ge ett betyg ⭐ (${APP_REVIEW_URL})`);
     }
-    expect(lifecycleEmail('day7', ctx).html).not.toContain('write-review');
+    expect(lifecycleEmail('day7', ctx).html).not.toContain(APP_REVIEW_URL);
+  });
+
+  it('links only to crimealert.se in every e-mail, so mail filters see one domain', async () => {
+    const { lifecycleEmail } = await import('../../supabase/functions/_shared/lifecycleEmails');
+    const ctx = { now: Date.parse('2026-12-05T12:00:00Z'), week: null, unsubscribeUrl: 'https://crimealert.se/avregistrera?optout=x' };
+    for (const kind of ['welcome', 'day3', 'day7', 'comeback', 'pro_welcome'] as const) {
+      const hrefs = [...lifecycleEmail(kind, ctx).html.matchAll(/href="([^"]+)"/g)].map((m) => m[1]).filter((h) => h.startsWith('http'));
+      for (const href of hrefs) expect(href, `${kind}: ${href}`).toMatch(/^https:\/\/crimealert\.se(\/|$)/);
+    }
   });
 });
 

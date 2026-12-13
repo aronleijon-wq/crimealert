@@ -33,6 +33,8 @@ const Cookies = lazyPage(() => import("./pages/Cookies"));
 const Sekretesspolicy = lazyPage(() => import("./pages/Sekretesspolicy"));
 const Villkor = lazyPage(() => import("./pages/Villkor"));
 const Avregistrerad = lazyPage(() => import("./pages/Avregistrerad"));
+const Avregistrera = lazyPage(() => import("./pages/Avregistrera"));
+const AppLink = lazyPage(() => import("./pages/AppLink"));
 const ResetPassword = lazyPage(() => import("./pages/ResetPassword"));
 const Admin = lazyPage(() => import("./pages/Admin"));
 const DebugPush = lazyPage(() => import("./pages/DebugPush"));
@@ -145,6 +147,10 @@ const App = () => (
           <Route path="/privacy" element={<Sekretesspolicy />} />
           <Route path="/villkor" element={<Villkor />} />
           <Route path="/avregistrerad" element={<Avregistrerad />} />
+          {/* The e-mails' links: unsubscribing, and the App Store through crimealert.se */}
+          <Route path="/avregistrera" element={<Avregistrera />} />
+          <Route path="/app" element={<AppLink />} />
+          <Route path="/app/betyg" element={<AppLink />} />
           <Route path="/reset-password" element={<ResetPassword />} />
           <Route path="/admin" element={<Admin />} />
           <Route path="/debug-push" element={<DebugPush />} />
