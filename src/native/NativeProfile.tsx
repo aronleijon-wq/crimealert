@@ -11,6 +11,7 @@ import { useSEO } from '@/hooks/useSEO';
 import { canSellPro, hasAppDesign13 } from '@/lib/native';
 import { supabase } from '@/integrations/supabase/client';
 import { BLOCKED_WORDS_MESSAGE, hasBlockedWords, isBlockedWordsError } from '@/lib/moderation';
+import { APP_STORE_REVIEW_URL } from '@/lib/appStoreLink';
 import { TRUSTPILOT_REVIEW_URL } from '@/lib/trustpilot';
 import { Row, Screen, Section } from './ui';
 import FeedbackSheet from './FeedbackSheet';
@@ -97,7 +98,8 @@ const NativeProfile = () => {
       <Section header="Hjälp">
         <Row icon={MessageSquareHeart} label="Tyck till" detail="Vad ska vi göra bättre?" onClick={() => setFeedback(true)} />
         <Row icon={Mail} label="Kontakta oss" href={`mailto:${CONTACT_EMAIL}?subject=CrimeAlert`} />
-        <Row icon={Star} label="Betygsätt CrimeAlert" href={TRUSTPILOT_REVIEW_URL} />
+        <Row icon={Star} label="Betygsätt i App Store" detail="Hjälper fler att hitta appen" href={APP_STORE_REVIEW_URL} />
+        <Row icon={Star} label="Omdöme på Trustpilot" href={TRUSTPILOT_REVIEW_URL} />
       </Section>
       <Section header="Om CrimeAlert">
         <Row icon={Info} label="Om oss" to="/om-oss" />

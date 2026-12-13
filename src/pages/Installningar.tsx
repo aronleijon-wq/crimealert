@@ -18,6 +18,7 @@ import { CONTACT_EMAIL } from '@/components/landing/faqItems';
 import { useAuth } from '@/hooks/useAuth';
 import { useIsPremium } from '@/hooks/useIsPremium';
 import { useSEO } from '@/hooks/useSEO';
+import { APP_STORE_REVIEW_URL, isAppleMobile } from '@/lib/appStoreLink';
 import { TRUSTPILOT_REVIEW_URL } from '@/lib/trustpilot';
 import { useTheme } from '@/hooks/useTheme';
 import { useToast } from '@/hooks/use-toast';
@@ -313,6 +314,9 @@ const Installningar = () => {
             </button>
             <LinkRow icon={HelpCircle} label="Vanliga frågor" to="/#vanliga-fragor" />
             <LinkRow icon={Mail} label="Kontakta oss" hint={CONTACT_EMAIL} to={`mailto:${CONTACT_EMAIL}?subject=CrimeAlert`} />
+            {isAppleMobile() && (
+              <LinkRow icon={Star} label="Betygsätt appen i App Store" hint="Hjälper fler att hitta CrimeAlert." to={APP_STORE_REVIEW_URL} newTab />
+            )}
             <LinkRow
               icon={Star}
               label="Betygsätt oss på Trustpilot"
