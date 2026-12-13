@@ -4,8 +4,9 @@
 import { incidentTypeConfig, type IncidentType } from '@/data/mockIncidents';
 import { kommunMatcher } from '../../supabase/functions/_shared/notifications';
 
-/** The archive keeps every event from September 2026, so the reports start there. */
-export const REPORT_START = '2026-09';
+/** The archive keeps every event from September 2026, so the reports start there (kept in sitemapMonths, which the build reads too). */
+export { REPORT_START } from './sitemapMonths';
+import { REPORT_START } from './sitemapMonths';
 
 export interface MonthRow {
   area: string | null;
