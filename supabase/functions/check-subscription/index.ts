@@ -1,7 +1,7 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import Stripe from "https://esm.sh/stripe@18.5.0";
 import { createClient, type AuthError, type User } from "npm:@supabase/supabase-js@2.97.0";
-import { appleProUntil, hadPro, hasTrial, isBlackWeek, isFreePremiumEmail, proUntilActive, proUntilFor, rememberProStatus } from "../_shared/premium.ts";
+import { appleProUntil, hadPro, hasTrial, isBlackWeek, isFreePremiumEmail, periodEndSec, proUntilActive, proUntilFor, rememberProStatus, type SubscriptionLike } from "../_shared/premium.ts";
 import { syncNewsletterContact } from "../_shared/newsletter.ts";
 
 const corsHeaders = {
@@ -9,10 +9,6 @@ const corsHeaders = {
   "Access-Control-Allow-Headers":
     "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
-
-// current_period_end is not on the typed Subscription for this API version
-// (it lives on subscription items), so read it defensively.
-type SubscriptionWithLegacyPeriodEnd = Stripe.Subscription & { current_period_end?: number | null };
 
 /**
  * Pro with no Stripe subscription: bought in the iPhone app (apple_subscriptions), or earned by
@@ -127,11 +123,8 @@ serve(async (req) => {
     const priorityOrder: Stripe.Subscription.Status[] = ['active', 'trialing', 'past_due', 'canceled'];
     const nowSec = Math.floor(Date.now() / 1000);
 
-    const getSubPeriodEndSec = (sub: Stripe.Subscription): number | null => {
-      const rawPeriodEnd = (sub as SubscriptionWithLegacyPeriodEnd).current_period_end ?? sub.cancel_at ?? sub.trial_end;
-      const periodEndSec = Number(rawPeriodEnd);
-      return Number.isFinite(periodEndSec) && periodEndSec > 0 ? periodEndSec : null;
-    };
+    // The period end is on the subscription's items in this API version (premium.periodEndSec)
+    const getSubPeriodEndSec = (sub: Stripe.Subscription): number | null => periodEndSec(sub as unknown as SubscriptionLike);
 
     const isSubscriptionValidNow = (sub: Stripe.Subscription): boolean => {
       const periodEndSec = getSubPeriodEndSec(sub);

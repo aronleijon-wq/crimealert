@@ -162,3 +162,45 @@ describe('Pro through Apple', () => {
     expect(gone.state.proStatus?.checked_at).toBe(new Date(0).toISOString());
   });
 });
+
+describe('a Pro period that ran out unchecked', async () => {
+  const { needsRenewalCheck } = await import('../../supabase/functions/_shared/premium');
+  const H = 60 * 60 * 1000;
+  const end = Date.parse('2026-12-14T22:54:26Z');
+  const row = (pro_until: string | null, checked_at: string) => ({ user_id: 'u', pro_until, checked_at });
+  const before = '2026-12-10T10:00:00Z';
+
+  it('is asked of Stripe again a couple of hours after it ended', () => {
+    expect(needsRenewalCheck(row('2026-12-14T22:54:26Z', before), end + 3 * H)).toBe(true);
+    expect(needsRenewalCheck(row('2026-12-14T22:54:26Z', before), end + H)).toBe(false);
+    expect(needsRenewalCheck(row('2026-12-14T22:54:26Z', before), end - H)).toBe(false);
+  });
+
+  it('only once: a check after the end settles it', () => {
+    expect(needsRenewalCheck(row('2026-12-14T22:54:26Z', '2026-12-15T02:00:00Z'), end + 5 * H)).toBe(false);
+  });
+
+  it('not for the free list, nobody without Pro, or a Pro that ended long ago', () => {
+    expect(needsRenewalCheck(row('infinity', before), end)).toBe(false);
+    expect(needsRenewalCheck(row(null, before), end)).toBe(false);
+    expect(needsRenewalCheck(row('2026-10-01T00:00:00Z', '2026-09-01T00:00:00Z'), end)).toBe(false);
+  });
+});
+
+describe('the end of a Stripe period', async () => {
+  const { periodEndSec, proUntilFor } = await import('../../supabase/functions/_shared/premium');
+  const yearEnd = Date.parse('2027-03-08T10:00:00Z') / 1000;
+
+  it('is read from the items, where Stripe keeps it now', () => {
+    const sub = { status: 'active', items: { data: [{ price: { product: 'prod_U0duDYNoEp8JXS' }, current_period_end: yearEnd }] } };
+    expect(periodEndSec(sub)).toBe(yearEnd);
+    // A yearly subscriber has Pro until the renewal, not a day from the check
+    expect(proUntilFor(sub, Date.parse('2026-12-13T22:00:00Z'))).toBe('2027-03-08T10:00:00.000Z');
+  });
+
+  it('still comes from the subscription in older answers', () => {
+    expect(periodEndSec({ status: 'active', current_period_end: 100, items: { data: [{ current_period_end: 200 }] } })).toBe(100);
+    expect(periodEndSec({ status: 'trialing', trial_end: 300 })).toBe(300);
+    expect(periodEndSec({ status: 'active' })).toBeNull();
+  });
+});

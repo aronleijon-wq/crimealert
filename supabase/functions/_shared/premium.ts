@@ -26,15 +26,20 @@ export interface SubscriptionLike {
   current_period_end?: number | null;
   cancel_at?: number | null;
   trial_end?: number | null;
-  items?: { data?: { price?: { product?: string | { id: string } | null } | null }[] } | null;
+  items?: { data?: { price?: { product?: string | { id: string } | null } | null; current_period_end?: number | null }[] } | null;
 }
 
 // Canceled subscriptions keep Pro until the period they paid for ends
 const ELIGIBLE = ['active', 'trialing', 'past_due', 'canceled'];
 
-/** When the subscription's current period (or trial) ends, in seconds. */
+/**
+ * When the subscription's current period (or trial) ends, in seconds. Since Stripe's API version
+ * 2025-03-31 the period end is on each item, not on the subscription; older answers have it there.
+ */
 export function periodEndSec(sub: SubscriptionLike): number | null {
-  const end = Number(sub.current_period_end ?? sub.cancel_at ?? sub.trial_end);
+  const itemEnds = (sub.items?.data ?? []).map((i) => Number(i?.current_period_end)).filter((n) => Number.isFinite(n) && n > 0);
+  const itemEnd = itemEnds.length ? Math.max(...itemEnds) : null;
+  const end = Number(sub.current_period_end ?? itemEnd ?? sub.cancel_at ?? sub.trial_end);
   return Number.isFinite(end) && end > 0 ? end : null;
 }
 
@@ -185,6 +190,23 @@ export async function readProStatus(db: ServiceClient, userIds: string[]): Promi
 
 /** Whether a remembered answer is recent enough to use without asking Stripe. */
 export const isFresh = (row: ProStatusRow, nowMs: number) => nowMs - Date.parse(row.checked_at) < PRO_STATUS_TTL_MS;
+
+/** How far back a Pro that ran out is still worth asking Stripe about (a renewal, or a trial that turned paid) */
+export const RENEWAL_LOOKBACK_MS = 40 * 24 * 60 * 60 * 1000;
+/** Stripe charges at the period's end and may take a while; ask a little after */
+export const RENEWAL_WAIT_MS = 2 * 60 * 60 * 1000;
+
+/**
+ * Whether a remembered Pro has run out without anyone asking Stripe since. pro_until is the
+ * period's end, so a subscription that renewed, or a trial that turned paid, looks ended until
+ * the user opens the app. Jobs that read pro_status for everyone (lifecycle-emails) ask Stripe
+ * again for these, once: after the check, checked_at is past pro_until.
+ */
+export const needsRenewalCheck = (row: ProStatusRow, nowMs: number) => {
+  if (!row.pro_until || row.pro_until === 'infinity') return false;
+  const until = Date.parse(row.pro_until);
+  return nowMs - until >= RENEWAL_WAIT_MS && nowMs - until < RENEWAL_LOOKBACK_MS && Date.parse(row.checked_at) <= until;
+};
 
 // The free trial (planFacts): none outside offers, a month during Black Week
 import { BLACK_WEEK_ENDS, BLACK_WEEK_TRIAL_DAYS, hasTrial, isBlackWeek, NORMAL_TRIAL_DAYS, trialDays } from './planFacts.ts';
