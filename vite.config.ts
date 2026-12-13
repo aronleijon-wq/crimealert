@@ -1,6 +1,8 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import path from "path";
+import fs from "fs";
+import { pathToFileURL } from "url";
 import { componentTagger } from "lovable-tagger";
 import { VitePWA } from "vite-plugin-pwa";
 
@@ -16,6 +18,60 @@ const versionFile = () => ({
     this.emitFile({ type: "asset", fileName: "version.json", source: JSON.stringify({ build: BUILD_ID }) });
   },
 });
+
+/**
+ * Finished HTML for the start page, the guides and the kommun pages (src/prerender/pages.ts), so
+ * search engines and Google's ad review read their text without running the app. A small second
+ * build bundles that file for Node; each page is written to dist/<path>/index.html.
+ */
+const prerenderPages = () => {
+  let outDir = "dist";
+  let root = process.cwd();
+  return {
+    name: "prerender-pages",
+    apply: "build" as const,
+    configResolved(config: { root: string; build: { outDir: string } }) {
+      root = config.root;
+      outDir = path.resolve(config.root, config.build.outDir);
+    },
+    async closeBundle() {
+      const { build } = await import("vite");
+      // Inside the project, so Node finds the packages the bundle leaves out
+      const tmp = path.resolve(root, "node_modules/.cache/prerender-pages");
+      await build({
+        configFile: false,
+        root,
+        logLevel: "warn",
+        resolve: {
+          alias: [
+            { find: "@/integrations/supabase/client", replacement: path.resolve(__dirname, "./src/prerender/supabaseStub.ts") },
+            { find: "@", replacement: path.resolve(__dirname, "./src") },
+          ],
+        },
+        define: { __BUILD_ID__: JSON.stringify(BUILD_ID) },
+        build: {
+          ssr: path.resolve(__dirname, "./src/prerender/pages.ts"),
+          outDir: tmp,
+          emptyOutDir: true,
+          rollupOptions: { output: { entryFileNames: "pages.mjs", format: "es" } },
+        },
+      });
+      const mod = await import(`${pathToFileURL(path.join(tmp, "pages.mjs")).href}?${BUILD_ID}`);
+      const template = fs.readFileSync(path.join(outDir, "index.html"), "utf8");
+      for (const page of mod.staticPages()) {
+        const html = mod.renderPage(template, page);
+        // Hosts find a page either as /guider/x.html or as /guider/x/index.html; both are written
+        const files = page.path === "/" ? ["index.html"] : [`${page.path.slice(1)}.html`, `${page.path.slice(1)}/index.html`];
+        for (const name of files) {
+          const file = path.join(outDir, name);
+          fs.mkdirSync(path.dirname(file), { recursive: true });
+          fs.writeFileSync(file, html);
+        }
+      }
+      fs.rmSync(tmp, { recursive: true, force: true });
+    },
+  };
+};
 
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => ({
@@ -33,6 +89,7 @@ export default defineConfig(({ mode }) => ({
     react(),
     mode === "development" && componentTagger(),
     versionFile(),
+    prerenderPages(),
     VitePWA({
       // A new version takes over as soon as it is installed and the old version's files are
       // removed. Open pages reload when it is safe (src/lib/appVersion.ts).
