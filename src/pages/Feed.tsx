@@ -5,6 +5,7 @@ import { Activity, Clock, Construction, Layers, MapPin, Megaphone, Newspaper, Ra
 import Header from '@/components/Header';
 import FeedCard from '@/components/feed/FeedCard';
 import { useAuth } from '@/hooks/useAuth';
+import { useEventPhotoCounts, withSpotPhoto } from '@/hooks/useEventReports';
 import { useCommunityReports } from '@/hooks/useCommunityReports';
 import { useEngagementCounts } from '@/hooks/useEngagementCounts';
 import { useExternalEvents } from '@/hooks/useExternalEvents';
@@ -80,6 +81,7 @@ const Feed = () => {
   const sections = useMemo(() => groupByDay(visible), [visible]);
   const visibleIds = useMemo(() => visible.map((i) => i.id), [visible]);
   const { engagement, toggleReaction, setCommentCount } = useEngagementCounts(visibleIds);
+  const photoCounts = useEventPhotoCounts(visibleIds, Boolean(user));
   const hasMore = visibleCount < filtered.length;
 
   const counts = useMemo(
@@ -226,10 +228,11 @@ const Feed = () => {
                   {section.items.map((item) => (
                     <Fragment key={item.id}>
                       <FeedCard
-                        item={item}
+                        item={withSpotPhoto(item, photoCounts[item.id])}
                         engagement={engagement[item.id]}
                         onToggleReaction={toggleReaction}
                         onCommentCount={setCommentCount}
+                        photoCount={photoCounts[item.id]?.count}
                       />
                       {item.id === nudgeAfterId && nudge && !(nudge === 'invite' && isPremium) && (
                         <FeedNudge variant="web" nudge={nudge} onDone={() => setNudge(null)} />

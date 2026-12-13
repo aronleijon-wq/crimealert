@@ -30,6 +30,8 @@ export interface FeedItem {
   pinned: boolean;
   lat: number | null;
   lng: number | null;
+  /** lat/lng is the real spot, not just the stadsdel or kommun (lib/nearMe gives only rough distances then) */
+  precise?: boolean;
   /** Link to the event on the map, for events the map can focus */
   mapLink: string | null;
   related: ExternalEvent[];
@@ -148,6 +150,7 @@ function incidentToItem(incident: Incident, isPremium: boolean, alsoReported: In
     pinned: false,
     lat: incident.lat,
     lng: incident.lng,
+    precise: kind === 'community' || !incident.approximate,
     mapLink: kind === 'police' ? `/karta?incident=${encodeURIComponent(incident.id)}` : null,
     related: [],
     alsoReported,

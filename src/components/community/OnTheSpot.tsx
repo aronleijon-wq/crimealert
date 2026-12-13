@@ -1,13 +1,17 @@
 import { Link } from 'react-router-dom';
 import { ChevronRight, Megaphone } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
-import { useCommunityReports } from '@/hooks/useCommunityReports';
+import { useEventReports } from '@/hooks/useEventReports';
 import { parseIncidentTime } from '@/lib/incidentTime';
 import { reportFromEventUrl } from '@/lib/communityReports';
 import { formatTimeAgo } from '@/lib/timeAgo';
 
 /** How long after an event someone can still be on the spot */
 const ON_THE_SPOT_MS = 12 * 60 * 60 * 1000;
+export const isOnTheSpotTime = (time: string, now = Date.now()) => {
+  const at = parseIncidentTime(time)?.getTime();
+  return at !== undefined && now - at < ON_THE_SPOT_MS;
+};
 
 interface Props {
   event: { id: string; title: string; area: string; lat: number; lng: number; time: string };
@@ -16,14 +20,13 @@ interface Props {
 
 /**
  * "Från platsen" on a police event's page: what people there have reported about it
- * (medborgarrapporter carrying its id), and, while it is recent, "Är du på plats?" to add one.
+ * (medborgarrapporter carrying its id, from hooks/useEventReports), and, while it is recent, "Är du på plats?" to add one.
  */
 const OnTheSpot = ({ event, now = Date.now() }: Props) => {
   const { user } = useAuth();
-  const { reports } = useCommunityReports(Boolean(user));
-  const here = reports.filter((r) => r.eventId === event.id);
-  const at = parseIncidentTime(event.time)?.getTime();
-  const recent = at !== undefined && now - at < ON_THE_SPOT_MS;
+  // All reports about this event, however old (one request, shared with its photo gallery)
+  const here = useEventReports(event.id, Boolean(user));
+  const recent = isOnTheSpotTime(event.time, now);
   if (!recent && here.length === 0) return null;
 
   return (
@@ -40,7 +43,7 @@ const OnTheSpot = ({ event, now = Date.now() }: Props) => {
                 <span className="ca-meta shrink-0 !text-[10px]">{formatTimeAgo(r.time)}</span>
               </p>
               {r.description && <p className="mt-1 text-sm leading-relaxed text-[hsl(var(--ca-text-2))]">{r.description}</p>}
-              {r.image_url && <img src={r.image_url} alt="Bild från platsen" loading="lazy" className="mt-2 max-h-56 rounded-lg object-cover" />}
+              {r.image_url && <img src={r.image_url} alt="Bild från platsen" loading="lazy" className="mt-2 h-20 w-28 rounded-lg object-cover" />}
             </li>
           ))}
         </ul>
