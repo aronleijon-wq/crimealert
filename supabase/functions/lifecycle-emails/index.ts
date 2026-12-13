@@ -68,14 +68,17 @@ async function optOut(token: string | null): Promise<boolean> {
 // send.crimealert.se are registered with Apple (Sign in with Apple for Email Communication)
 const fromAddress = () => Deno.env.get('LIFECYCLE_FROM') || 'CrimeAlert <hej@crimealert.se>';
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const unsubscribeFor = async (userId: string) => `${FN_URL}?optout=${encodeURIComponent(await optOutToken(userId, SECRET))}`;
+/** "Avregistrera dig" in the e-mail: a page on the site (pages/Avregistrera) that hands the token on to this function */
+const unsubscribeFor = async (userId: string) => `${SITE_URL}/avregistrera?optout=${encodeURIComponent(await optOutToken(userId, SECRET))}`;
+/** Mail apps' one-click unsubscribe posts straight here: the same token, at this function */
+const oneClickFor = (unsubscribeUrl: string) => unsubscribeUrl.replace(`${SITE_URL}/avregistrera`, FN_URL);
 
 type Mail = { subject: string; html: string; text: string };
 type Kind = LifecycleKind | 'monthly';
 
 const mailBody = (to: string, kind: Kind, mail: Mail, unsubscribeUrl: string) => ({
   from: fromAddress(), to: [to], reply_to: 'kontakt@crimealert.se', subject: mail.subject, html: mail.html, text: mail.text,
-  headers: { 'List-Unsubscribe': `<${unsubscribeUrl}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
+  headers: { 'List-Unsubscribe': `<${oneClickFor(unsubscribeUrl)}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
   tags: [{ name: 'lifecycle', value: kind }],
 });
 
@@ -492,7 +495,7 @@ async function runLifecycle(resendKey: string, now: number) {
     if (claimError) throw new Error(claimError.message);
     if (!claimed?.length) continue;
 
-    const unsubscribeUrl = `${FN_URL}?optout=${encodeURIComponent(await optOutToken(d.id, SECRET))}`;
+    const unsubscribeUrl = await unsubscribeFor(d.id);
     const mail = lifecycleEmail(d.kind, { now, week: weekOf(kommunOf.get(d.id)), unsubscribeUrl, pro: pro.has(d.id) });
     if (await sendMail(resendKey, d.email, d.kind, mail, unsubscribeUrl)) {
       sent++;
