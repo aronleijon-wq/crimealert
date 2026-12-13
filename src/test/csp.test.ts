@@ -2,7 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-// The CSP lives in a meta tag in index.html. AdSense is gone; Google Ads (off for now, lib/googleAds) keeps the
+// The CSP lives in a meta tag in index.html. AdSense only verifies the site (a meta tag and public/ads.txt) and loads
+// nothing; Google Ads (off for now, lib/googleAds) keeps the
 // hosts its tag and conversions use, so turning it on needs no change here.
 const html = readFileSync(resolve(__dirname, '../../index.html'), 'utf8');
 const policy = html.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)?.[1] ?? '';
@@ -27,14 +28,19 @@ describe('Content-Security-Policy', () => {
     }
   });
 
-  it('no longer allows AdSense or its cookie box', () => {
+  it('verifies the AdSense account but loads nothing from AdSense or its cookie box', () => {
     for (const url of [
       'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js',
       'https://fundingchoicesmessages.google.com/i/pub-3945855440160391',
       'https://ep2.adtrafficquality.google/sodar/sodar2.js',
     ]) expect(allows('script-src', url), url).toBe(false);
     expect(allows('frame-src', 'https://fundingchoicesmessages.google.com/f/x')).toBe(false);
-    expect(html).not.toContain('google-adsense-account');
+    expect(html).not.toContain('adsbygoogle');
+    const account = html.match(/name="google-adsense-account" content="ca-(pub-\d+)"/)?.[1];
+    expect(account).toBeTruthy();
+    // ads.txt names the same account, as AdSense's check wants it
+    const adsTxt = readFileSync(resolve(__dirname, '../../public/ads.txt'), 'utf8').trim();
+    expect(adsTxt).toBe(`google.com, ${account}, DIRECT, f08c47fec0942fa0`);
   });
 
   it('still keeps everything else locked down', () => {
