@@ -8,7 +8,7 @@ Ett förslag. Priserna är startpriser att testa, inte fasta. När de ska stå p
 |---|---|---|---|---|
 | 1 | Små och mellanstora kommuner | Sedan juli 2023 måste varje kommun ha en lägesbild över brottsligheten. Många saknar en analytiker. Beloppen ryms i en direktupphandling. | Trygghetssamordnare, brottsförebyggande samordnare | 30 000–90 000 kr |
 | 2 | Bostadsbolag (allmännyttan) och BID-föreningar | De arbetar med trygghet i sina områden och redovisar det för styrelsen. | Trygghetschef, områdeschef | 20 000–60 000 kr |
-| 3 | Lokala och regionala säkerhetsbolag | Använder rapporten för att planera bevakning och för att sälja till sina egna kunder. Snabba beslut. | VD, säljchef | 20 000–50 000 kr |
+| 3 | Lokala och regionala säkerhetsbolag | Använder rapporten för att planera bevakning och för att sälja till sina egna kunder. Snabba beslut. Egen rapport och eget pris: [sakerhet.md](sakerhet.md). | VD, säljchef | 24 000–60 000 kr |
 | 4 | Butikskedjor | Störst budget men långa beslut på huvudkontoret. Börja med enskilda handlare eller en region. | Säkerhetschef, regionchef | 50 000–200 000 kr |
 
 Börja med kommunerna och bostadsbolagen i Skåne. Malmö-rapporten blir exemplet ni visar.
