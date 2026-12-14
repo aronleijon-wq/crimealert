@@ -1,16 +1,12 @@
-// Before a citizen report is shown (submit-community-report): a limit per person, new accounts
-// waiting for an admin, quick checks for things that point out a person, and a short AI check of
-// the words. A report that does not pass is kept as "pending": hidden from everyone but its author
-// and admins until an admin approves it in the admin page's queue (PendingReports).
+// Before a citizen report is shown (submit-community-report): a limit per person, quick checks for
+// things that point out a person, and an AI check of the words. Nobody approves reports by hand:
+// what passes is shown at once, what does not is turned away with the reason, so the person can
+// write it again. When the AI cannot answer, the report is not saved and the person tries again.
 
 /** Reports a person may send per hour; per day is REPORTS_PER_DAY in reportCategories */
 export const REPORTS_PER_HOUR = 3;
-/** Accounts younger than this always wait for an admin */
-export const NEW_ACCOUNT_MS = 24 * 60 * 60 * 1000;
-/** The model that reads each report: the quick, cheap one */
-export const REVIEW_MODEL = 'claude-haiku-5-5';
-
-export type ReviewStatus = 'open' | 'pending';
+/** The model that reads each report: the most careful one, as it alone decides what is shown */
+export const REVIEW_MODEL = 'claude-opus-5-5';
 
 /** The words for the person when a limit is reached, else null */
 export function rateLimitMessage(lastHour: number, lastDay: number, perDay: number): string | null {
@@ -18,9 +14,6 @@ export function rateLimitMessage(lastHour: number, lastDay: number, perDay: numb
   if (lastHour >= REPORTS_PER_HOUR) return `Du har skickat ${REPORTS_PER_HOUR} rapporter den senaste timmen. Försök igen om en stund.`;
   return null;
 }
-
-export const isNewAccount = (createdAt: string | null | undefined, now: number) =>
-  !createdAt || !Number.isFinite(Date.parse(createdAt)) || now - Date.parse(createdAt) < NEW_ACCOUNT_MS;
 
 /** What in the text points straight at a person or leads away from the report, found without AI */
 export function quickFlags(text: string): string[] {
@@ -32,18 +25,25 @@ export function quickFlags(text: string): string[] {
   return flags;
 }
 
-export const REVIEW_SYSTEM = `Du granskar medborgarrapporter i appen CrimeAlert innan de visas för alla. En rapport är det någon själv ser just nu: brott, brand, olycka, polisinsats, misstänkt beteende, störning, trafik eller liknande.
+export const REVIEW_SYSTEM = `Du granskar medborgarrapporter i appen CrimeAlert. Ingen människa läser dem efter dig: det du godkänner visas direkt på kartan för alla i närheten. En rapport ska vara något någon själv ser just nu och som grannar har nytta av att veta: brott, brand, olycka, polisinsats, misstänkt beteende, störning, trafik eller liknande.
 
-Godkänn rapporten om den beskriver något som händer, även om den är kort, saknar text eller har stavfel. Gatunamn, platser, butiker och allmänna beskrivningar som "en man i svart jacka" är tillåtna.
+Godkänn rapporten om den på allvar beskriver en sådan händelse, även om den är kort, saknar text eller har stavfel. Gatunamn, platser, butiker och allmänna beskrivningar som "en man i svart jacka" är tillåtna. En rapport med bara en kategori och en plats är tillåten.
 
 Stoppa rapporten om den:
-- namnger eller pekar ut en privatperson (för- eller efternamn, smeknamn, var någon bor, registreringsnummer, sociala medier)
+- namnger eller pekar ut en privatperson: för- eller efternamn, smeknamn, "hos X", "X:s hus", var någon bor, registreringsnummer eller konton i sociala medier
 - anklagar en namngiven person eller grupp för brott
 - innehåller hot, hat, trakasserier eller kränkningar
-- är skämt, trams, reklam, spam eller nonsens
-- inte handlar om en händelse, till exempel en personlig konflikt eller en åsikt
+- är skämt, trams, ironi, slang om fest eller fylla, reklam, spam eller nonsens
+- inte handlar om en händelse som grannar behöver veta om, till exempel en fest, en personlig konflikt, en åsikt eller en hälsning
+- har en bild där en person går att känna igen (ansikte i närbild), med nakenhet eller grovt våld, eller en bild som inte visar händelsen (selfie, meme, skärmdump)
 
-Svara bara med JSON på en rad, utan annan text: {"ok":true} eller {"ok":false,"reason":"<kort förklaring på svenska, högst 12 ord>"}.`;
+Människor långt bort, i en folkmassa eller bakifrån är tillåtna på bilden. Bilar, blåljus, rök och platser är tillåtna.
+
+Exempel som ska stoppas: "Sjukt pregame", "Fest hos Kalle", "Svensson casa", "lol", "Min granne är dum". Exempel som ska godkännas: "Rök från soprum", "Två bilar krockade vid rondellen", "Många polisbilar vid Centrum", "Brand".
+
+Är du osäker på om rapporten är allvarligt menad, stoppa den.
+
+Svara bara med JSON på en rad, utan annan text: {"ok":true} eller {"ok":false,"reason":"<kort förklaring till den som skrev, på svenska, högst 12 ord>"}.`;
 
 /** The report as the reviewer reads it */
 export const reviewInput = (r: { category: string; title: string; description: string; area: string | null }) =>
@@ -67,14 +67,28 @@ export function parseVerdict(text: string): Verdict | null {
   }
 }
 
+export type Decision =
+  | { status: 'open' }
+  | { status: 'rejected'; message: string }
+  | { status: 'retry'; message: string };
+
 /**
- * Shown at once, or waiting for an admin, and why. A new account always waits; so does anything
- * the quick checks or the AI stop. When the AI could not answer, an established account is
- * trusted, as before this check existed.
+ * Shown at once, or turned away with what to change. What the quick checks find is turned away
+ * without asking the AI; so is what the AI stops. When the AI gave no answer, nothing is saved and
+ * the person tries again, so no report is shown unread. An admin's own report is shown at once.
  */
-export function decideStatus(input: { newAccount: boolean; flags: string[]; verdict: Verdict | null }): { status: ReviewStatus; reason: string | null } {
-  if (input.flags.length) return { status: 'pending', reason: `Innehåller ${input.flags.join(', ')}` };
-  if (input.verdict && !input.verdict.ok) return { status: 'pending', reason: input.verdict.reason || 'Stoppad av AI-granskningen' };
-  if (input.newAccount) return { status: 'pending', reason: 'Nytt konto (yngre än ett dygn)' };
-  return { status: 'open', reason: null };
+export function decideReport(input: { admin?: boolean; flags: string[]; verdict: Verdict | null }): Decision {
+  if (input.admin) return { status: 'open' };
+  if (input.flags.length) {
+    return { status: 'rejected', message: `Rapporten kan inte visas eftersom den innehåller ${joinSwedish(input.flags)}. Ta bort det och skicka igen.` };
+  }
+  if (!input.verdict) return { status: 'retry', message: 'Vi kunde inte granska rapporten just nu. Försök igen om en stund.' };
+  if (!input.verdict.ok) {
+    const why = input.verdict.reason.trim().replace(/\.$/, '');
+    return { status: 'rejected', message: `Rapporten kan inte visas${why ? `: ${why}` : ''}. Skriv bara vad som händer, utan namn.` };
+  }
+  return { status: 'open' };
 }
+
+const joinSwedish = (items: string[]) =>
+  items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} och ${items[items.length - 1]}`;
