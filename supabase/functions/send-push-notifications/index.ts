@@ -596,23 +596,19 @@ async function sendKommunChat(
   return reached.size;
 }
 
-// A report's notifications are sent once: by its author shortly after it was made, or by an admin
-// who approves it (PendingReports) while it is still news
+// A report's notifications are sent once, shortly after it was made, and only by its author
 const reportsSent = new Set<string>();
-/** How old an approved report may be and still be told to those nearby */
-const APPROVED_REPORT_WINDOW_MS = 3 * 60 * 60 * 1000;
 
 /** A new report from someone on the spot, to those who watch the place and want reports */
-async function sendReportNotifications(supabase: ServiceClient & AdminClient, requesterId: string, isAdmin: boolean, reportId: unknown, vapidPublicKey: string, vapidPrivateKey: string) {
+async function sendReportNotifications(supabase: ServiceClient & AdminClient, authorId: string, reportId: unknown, vapidPublicKey: string, vapidPrivateKey: string) {
   if (typeof reportId !== 'string' || !/^[0-9a-f-]{36}$/i.test(reportId)) return { sent: 0, reason: 'bad_request' };
   if (reportsSent.has(reportId)) return { sent: 0, reason: 'already_sent' };
   const { data: report } = await supabase
     .from('community_reports').select('id, user_id, category, area, lat, lng, event_id, created_at, status').eq('id', reportId).maybeSingle();
-  if (!report || (report.user_id !== requesterId && !isAdmin)) return { sent: 0, reason: 'not_found' };
-  const authorId: string = report.user_id;
+  if (!report || report.user_id !== authorId) return { sent: 0, reason: 'not_found' };
   // A report waiting for an admin (_shared/reportReview) is not shown, so nobody is told of it
   if (report.status === 'pending') return { sent: 0, reason: 'pending' };
-  if (Date.now() - Date.parse(report.created_at) > (isAdmin ? APPROVED_REPORT_WINDOW_MS : REPLY_WINDOW_MS)) return { sent: 0, reason: 'too_old' };
+  if (Date.now() - Date.parse(report.created_at) > REPLY_WINDOW_MS) return { sent: 0, reason: 'too_old' };
   reportsSent.add(reportId);
 
   const now = Date.now();
@@ -849,8 +845,7 @@ Deno.serve(async (req) => {
       if (!requestUserId) {
         return new Response(JSON.stringify({ error: 'Inte inloggad.' }), { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
       }
-      const { data: role } = await supabase.from('user_roles').select('role').eq('user_id', requestUserId).eq('role', 'admin').maybeSingle();
-      const result = await sendReportNotifications(supabase, requestUserId, !!role, body.reportId, vapidPublicKey, vapidPrivateKey);
+      const result = await sendReportNotifications(supabase, requestUserId, body.reportId, vapidPublicKey, vapidPrivateKey);
       return new Response(JSON.stringify(result), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
 

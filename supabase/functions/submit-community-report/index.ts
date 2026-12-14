@@ -1,46 +1,34 @@
 import { createClient } from "npm:@supabase/supabase-js@2.97.0";
 import Anthropic from "npm:@anthropic-ai/sdk@^0.136.0";
 import { eventIdOf, isReportCategory, REPORT_CATEGORY_LABELS, REPORTS_PER_DAY } from "../_shared/reportCategories.ts";
-import { decideStatus, isNewAccount, parseVerdict, pendingAlert, quickFlags, rateLimitMessage, REVIEW_MODEL, REVIEW_SYSTEM, reviewInput, type Verdict } from "../_shared/reportReview.ts";
-import { RESEND_API } from "../_shared/newsletter.ts";
+import { decideReport, parseVerdict, quickFlags, rateLimitMessage, REVIEW_MODEL, REVIEW_SYSTEM, reviewInput, type Verdict } from "../_shared/reportReview.ts";
 
 const anthropicKey = Deno.env.get("ANTHROPIC_API_KEY");
 const anthropic = anthropicKey ? new Anthropic({ apiKey: anthropicKey }) : null;
 
-/** The AI's reading of a report (_shared/reportReview), or null when it could not answer in time */
-async function reviewReport(report: { category: string; title: string; description: string; area: string | null }): Promise<Verdict | null> {
+/** The AI's reading of a report and its photo (_shared/reportReview), or null when it could not answer */
+async function reviewReport(report: { category: string; title: string; description: string; area: string | null }, imageUrl: string | null): Promise<Verdict | null> {
   if (!anthropic) return null;
-  try {
-    const response = await anthropic.messages.create({
-      model: REVIEW_MODEL,
-      max_tokens: 200,
-      system: REVIEW_SYSTEM,
-      messages: [{ role: "user", content: reviewInput(report) }],
-    }, { timeout: 8000 });
-    const text = response.content.map((b) => (b.type === "text" ? b.text : "")).join("");
-    return parseVerdict(text);
-  } catch (error) {
-    console.error("[submit-community-report] review failed", error instanceof Error ? error.message : error);
-    return null;
+  const content = [
+    ...(imageUrl ? [{ type: "image" as const, source: { type: "url" as const, url: imageUrl } }] : []),
+    { type: "text" as const, text: reviewInput(report) + (imageUrl ? "\nBild: bifogad ovan" : "") },
+  ];
+  // One more try when the first gives no answer in time
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const response = await anthropic.messages.create({
+        model: REVIEW_MODEL,
+        max_tokens: 200,
+        system: REVIEW_SYSTEM,
+        messages: [{ role: "user", content }],
+      }, { timeout: 12000 });
+      const verdict = parseVerdict(response.content.map((b) => (b.type === "text" ? b.text : "")).join(""));
+      if (verdict) return verdict;
+    } catch (error) {
+      console.error("[submit-community-report] review failed", error instanceof Error ? error.message : error);
+    }
   }
-}
-
-/** Mails the owner that a report waits (ADMIN_ALERT_EMAIL, as admin-alerts). Never throws or holds the answer up long */
-async function alertOwner(mail: { subject: string; html: string; text: string }) {
-  const to = Deno.env.get("ADMIN_ALERT_EMAIL");
-  const resendKey = Deno.env.get("RESEND_API_KEY");
-  if (!to || !resendKey) return;
-  try {
-    const res = await fetch(`${RESEND_API}/emails`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from: Deno.env.get("ADMIN_ALERT_FROM") || "CrimeAlert <notiser@crimealert.se>", to: [to], ...mail }),
-      signal: AbortSignal.timeout(5000),
-    });
-    if (!res.ok) console.warn("[submit-community-report] alert mail", res.status);
-  } catch (error) {
-    console.warn("[submit-community-report] alert mail failed", error instanceof Error ? error.message : error);
-  }
+  return null;
 }
 
 const corsHeaders = {
@@ -128,12 +116,18 @@ Deno.serve(async (req) => {
       image_url = candidate;
     }
 
-    // Every report waits in the admin page's queue (_shared/reportReview), with the reason the
-    // checks give; an admin's own is shown at once. The owner gets a mail for each that waits
-    const flags = quickFlags(`${title} ${description} ${area ?? ""}`);
-    const verdict = flags.length ? null : await reviewReport({ category, title, description, area });
+    // The AI decides alone (_shared/reportReview): what passes is shown at once, what does not is
+    // turned away with what to change, and nothing is saved when the AI could not answer. An
+    // admin's own report is shown at once
     const { data: role } = await supabase.from("user_roles").select("role").eq("user_id", user.id).eq("role", "admin").maybeSingle();
-    const review = decideStatus({ admin: !!role, newAccount: isNewAccount(user.created_at, now), flags, verdict });
+    const flags = quickFlags(`${title} ${description} ${area ?? ""}`);
+    const verdict = role || flags.length ? null : await reviewReport({ category: REPORT_CATEGORY_LABELS[category], title, description, area }, image_url);
+    const decision = decideReport({ admin: !!role, flags, verdict });
+    if (decision.status === "rejected") {
+      console.log("[submit-community-report] turned away", JSON.stringify({ category, flags, reason: verdict?.reason ?? null }));
+      return json({ error: decision.message }, 422);
+    }
+    if (decision.status === "retry") return json({ error: decision.message }, 503);
 
     const { data, error } = await supabase
       .from("community_reports")
@@ -145,8 +139,7 @@ Deno.serve(async (req) => {
         area,
         lat,
         lng,
-        status: review.status,
-        review_reason: review.reason,
+        status: "open",
         image_url,
         event_id,
       })
@@ -165,15 +158,7 @@ Deno.serve(async (req) => {
       return json({ error: "Kunde inte spara rapporten." }, 500);
     }
 
-    if (review.status === "pending") {
-      await alertOwner(pendingAlert(
-        { category: REPORT_CATEGORY_LABELS[category], title, description, area, hasImage: !!image_url },
-        review.reason ?? "",
-        "https://crimealert.se/admin",
-      ));
-    }
-
-    return json({ id: data.id, pending: review.status === "pending" });
+    return json({ id: data.id, pending: false });
   } catch (error) {
     console.error("[submit-community-report] error", error instanceof Error ? error.message : error);
     return json({ error: "Något gick fel." }, 500);

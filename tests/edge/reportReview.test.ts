@@ -1,21 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { decideStatus, isNewAccount, parseVerdict, pendingAlert, quickFlags, rateLimitMessage, reviewInput } from '../../supabase/functions/_shared/reportReview';
-
-const NOW = Date.parse('2026-11-30T12:00:00Z');
+import { decideReport, parseVerdict, quickFlags, rateLimitMessage, REVIEW_SYSTEM, reviewInput } from '../../supabase/functions/_shared/reportReview';
 
 describe('limits per person', () => {
   it('lets 3 an hour and 10 a day through, then says why not', () => {
     expect(rateLimitMessage(2, 9, 10)).toBeNull();
     expect(rateLimitMessage(3, 3, 10)).toMatch(/3 rapporter den senaste timmen/);
     expect(rateLimitMessage(0, 10, 10)).toMatch(/10 rapporter det senaste dygnet/);
-  });
-});
-
-describe('new accounts', () => {
-  it('counts an account younger than a day as new', () => {
-    expect(isNewAccount(new Date(NOW - 3 * 3600_000).toISOString(), NOW)).toBe(true);
-    expect(isNewAccount(new Date(NOW - 3 * 86400_000).toISOString(), NOW)).toBe(false);
-    expect(isNewAccount(null, NOW)).toBe(true);
   });
 });
 
@@ -46,28 +36,38 @@ describe('the AI answer', () => {
   });
 });
 
-describe('shown or waiting', () => {
-  it('holds what points out a person, what the AI stops, and new accounts', () => {
-    expect(decideStatus({ newAccount: false, flags: ['telefonnummer'], verdict: null })).toEqual({ status: 'pending', reason: 'Innehåller telefonnummer' });
-    expect(decideStatus({ newAccount: false, flags: [], verdict: { ok: false, reason: 'Namnger en privatperson' } })).toEqual({ status: 'pending', reason: 'Namnger en privatperson' });
-    expect(decideStatus({ newAccount: true, flags: [], verdict: { ok: true, reason: '' } }).status).toBe('pending');
+describe('shown or turned away, by the AI alone', () => {
+  it('shows what the AI lets through', () => {
+    expect(decideReport({ flags: [], verdict: { ok: true, reason: '' } })).toEqual({ status: 'open' });
   });
 
-  it('holds every other report too, with what the AI said, and shows an admin report at once', () => {
-    expect(decideStatus({ newAccount: false, flags: [], verdict: { ok: true, reason: '' } })).toEqual({ status: 'pending', reason: 'AI-granskningen godkände den' });
-    expect(decideStatus({ newAccount: false, flags: [], verdict: null })).toEqual({ status: 'pending', reason: 'AI-granskningen svarade inte' });
-    expect(decideStatus({ admin: true, newAccount: false, flags: [], verdict: { ok: true, reason: '' } })).toEqual({ status: 'open', reason: null });
-    expect(decideStatus({ admin: true, newAccount: true, flags: [], verdict: null }).status).toBe('open');
+  it('turns away what points out a person, with what to remove', () => {
+    expect(decideReport({ flags: ['telefonnummer'], verdict: null })).toEqual({
+      status: 'rejected', message: 'Rapporten kan inte visas eftersom den innehåller telefonnummer. Ta bort det och skicka igen.',
+    });
+    expect(decideReport({ flags: ['telefonnummer', 'e-postadress', 'länk'], verdict: null })).toMatchObject({
+      message: expect.stringContaining('telefonnummer, e-postadress och länk'),
+    });
   });
-});
 
-describe('the mail about a report that waits', () => {
-  it('says what it is, why it waits and where to approve it, with the words made safe', () => {
-    const mail = pendingAlert({ category: 'Brand', title: 'Rök <b>stor</b>', description: '', area: 'Nacka', hasImage: true }, 'AI-granskningen godkände den', 'https://crimealert.se/admin');
-    expect(mail.subject).toBe('Rapport att granska: Rök <b>stor</b>');
-    expect(mail.html).toContain('Rök &lt;b&gt;stor&lt;/b&gt;');
-    expect(mail.html).not.toContain('<b>stor');
-    expect(mail.html).toContain('href="https://crimealert.se/admin"');
-    expect(mail.text).toContain('Plats: Nacka\nText: -\nBild: Ja\nVarför den väntar: AI-granskningen godkände den');
+  it('turns away what the AI stops, with its reason', () => {
+    expect(decideReport({ flags: [], verdict: { ok: false, reason: 'Handlar om en fest.' } })).toEqual({
+      status: 'rejected', message: 'Rapporten kan inte visas: Handlar om en fest. Skriv bara vad som händer, utan namn.',
+    });
+    expect(decideReport({ flags: [], verdict: { ok: false, reason: '' } })).toMatchObject({ message: 'Rapporten kan inte visas. Skriv bara vad som händer, utan namn.' });
+  });
+
+  it('saves nothing when the AI gave no answer, so nothing unread is shown', () => {
+    expect(decideReport({ flags: [], verdict: null })).toMatchObject({ status: 'retry' });
+  });
+
+  it('shows an admin report at once', () => {
+    expect(decideReport({ admin: true, flags: ['länk'], verdict: null })).toEqual({ status: 'open' });
+  });
+
+  it('tells the AI that nobody reads after it, and what to stop', () => {
+    expect(REVIEW_SYSTEM).toContain('Ingen människa läser dem efter dig');
+    expect(REVIEW_SYSTEM).toContain('Sjukt pregame');
+    expect(REVIEW_SYSTEM).toContain('Är du osäker');
   });
 });
