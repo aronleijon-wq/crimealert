@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decideStatus, isNewAccount, parseVerdict, quickFlags, rateLimitMessage, reviewInput } from '../../supabase/functions/_shared/reportReview';
+import { decideStatus, isNewAccount, parseVerdict, pendingAlert, quickFlags, rateLimitMessage, reviewInput } from '../../supabase/functions/_shared/reportReview';
 
 const NOW = Date.parse('2026-11-30T12:00:00Z');
 
@@ -53,8 +53,21 @@ describe('shown or waiting', () => {
     expect(decideStatus({ newAccount: true, flags: [], verdict: { ok: true, reason: '' } }).status).toBe('pending');
   });
 
-  it('shows a passed report from an established account at once, also when the AI could not answer', () => {
-    expect(decideStatus({ newAccount: false, flags: [], verdict: { ok: true, reason: '' } })).toEqual({ status: 'open', reason: null });
-    expect(decideStatus({ newAccount: false, flags: [], verdict: null })).toEqual({ status: 'open', reason: null });
+  it('holds every other report too, with what the AI said, and shows an admin report at once', () => {
+    expect(decideStatus({ newAccount: false, flags: [], verdict: { ok: true, reason: '' } })).toEqual({ status: 'pending', reason: 'AI-granskningen godkände den' });
+    expect(decideStatus({ newAccount: false, flags: [], verdict: null })).toEqual({ status: 'pending', reason: 'AI-granskningen svarade inte' });
+    expect(decideStatus({ admin: true, newAccount: false, flags: [], verdict: { ok: true, reason: '' } })).toEqual({ status: 'open', reason: null });
+    expect(decideStatus({ admin: true, newAccount: true, flags: [], verdict: null }).status).toBe('open');
+  });
+});
+
+describe('the mail about a report that waits', () => {
+  it('says what it is, why it waits and where to approve it, with the words made safe', () => {
+    const mail = pendingAlert({ category: 'Brand', title: 'Rök <b>stor</b>', description: '', area: 'Nacka', hasImage: true }, 'AI-granskningen godkände den', 'https://crimealert.se/admin');
+    expect(mail.subject).toBe('Rapport att granska: Rök <b>stor</b>');
+    expect(mail.html).toContain('Rök &lt;b&gt;stor&lt;/b&gt;');
+    expect(mail.html).not.toContain('<b>stor');
+    expect(mail.html).toContain('href="https://crimealert.se/admin"');
+    expect(mail.text).toContain('Plats: Nacka\nText: -\nBild: Ja\nVarför den väntar: AI-granskningen godkände den');
   });
 });

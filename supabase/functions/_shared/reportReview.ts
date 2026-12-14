@@ -1,7 +1,7 @@
-// Before a citizen report is shown (submit-community-report): a limit per person, new accounts
-// waiting for an admin, quick checks for things that point out a person, and a short AI check of
-// the words. A report that does not pass is kept as "pending": hidden from everyone but its author
-// and admins until an admin approves it in the admin page's queue (PendingReports).
+// Before a citizen report is shown (submit-community-report): a limit per person, quick checks for
+// things that point out a person, and a short AI check of the words. Every report is kept as
+// "pending": hidden from everyone but its author and admins until an admin approves it in the
+// admin page's queue (PendingReports). The owner gets a mail for each (pendingAlert).
 
 /** Reports a person may send per hour; per day is REPORTS_PER_DAY in reportCategories */
 export const REPORTS_PER_HOUR = 3;
@@ -68,13 +68,38 @@ export function parseVerdict(text: string): Verdict | null {
 }
 
 /**
- * Shown at once, or waiting for an admin, and why. A new account always waits; so does anything
- * the quick checks or the AI stop. When the AI could not answer, an established account is
- * trusted, as before this check existed.
+ * Every report waits for an admin before it is shown, so jokes and pranks never reach the map.
+ * The reason tells the admin what to look at: what the quick checks or the AI stopped, a new
+ * account, or that the AI let it through (or could not answer). An admin's own report is shown
+ * at once.
  */
-export function decideStatus(input: { newAccount: boolean; flags: string[]; verdict: Verdict | null }): { status: ReviewStatus; reason: string | null } {
+export function decideStatus(input: { admin?: boolean; newAccount: boolean; flags: string[]; verdict: Verdict | null }): { status: ReviewStatus; reason: string | null } {
+  if (input.admin) return { status: 'open', reason: null };
   if (input.flags.length) return { status: 'pending', reason: `Innehåller ${input.flags.join(', ')}` };
   if (input.verdict && !input.verdict.ok) return { status: 'pending', reason: input.verdict.reason || 'Stoppad av AI-granskningen' };
   if (input.newAccount) return { status: 'pending', reason: 'Nytt konto (yngre än ett dygn)' };
-  return { status: 'open', reason: null };
+  return { status: 'pending', reason: input.verdict ? 'AI-granskningen godkände den' : 'AI-granskningen svarade inte' };
+}
+
+const escapeHtml = (value: string) =>
+  value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/** The mail to the owner when a report waits: what it says and where to approve it */
+export function pendingAlert(report: { category: string; title: string; description: string; area: string | null; hasImage: boolean }, reason: string, adminUrl: string) {
+  const rows: [string, string][] = [
+    ['Rubrik', report.title],
+    ['Kategori', report.category],
+    ['Plats', report.area ?? '-'],
+    ['Text', report.description || '-'],
+    ['Bild', report.hasImage ? 'Ja' : 'Nej'],
+    ['Varför den väntar', reason],
+  ];
+  const subject = `Rapport att granska: ${report.title}`.slice(0, 120);
+  const text = `${rows.map(([k, v]) => `${k}: ${v}`).join('\n')}\n\nGodkänn eller ta bort den här: ${adminUrl}`;
+  const html = `<div style="font-family:-apple-system,Segoe UI,sans-serif;font-size:15px;line-height:1.5;color:#111">
+<p style="margin:0 0 12px">En ny rapport väntar på granskning. Den syns inte förrän du godkänner den.</p>
+<table style="border-collapse:collapse">${rows.map(([k, v]) => `<tr><td style="padding:4px 12px 4px 0;color:#666;vertical-align:top">${escapeHtml(k)}</td><td style="padding:4px 0">${escapeHtml(v)}</td></tr>`).join('')}</table>
+<p style="margin:16px 0 0"><a href="${escapeHtml(adminUrl)}" style="color:#c8102e;font-weight:600">Granska på adminsidan</a></p>
+</div>`;
+  return { subject, text, html };
 }

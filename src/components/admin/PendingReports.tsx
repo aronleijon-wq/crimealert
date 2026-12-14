@@ -47,6 +47,8 @@ const PendingReports = () => {
       if (action === 'approve') {
         const { error } = await supabase.from('community_reports').update({ status: 'open' }).eq('id', item.id);
         if (error) throw error;
+        // Those who watch the place are told now, if it is still news (send-push-notifications)
+        supabase.functions.invoke('send-push-notifications', { body: { mode: 'report', reportId: item.id } }).catch(() => {});
         toast.success('Godkänd. Rapporten syns nu för alla.');
       } else {
         const { error } = await supabase.from('community_reports').delete().eq('id', item.id);
@@ -72,7 +74,7 @@ const PendingReports = () => {
           <ShieldCheck className="h-6 w-6 text-primary" aria-hidden />
           <div>
             <CardTitle className="text-xl">Rapporter som väntar{items && items.length > 0 ? ` (${items.length})` : ''}</CardTitle>
-            <CardDescription>Visas inte för andra förrän du godkänner dem. Nya konton, namn och nummer, och det AI-granskningen stoppar hamnar här.</CardDescription>
+            <CardDescription>Alla nya rapporter hamnar här och visas inte förrän du godkänner dem. Etiketten säger vad granskningen såg.</CardDescription>
           </div>
         </div>
       </CardHeader>

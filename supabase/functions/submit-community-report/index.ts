@@ -1,7 +1,8 @@
 import { createClient } from "npm:@supabase/supabase-js@2.97.0";
 import Anthropic from "npm:@anthropic-ai/sdk@^0.136.0";
 import { eventIdOf, isReportCategory, REPORT_CATEGORY_LABELS, REPORTS_PER_DAY } from "../_shared/reportCategories.ts";
-import { decideStatus, isNewAccount, parseVerdict, quickFlags, rateLimitMessage, REVIEW_MODEL, REVIEW_SYSTEM, reviewInput, type Verdict } from "../_shared/reportReview.ts";
+import { decideStatus, isNewAccount, parseVerdict, pendingAlert, quickFlags, rateLimitMessage, REVIEW_MODEL, REVIEW_SYSTEM, reviewInput, type Verdict } from "../_shared/reportReview.ts";
+import { RESEND_API } from "../_shared/newsletter.ts";
 
 const anthropicKey = Deno.env.get("ANTHROPIC_API_KEY");
 const anthropic = anthropicKey ? new Anthropic({ apiKey: anthropicKey }) : null;
@@ -21,6 +22,24 @@ async function reviewReport(report: { category: string; title: string; descripti
   } catch (error) {
     console.error("[submit-community-report] review failed", error instanceof Error ? error.message : error);
     return null;
+  }
+}
+
+/** Mails the owner that a report waits (ADMIN_ALERT_EMAIL, as admin-alerts). Never throws or holds the answer up long */
+async function alertOwner(mail: { subject: string; html: string; text: string }) {
+  const to = Deno.env.get("ADMIN_ALERT_EMAIL");
+  const resendKey = Deno.env.get("RESEND_API_KEY");
+  if (!to || !resendKey) return;
+  try {
+    const res = await fetch(`${RESEND_API}/emails`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ from: Deno.env.get("ADMIN_ALERT_FROM") || "CrimeAlert <notiser@crimealert.se>", to: [to], ...mail }),
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) console.warn("[submit-community-report] alert mail", res.status);
+  } catch (error) {
+    console.warn("[submit-community-report] alert mail failed", error instanceof Error ? error.message : error);
   }
 }
 
@@ -109,11 +128,12 @@ Deno.serve(async (req) => {
       image_url = candidate;
     }
 
-    // Shown at once, or held for an admin (_shared/reportReview): new accounts, things that point
-    // out a person, and what the AI stops wait in the admin page's queue
+    // Every report waits in the admin page's queue (_shared/reportReview), with the reason the
+    // checks give; an admin's own is shown at once. The owner gets a mail for each that waits
     const flags = quickFlags(`${title} ${description} ${area ?? ""}`);
     const verdict = flags.length ? null : await reviewReport({ category, title, description, area });
-    const review = decideStatus({ newAccount: isNewAccount(user.created_at, now), flags, verdict });
+    const { data: role } = await supabase.from("user_roles").select("role").eq("user_id", user.id).eq("role", "admin").maybeSingle();
+    const review = decideStatus({ admin: !!role, newAccount: isNewAccount(user.created_at, now), flags, verdict });
 
     const { data, error } = await supabase
       .from("community_reports")
@@ -143,6 +163,14 @@ Deno.serve(async (req) => {
     if (error) {
       console.error("[submit-community-report] insert failed", error.message);
       return json({ error: "Kunde inte spara rapporten." }, 500);
+    }
+
+    if (review.status === "pending") {
+      await alertOwner(pendingAlert(
+        { category: REPORT_CATEGORY_LABELS[category], title, description, area, hasImage: !!image_url },
+        review.reason ?? "",
+        "https://crimealert.se/admin",
+      ));
     }
 
     return json({ id: data.id, pending: review.status === "pending" });

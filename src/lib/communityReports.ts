@@ -133,7 +133,7 @@ export async function submitReport(userId: string, draft: ReportDraft, image: Fi
 /** What the person is told after sending (both report screens) */
 export const sentMessage = (sent: { imageFailed: boolean; pending: boolean }, shown: string) =>
   sent.pending
-    ? 'Rapporten granskas innan den visas, oftast inom några timmar. Vi kollar att den inte pekar ut någon.'
+    ? 'Tack! Vi läser alla rapporter innan de visas, oftast inom några timmar.'
     : sent.imageFailed ? 'Rapporten är skickad, men bilden kom inte med.' : shown;
 
 export interface PublicReport {
