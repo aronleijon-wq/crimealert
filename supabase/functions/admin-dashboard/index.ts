@@ -148,7 +148,18 @@ serve(async (req) => {
     count(rows("police_events_archive")),
   ]);
 
-  // ---- Visits (page_stats, per day and device) ----
+  // ---- Visits: people per day (visitor_counts, migration unique_visitors) and page views (page_stats) ----
+  const { data: visitorRows, error: visitorError } = await admin.from("visitor_counts").select("day, device, visitors").gte("day", dayKey(now - 30 * DAY)).limit(1000);
+  if (visitorError) notes.push("Besök (antal personer) räknas efter migrationen unique_visitors. Tills dess visas bara sidvisningar.");
+  const visitorsByDay = new Map<string, { mobile: number; desktop: number }>();
+  for (const v of visitorRows ?? []) {
+    const d = visitorsByDay.get(v.day) ?? { mobile: 0, desktop: 0 };
+    if (v.device === "mobile") d.mobile += v.visitors; else d.desktop += v.visitors;
+    visitorsByDay.set(v.day, d);
+  }
+  const visitorsOn = (day: string) => { const d = visitorsByDay.get(day); return d ? d.mobile + d.desktop : 0; };
+  const visitorsSince = [...visitorsByDay.keys()].sort()[0] ?? null;
+
   const { data: views } = await admin.from("page_stats").select("day, device, views").gte("day", dayKey(now - 30 * DAY)).limit(20000);
   const viewsByDay = new Map<string, { mobile: number; desktop: number }>();
   for (const v of views ?? []) {
@@ -213,7 +224,7 @@ serve(async (req) => {
   // ---- The command centre: today since 00 in Sweden, who uses it, the way from a visit to paying ----
   const todayStart = swedishMidnight(now);
   const today = new Date(todayStart).toISOString();
-  const [visits24, signups24, reports24, push24, ask24, reports7, eventsToday] = await Promise.all([
+  const [pageViews24, signups24, reports24, push24, ask24, reports7, eventsToday] = await Promise.all([
     admin.from("page_stats").select("views").eq("day", swedishDayKey(now)).then(({ data }) => (data ?? []).reduce((a, r) => a + (r.views ?? 0), 0)),
     Promise.resolve(created.filter((t) => t >= todayStart).length),
     count(rows("community_reports").gte("created_at", today)),
@@ -227,7 +238,10 @@ serve(async (req) => {
   const { data: sourceRows } = await admin.from("traffic_sources").select("source, visits").gte("day", dayKey(now - 30 * DAY)).limit(20000);
   const bySource = new Map<string, number>();
   for (const r of sourceRows ?? []) bySource.set(r.source, (bySource.get(r.source) ?? 0) + (r.visits ?? 0));
-  const visits30 = [...viewsByDay.values()].reduce((a, v) => a + v.mobile + v.desktop, 0);
+  const pageViews30 = [...viewsByDay.values()].reduce((a, v) => a + v.mobile + v.desktop, 0);
+  // Besök: people a day, added up over the days (one person on two days is two visits)
+  const visits24 = visitorError ? null : visitorsOn(swedishDayKey(now));
+  const visits30 = visitorError ? null : [...visitorsByDay.values()].reduce((a, v) => a + v.mobile + v.desktop, 0);
   const weekBefore = created.filter((t) => t > now - 14 * DAY && t <= now - 7 * DAY).length;
 
   // ---- Pro-medlemmar: everyone with Pro now ----
@@ -263,14 +277,18 @@ serve(async (req) => {
     ai,
     invites: inviteSummary,
     members: { summary: summarizeMembers(members), list: members },
+    // Page views per day (the name is older than the visits below)
     visits: [...viewsByDay].sort(([a], [b]) => a.localeCompare(b)).map(([day, v]) => ({ day, ...v })),
+    visitors: visitorError ? null : [...visitorsByDay].sort(([a], [b]) => a.localeCompare(b)).map(([day, v]) => ({ day, ...v })),
     pulse: {
-      last24: { visits: visits24, signups: signups24, reports: reports24, push: push24, ask: ask24, events: eventsToday },
+      last24: { visits: visits24, pageViews: pageViews24, signups: signups24, reports: reports24, push: push24, ask: ask24, events: eventsToday },
       reports7,
       activity: activityError ? null : activity,
       growth: { thisWeek: created.filter((t) => t > now - 7 * DAY).length, weekBefore },
+      visitorsSince,
       funnel30: {
-        visits: visits30,
+        visits: visits30 ?? 0,
+        pageViews: pageViews30,
         signups: created.filter((t) => t > now - 30 * DAY).length,
         proStarts: members.filter((m) => (m.kind === "trial" || m.kind === "paying") && m.proSince && Date.parse(m.proSince) > now - 30 * DAY).length,
         paying: members.filter((m) => m.kind === "paying").length,

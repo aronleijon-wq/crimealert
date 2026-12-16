@@ -38,9 +38,12 @@ async function rpc(name: string, args: Record<string, unknown>) {
 }
 
 let lastViewed = '';
-/** Counts a page view; the same address twice in a row (a re-render) counts once. */
+/**
+ * Counts a page view, and the server counts the day's visitor once (migration unique_visitors);
+ * the same address twice in a row (a re-render) counts once, and crawlers rendering the page none.
+ */
 export function trackPageView(path: string) {
-  if (!ENABLED || path === lastViewed) return;
+  if (!ENABLED || path === lastViewed || navigator.webdriver) return;
   lastViewed = path;
   void rpc('track_page_view', { _page: pagePattern(path), _device: deviceType() });
 }
