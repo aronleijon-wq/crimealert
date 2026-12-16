@@ -17,6 +17,7 @@ import HealthPanel from "@/components/admin/HealthPanel";
 import EventViewsPanel from "@/components/admin/EventViewsPanel";
 import ModerationPanel from "@/components/admin/ModerationPanel";
 import PendingReports from "@/components/admin/PendingReports";
+import UsersPanel from "@/components/admin/UsersPanel";
 import PremiumInterestPanel from "@/components/admin/PremiumInterestPanel";
 import ReportedCrimesPanel from "@/components/admin/ReportedCrimesPanel";
 import PanelBoundary from "@/components/admin/PanelBoundary";
@@ -135,6 +136,7 @@ export default function Admin() {
         <PanelBoundary name="Intresse för Premium"><PremiumInterestPanel /></PanelBoundary>
         <PanelBoundary name="Brottslistorna"><ReportedCrimesPanel /></PanelBoundary>
         <PanelBoundary name="Feedback"><FeedbackPanel /></PanelBoundary>
+        <PanelBoundary name="Användare och rapporter"><UsersPanel /></PanelBoundary>
         <PanelBoundary name="Rapporter att granska"><PendingReports /></PanelBoundary>
         <PanelBoundary name="Moderering"><ModerationPanel /></PanelBoundary>
         <PanelBoundary name="Hälsan"><HealthPanel /></PanelBoundary>

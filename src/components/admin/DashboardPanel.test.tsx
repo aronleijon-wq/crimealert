@@ -88,7 +88,8 @@ describe('DashboardPanel', () => {
     await screen.findByRole('heading', { name: 'Översikt' });
     // Today: people, with the pages they read under
     expect(screen.getByText('132')).toBeInTheDocument();
-    expect(screen.getByText('1 047 sidvisningar')).toBeInTheDocument();
+    expect(screen.getByText('1 047')).toBeInTheDocument();
+    expect(screen.getByText('sidor de öppnat')).toBeInTheDocument();
     // 30 days: the people of each day added up, and the page views
     // In the 30-day box and as the funnel's first step
     expect(screen.getAllByText('260')).toHaveLength(2);

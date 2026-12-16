@@ -60,8 +60,9 @@ const CommandCenter = ({ pulse, generatedAt }: { pulse: Pulse; generatedAt: stri
           <h2 className="text-lg font-semibold">Idag sedan 00</h2>
           <p className="text-xs text-muted-foreground">Kl. {time}</p>
         </div>
-        <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-          <Stat label="Besök idag" value={last24.visits} sub={last24.pageViews !== undefined ? `${n(last24.pageViews)} sidvisningar` : undefined} />
+        <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+          <Stat label="Besök idag" value={last24.visits} sub="personer" />
+          <Stat label="Sidvisningar" value={last24.pageViews ?? null} sub="sidor de öppnat" />
           <Stat label="Nya konton" value={last24.signups} />
           <Stat label="Rapporter" value={last24.reports} />
           <Stat label="Polishändelser" value={last24.events} />
