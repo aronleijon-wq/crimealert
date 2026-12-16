@@ -79,7 +79,7 @@ describe('DashboardPanel', () => {
   it('counts visits as people, next to page views', async () => {
     const pulse = {
       last24: { visits: 132, pageViews: 1047, signups: 1, reports: 0, push: 302, ask: 0, events: 102 },
-      reports7: 1, activity: null, growth: { thisWeek: 22, weekBefore: 29 }, visitorsSince: new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10),
+      reports7: 1, activity: null, growth: { thisWeek: 22, weekBefore: 29 }, funnelSince: new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10),
       funnel30: { visits: 260, pageViews: 280, signups: 136, proStarts: 13, paying: 13 },
       sources: [],
     };
@@ -93,7 +93,7 @@ describe('DashboardPanel', () => {
     // In the 30-day box and as the funnel's first step
     expect(screen.getAllByText('260')).toHaveLength(2);
     expect(screen.getByText('260 senaste veckan · 280 sidvisningar')).toBeInTheDocument();
-    expect(screen.getByText(/Besök är personer per dag, räknat sedan/)).toBeInTheDocument();
+    expect(screen.getByText(/Besök är personer per dag. De räknas sedan/)).toBeInTheDocument();
     expect(screen.getByText('Besök per dag (personer), 30 dagar')).toBeInTheDocument();
     expect(screen.getByText('Sidvisningar per dag, 30 dagar')).toBeInTheDocument();
   });

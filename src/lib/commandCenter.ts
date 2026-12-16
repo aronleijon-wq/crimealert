@@ -9,6 +9,8 @@ export interface Pulse {
   growth: { thisWeek: number; weekBefore: number };
   /** The first day people were counted, when that is less than 30 days ago */
   visitorsSince?: string | null;
+  /** The funnel covers the days from this one, while people have been counted less than 30 days */
+  funnelSince?: string | null;
   funnel30: { visits: number; pageViews?: number; signups: number; proStarts: number; paying: number };
   sources: { source: string; visits: number }[];
 }

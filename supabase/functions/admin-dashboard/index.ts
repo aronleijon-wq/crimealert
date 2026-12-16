@@ -242,6 +242,10 @@ serve(async (req) => {
   // Besök: people a day, added up over the days (one person on two days is two visits)
   const visits24 = visitorError ? null : visitorsOn(swedishDayKey(now));
   const visits30 = visitorError ? null : [...visitorsByDay.values()].reduce((a, v) => a + v.mobile + v.desktop, 0);
+  // The funnel's days: 30, or since people were first counted (midnight in Sweden that day)
+  // (only while the first counted day is inside the 30, not when the 30 days simply start on it)
+  const countedRecently = !visitorError && !!visitorsSince && visitorsSince > dayKey(now - 29 * DAY);
+  const funnelFrom = countedRecently ? swedishMidnight(Date.parse(`${visitorsSince}T12:00:00Z`)) : now - 30 * DAY;
   const weekBefore = created.filter((t) => t > now - 14 * DAY && t <= now - 7 * DAY).length;
 
   // ---- Pro-medlemmar: everyone with Pro now ----
@@ -286,12 +290,16 @@ serve(async (req) => {
       activity: activityError ? null : activity,
       growth: { thisWeek: created.filter((t) => t > now - 7 * DAY).length, weekBefore },
       visitorsSince,
+      // From the first day people were counted, while that is less than 30 days ago, so every step
+      // covers the same days
+      funnelSince: countedRecently ? visitorsSince : null,
       funnel30: {
         visits: visits30 ?? 0,
         pageViews: pageViews30,
-        signups: created.filter((t) => t > now - 30 * DAY).length,
-        proStarts: members.filter((m) => (m.kind === "trial" || m.kind === "paying") && m.proSince && Date.parse(m.proSince) > now - 30 * DAY).length,
-        paying: members.filter((m) => m.kind === "paying").length,
+        signups: created.filter((t) => t > funnelFrom).length,
+        proStarts: members.filter((m) => (m.kind === "trial" || m.kind === "paying") && m.proSince && Date.parse(m.proSince) > funnelFrom).length,
+        // Of those who started Pro in the same days, the ones paying now
+        paying: members.filter((m) => m.kind === "paying" && m.proSince && Date.parse(m.proSince) > funnelFrom).length,
       },
       sources: [...bySource].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([source, visits]) => ({ source, visits })),
     },
