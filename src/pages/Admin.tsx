@@ -131,12 +131,12 @@ export default function Admin() {
       <Header />
       <main className="flex-1 container mx-auto px-4 py-8 max-w-5xl space-y-6">
         <PanelBoundary name="Översikten"><DashboardPanel /></PanelBoundary>
+        <PanelBoundary name="Användare och rapporter"><UsersPanel /></PanelBoundary>
         <PanelBoundary name="Statistiken per dag"><DailyStatsPanel /></PanelBoundary>
         <PanelBoundary name="Mest lästa händelser"><EventViewsPanel /></PanelBoundary>
         <PanelBoundary name="Intresse för Premium"><PremiumInterestPanel /></PanelBoundary>
         <PanelBoundary name="Brottslistorna"><ReportedCrimesPanel /></PanelBoundary>
         <PanelBoundary name="Feedback"><FeedbackPanel /></PanelBoundary>
-        <PanelBoundary name="Användare och rapporter"><UsersPanel /></PanelBoundary>
         <PanelBoundary name="Rapporter att granska"><PendingReports /></PanelBoundary>
         <PanelBoundary name="Moderering"><ModerationPanel /></PanelBoundary>
         <PanelBoundary name="Hälsan"><HealthPanel /></PanelBoundary>
