@@ -95,6 +95,8 @@ export interface KommunWeekLite {
   thisWeek: number;
   lastWeek: number;
   top: { name: string; count: number } | null;
+  /** The last 30 days, shown instead of the week when the week had few events */
+  month?: { count: number; top: { name: string; count: number } | null } | null;
   /** The newest whole month of Polisen's list of reported crimes there, against its published events */
   reported?: { month: string; reports: number; published: number } | null;
 }
@@ -119,6 +121,17 @@ const reportedBlock = (r: NonNullable<KommunWeekLite['reported']>, kommun: strin
     ? `<a href="${url(`/djupanalys?kommun=${encodeURIComponent(kommun)}`, kind)}" style="color:${RED};font-weight:600">Se alla i Djupanalys</a>, vilka brott det var och var de hände.`
     : `<a href="${url('/prisplan', kind)}" style="color:${RED};font-weight:600">Med Pro ser du alla</a>, vilka brott det var och var de hände.`}`,
 });
+
+/** Below this many events in a week, the e-mails show the last 30 days instead */
+export const FEW_IN_WEEK = 5;
+
+/** What a welcome e-mail shows of a kommun: the last 7 days, or the last 30 when the week was quiet */
+function periodOf(w: KommunWeekLite) {
+  const month = w.thisWeek < FEW_IN_WEEK && w.month && w.month.count > w.thisWeek ? w.month : null;
+  return month
+    ? { count: month.count, top: month.top, label: 'Polisens händelser, senaste 30 dagarna', since: 'senaste månaden', kicker: `Månaden i ${w.kommun}`, change: `Senaste veckan: ${events(w.thisWeek)}.` }
+    : { count: w.thisWeek, top: w.top, label: 'Polisens händelser, senaste 7 dagarna', since: 'senaste veckan', kicker: `Veckan i ${w.kommun}`, change: weekChange(w.thisWeek, w.lastWeek) };
+}
 
 export interface EmailContext {
   now: number;
@@ -314,17 +327,18 @@ function content(kind: LifecycleKind, ctx: EmailContext): Content {
   }
   if (kind === 'day3') {
     if (w) {
+      const p = periodOf(w);
       const note = [
-        weekChange(w.thisWeek, w.lastWeek),
-        w.top ? `Vanligast: <strong style="color:#FFFFFF">${esc(w.top.name)}</strong> (${nf(w.top.count)}).` : '',
+        p.change,
+        p.top ? `Vanligast: <strong style="color:#FFFFFF">${esc(p.top.name)}</strong> (${nf(p.top.count)}).` : '',
       ].filter(Boolean).join(' ');
       return {
-        subject: w.thisWeek ? `${events(w.thisWeek)} i ${w.kommun} senaste veckan` : `Lugn vecka i ${w.kommun}`,
+        subject: p.count ? `${events(p.count)} i ${w.kommun} ${p.since}` : `Lugn vecka i ${w.kommun}`,
         preheader: `Så ser det ut där du bor, enligt Polisens händelser.`,
-        kicker: `Veckan i ${w.kommun}`,
-        title: w.thisWeek ? `Det här har hänt i ${w.kommun}` : `En lugn vecka i ${w.kommun}`,
+        kicker: p.kicker,
+        title: p.count ? `Det här har hänt i ${w.kommun}` : `En lugn vecka i ${w.kommun}`,
         blocks: [
-          { stat: { label: 'Polisens händelser, senaste 7 dagarna', value: events(w.thisWeek), note: note || undefined } },
+          { stat: { label: p.label, value: events(p.count), note: note || undefined } },
           ...(w.reported?.reports ? [reportedBlock(w.reported, w.kommun, kind, ctx.pro)] : []),
           { p: `På kommunsidan ser du varje händelse på kartan, vad som är vanligast i ${esc(w.kommun)} jämfört med resten av Sverige, och hur det har förändrats.` },
         ],
@@ -378,14 +392,15 @@ function content(kind: LifecycleKind, ctx: EmailContext): Content {
     };
   }
   // comeback
-  return w && w.thisWeek > 0
+  const p = w ? periodOf(w) : null;
+  return w && p && p.count > 0
     ? {
-      subject: `${events(w.thisWeek)} i ${w.kommun} den senaste veckan`,
+      subject: `${events(p.count)} i ${w.kommun} den ${p.since}`,
       preheader: 'Här är vad som har hänt sedan du var inne senast.',
       kicker: 'Sedan sist',
       title: `Det här har du missat i ${w.kommun}`,
       blocks: [
-        { stat: { label: 'Polisens händelser, senaste 7 dagarna', value: events(w.thisWeek), note: w.top ? `Vanligast: <strong style="color:#FFFFFF">${esc(w.top.name)}</strong> (${nf(w.top.count)}).` : undefined } },
+        { stat: { label: p.label, value: events(p.count), note: p.top ? `Vanligast: <strong style="color:#FFFFFF">${esc(p.top.name)}</strong> (${nf(p.top.count)}).` : undefined } },
         ...(w.reported?.reports ? [reportedBlock(w.reported, w.kommun, kind, ctx.pro)] : []),
         { p: 'Slå på notiser så får du veta direkt när något händer nära dig, utan att behöva leta.' },
       ],

@@ -67,6 +67,26 @@ export function summarizeKommun(events: SummaryEvent[], kommun: string, now: num
   return { kommun, thisWeek, lastWeek, top: top ? { name: top[0], count: top[1] } : null };
 }
 
+/** Days counted when a week was quiet: the welcome e-mails (lifecycleEmails) show these instead */
+export const MONTH_DAYS = 30;
+
+/** The last 30 days in a kommun, with its commonest kind of event. Polisen's summaries are not counted. */
+export function summarizeMonth(events: SummaryEvent[], kommun: string, now: number): { count: number; top: { name: string; count: number } | null } {
+  const matches = kommunMatcher(kommun);
+  let count = 0;
+  const categories = new Map<string, number>();
+  for (const event of events) {
+    if (isSummary(event) || !matches(event.area)) continue;
+    const age = now - Date.parse(event.time);
+    if (Number.isNaN(age) || age < 0 || age > MONTH_DAYS * DAY) continue;
+    count++;
+    const category = event.original_type?.trim();
+    if (category) categories.set(category, (categories.get(category) ?? 0) + 1);
+  }
+  const [top] = [...categories].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'sv'));
+  return { count, top: top ? { name: top[0], count: top[1] } : null };
+}
+
 const events = (n: number) => `${n} ${n === 1 ? 'händelse' : 'händelser'}`;
 
 const comparison = ({ thisWeek, lastWeek }: KommunWeek) =>

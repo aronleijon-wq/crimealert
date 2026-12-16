@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildWeeklyMessage, inSummaryWindow, summarizeKommun, weekKey } from "../../supabase/functions/_shared/weeklySummary";
+import { buildWeeklyMessage, inSummaryWindow, summarizeKommun, summarizeMonth, weekKey } from "../../supabase/functions/_shared/weeklySummary";
 
 describe('week and window', () => {
   it('numbers weeks as in Sweden', () => {
@@ -33,6 +33,12 @@ describe('summarizeKommun', () => {
   it('counts this week and last week, without summaries', () => {
     expect(summarizeKommun(events, 'Malmö', now)).toEqual({ kommun: 'Malmö', thisWeek: 3, lastWeek: 1, top: { name: 'Stöld', count: 2 } });
     expect(summarizeKommun(events, 'Uppsala', now)).toEqual({ kommun: 'Uppsala', thisWeek: 0, lastWeek: 0, top: null });
+  });
+
+  it('counts the last 30 days for a quiet week, without summaries', () => {
+    expect(summarizeMonth([...events, { area: 'Malmö', original_type: 'Stöld', time: ago(31) }], 'Malmö', now))
+      .toEqual({ count: 5, top: { name: 'Brand', count: 2 } });
+    expect(summarizeMonth(events, 'Uppsala', now)).toEqual({ count: 0, top: null });
   });
 
   it('writes one kommun as a sentence linking to its page', () => {
