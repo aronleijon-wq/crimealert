@@ -46,6 +46,8 @@ interface PoliceIncident {
   location_precision: string;
   /** For a visitor without Pro: the description is only its start, the rest is with Pro */
   descriptionTruncated?: boolean;
+  /** Without Pro: what the rest of the description tells (_shared/descriptionPreview.hiddenTopics) */
+  descriptionHidden?: string[];
   /** No text without an account: a free one is enough to read it */
   descriptionLocked?: boolean;
   /** lat and lng are the marker's position, already spread and on land (seaMask) */
@@ -1754,7 +1756,7 @@ function forViewer(incidents: PoliceIncident[], isPremium: boolean, signedIn: bo
         if (!signedIn) return i.description ? { ...i, description: '', descriptionLocked: true } : i;
         if (isSummaryText(i)) return { ...i, description: i.description || '' };
         const preview = descriptionPreview(i.description);
-        return { ...i, description: preview.text, descriptionTruncated: preview.truncated };
+        return { ...i, description: preview.text, descriptionTruncated: preview.truncated, descriptionHidden: preview.hidden.length ? preview.hidden : undefined };
       });
   }
   return result.map((i) =>

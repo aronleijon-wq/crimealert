@@ -16,6 +16,7 @@ import { COMMUNITY_REPORT_COLOR, getJitteredPositions, hitRadii, isWithinDays, m
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { MyPosition } from '@/hooks/useMyLocation';
 import { addMyDotStyles, MY_BLUE, MY_DOT_HTML, MY_DOT_SIZE } from '@/lib/myLocationDot';
+import { teaserLine } from '@/lib/descriptionTeaser';
 
 // A police event from the last 12 hours: someone may be there to say what they see
 const onTheSpotUrl = (inc: Incident): string | undefined => {
@@ -249,6 +250,7 @@ const createPopupContent = (inc: Incident, isPremium: boolean, compact = false) 
   // Sanitize all dynamic incident data
   const safeTitle = sanitizeHTML(inc.title);
   const safeDescription = sanitizeHTML(inc.description);
+  const teaser = !isPremium && inc.descriptionTruncated ? teaserLine(inc.descriptionHidden) : null;
   const safeArea = sanitizeHTML(inc.area);
   const safeSource = sanitizeHTML(inc.source || 'Okänd');
   const safeConfigLabel = sanitizeHTML(config.label);
@@ -281,7 +283,7 @@ const createPopupContent = (inc: Incident, isPremium: boolean, compact = false) 
       </div>
 
       ${inc.description && (isPremium || descriptionIsFree || isPoliceEvent(inc))
-        ? `<p style="font-size:${sz(11.5,9.5)}px;color:${P.dim};margin:0 0 ${sz(11,6)}px;line-height:1.6;border-left:2px solid ${config.color};padding-left:${sz(9,6)}px;">${safeDescription}${!isPremium && inc.descriptionTruncated
+        ? `<p style="font-size:${sz(11.5,9.5)}px;color:${P.dim};margin:0 0 ${sz(11,6)}px;line-height:1.6;border-left:2px solid ${config.color};padding-left:${sz(9,6)}px;">${safeDescription}${teaser ? `<span style="display:block;margin-top:${sz(5,4)}px;color:${P.text};font-weight:500;">${sanitizeHTML(teaser)}</span>` : ''}${!isPremium && inc.descriptionTruncated
             ? ` <a href="/prisplan" onclick="event.preventDefault();window.dispatchEvent(new CustomEvent('crimealert-pro'))" style="display:inline-flex;align-items:center;gap:4px;white-space:nowrap;color:${P.red};font-weight:600;text-decoration:none;">${svgIcon('lock', sz(10, 8))} Läs mer med Pro</a>`
             : ''}</p>`
         : inc.descriptionLocked

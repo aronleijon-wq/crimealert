@@ -6,6 +6,7 @@ import { X, MapPin, Clock, Shield, Radio, ExternalLink, Lock, Zap, Tag, Crosshai
 import { incidentTypeIcon } from '@/lib/typeIcons';
 import { useIsPremium } from '@/hooks/useIsPremium';
 import { useNavigate } from 'react-router-dom';
+import { teaserLine } from '@/lib/descriptionTeaser';
 
 interface IncidentDetailProps {
   incident: Incident;
@@ -89,6 +90,9 @@ const IncidentDetail = ({ incident, onClose }: IncidentDetailProps) => {
         // Without Pro the server sends the start of a police description; the rest is with Pro
         <p className="text-xs text-muted-foreground mb-3 leading-relaxed">
           {incident.description}
+          {!isPremium && incident.descriptionTruncated && teaserLine(incident.descriptionHidden) && (
+            <span className="mt-1 block font-medium text-foreground">{teaserLine(incident.descriptionHidden)}</span>
+          )}
           {!isPremium && incident.descriptionTruncated && (
             canSellPro() ? (
               <button onClick={() => navigate('/prisplan')} className="ml-1 inline-flex items-center gap-1 font-semibold text-primary hover:underline">

@@ -6,6 +6,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { getErrorMessage } from '@/lib/errors';
 import { createSnapshotCache } from '@/lib/snapshotCache';
 import { placeEvents, warmPlaceEvents } from '@/lib/placeEvents';
+import { readHiddenTopics } from '@/lib/descriptionTeaser';
 
 // Shape of one event as returned by the police-events edge function
 interface PoliceEventDto {
@@ -25,6 +26,7 @@ interface PoliceEventDto {
   location_precision?: string | null;
   /** Without Pro: the description is only its start */
   descriptionTruncated?: boolean;
+  descriptionHidden?: unknown;
   descriptionLocked?: boolean;
   /** lat and lng are already the marker's position, spread onto land */
   spread?: boolean;
@@ -85,6 +87,7 @@ const toIncident = (e: PoliceEventDto): Incident => ({
   originalType: e.originalType || undefined,
   locationPrecision: e.location_precision || undefined,
   descriptionTruncated: e.descriptionTruncated === true || undefined,
+  descriptionHidden: e.descriptionTruncated === true ? readHiddenTopics(e.descriptionHidden) : undefined,
   descriptionLocked: e.descriptionLocked === true || undefined,
   // Kept, so the maps don't spread the marker a second time (into the water)
   spread: e.spread === true || undefined,

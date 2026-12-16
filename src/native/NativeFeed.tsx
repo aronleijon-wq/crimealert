@@ -184,7 +184,7 @@ const Post = memo(({ item, engagement, signedIn, onReact, onCommentCount, photoC
           )}
           {item.bodyLocked && (
             <span className={`mt-1 flex items-center gap-1.5 text-[13px] ${MUTED}`}>
-              <Lock className="h-3 w-3 shrink-0" aria-hidden />{item.bodyIsPreview ? 'Läs mer med Pro' : 'Hela beskrivningen med Pro'}
+              <Lock className="h-3 w-3 shrink-0" aria-hidden /><span className="line-clamp-2">{item.bodyIsPreview ? (item.bodyTeaser ? `${item.bodyTeaser} Läs med Pro.` : 'Läs mer med Pro') : 'Hela beskrivningen med Pro'}</span>
             </span>
           )}
         </span>
