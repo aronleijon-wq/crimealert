@@ -260,6 +260,13 @@
       "when": 1796903168270,
       "tag": "0036_slow_taps",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1797437950318,
+      "tag": "0037_invite_both_get_pro",
+      "breakpoints": true
     }
   ]
 }
