@@ -30,9 +30,9 @@ const InviteBanner = ({ banner, safeTop = false, now = Date.now() }: { banner: B
           <Gift className="h-4 w-4" />
         </span>
         <p className="min-w-0 flex-1 truncate text-[13px] md:flex-none">
-          <span className="font-semibold"><span className="hidden sm:inline">Få </span>{INVITE_DAYS} dagar Pro per vän</span>
+          <span className="font-semibold">{INVITE_DAYS} dagar Pro till dig och din vän</span>
           {november && <span className="text-white/60 sm:hidden"> · bara i nov.</span>}
-          <span className="hidden text-white/60 lg:inline"> · Dela din länk – varje vän som går med ger dig Pro</span>
+          <span className="hidden text-white/60 lg:inline"> · Dela din länk. Varje vän som går med ger er båda Pro</span>
         </p>
         {november && (
           <span className="hidden shrink-0 rounded-full border border-white/15 bg-white/[0.06] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-white/80 sm:inline">

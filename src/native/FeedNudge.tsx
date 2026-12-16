@@ -45,7 +45,7 @@ const FeedNudge = ({ nudge, onDone, variant = 'app' }: { nudge: Nudge; onDone: (
             <div className="min-w-0">
               <p className={`text-[16px] font-semibold leading-snug ${look.title}`}>Få Pro gratis</p>
               <p className={`mt-0.5 text-[14px] leading-snug ${look.muted}`}>
-                {INVITE_DAYS} dagar Pro för varje vän som går med. Upp till {INVITE_DAYS * INVITE_MAX_FRIENDS} dagar.
+                Ni får {INVITE_DAYS} dagar Pro var för varje vän som går med. Upp till {INVITE_DAYS * INVITE_MAX_FRIENDS} dagar för dig.
               </p>
             </div>
           </div>

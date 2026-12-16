@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
-import { Lock } from 'lucide-react';
+import { Gift, Lock } from 'lucide-react';
+import { INVITE_DAYS } from '@/lib/invite';
 import { useProOffer } from '@/hooks/useProOffer';
 
 // Under a police description cut for a visitor without Pro (police-events, _shared/descriptionPreview):
@@ -41,6 +42,10 @@ export default function ContinueReading({ teaser, size = 'card', stopPropagation
         {offer.trial ? `${offer.cta}. ${offer.note}` : `Hela texten ingår i Pro. ${offer.note}`}
       </p>
       </>)}
+      {/* The way to Pro without paying: an invite gives both the friend and you a week (pages/Inbjudan) */}
+      <Link to="/bjud-in" className={`mt-2 inline-flex items-center gap-1.5 ${page ? 'text-sm' : 'text-[13px]'} font-medium text-primary hover:underline`}>
+        <Gift className={page ? 'h-4 w-4' : 'h-3.5 w-3.5'} aria-hidden /> Eller bjud in en vän, så får ni {INVITE_DAYS} dagar Pro var
+      </Link>
     </div>
   );
 }

@@ -50,9 +50,9 @@ const InviteFriends = () => {
       <div className="flex items-start gap-3">
         <Gift className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden />
         <div className="min-w-0">
-          <p className="text-[15px] font-medium text-foreground">Få {INVITE_DAYS} dagar Pro per vän</p>
+          <p className="text-[15px] font-medium text-foreground">{INVITE_DAYS} dagar Pro till dig och din vän</p>
           <p className="mt-0.5 text-[13px] leading-snug text-[hsl(var(--ca-text-2))]">
-            Varje vän som skapar ett konto via din länk ger dig {INVITE_DAYS} dagar Pro, för upp till {INVITE_MAX_FRIENDS} vänner. Dagarna läggs ihop och Pro tar slut av sig själv.
+            Varje vän som skapar ett konto via din länk får {INVITE_DAYS} dagar Pro, och du får {INVITE_DAYS} dagar för varje vän, upp till {INVITE_MAX_FRIENDS} vänner. Dagarna läggs ihop och Pro tar slut av sig själv.
           </p>
         </div>
       </div>

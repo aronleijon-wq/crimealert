@@ -33,7 +33,7 @@ describe('invite page', () => {
   it('uses the code at once when you are signed in', async () => {
     state.user = { id: 'u2' };
     renderAt('/inbjudan/K7QM2XPA');
-    expect(await screen.findByText(/Din vän fick 7 dagar Pro/)).toBeInTheDocument();
+    expect(await screen.findByText(/Du och din vän har fått 7 dagar Pro var/)).toBeInTheDocument();
     await waitFor(() => expect(pendingInvite()).toBeNull());
   });
 

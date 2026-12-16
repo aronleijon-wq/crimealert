@@ -41,6 +41,15 @@ export function forgetInvite(): void {
   try { localStorage.removeItem(PENDING_KEY); } catch { /* nothing kept */ }
 }
 
+/** The code kept on the account (user_metadata.invite_code), so it counts on any device */
+export const accountInvite = (user: { user_metadata?: Record<string, unknown> | null } | null | undefined): string | null =>
+  normalizeInviteCode(typeof user?.user_metadata?.invite_code === 'string' ? user.user_metadata.invite_code : null);
+
+/** Keeps a code on the account, or (null) takes it away once it has been used */
+export async function keepInviteOnAccount(code: string | null): Promise<void> {
+  await supabase.auth.updateUser({ data: { invite_code: code } }).catch(() => {});
+}
+
 export type RedeemResult = 'ok' | 'invalid' | 'self' | 'already' | 'too_old' | 'unconfirmed' | 'signed_out' | 'error';
 
 /** Whether to stop trying a remembered code: everything but "not yet" answers */
@@ -49,7 +58,7 @@ export const redeemIsFinal = (result: RedeemResult) => result !== 'unconfirmed' 
 /** What to say about an answer, to the friend using the code */
 export function redeemMessage(result: RedeemResult): string {
   switch (result) {
-    case 'ok': return 'Klart! Din vän fick 7 dagar Pro. Nu har du en egen länk att bjuda in med.';
+    case 'ok': return `Klart! Du och din vän har fått ${INVITE_DAYS} dagar Pro var. Nu har du en egen länk att bjuda in med.`;
     case 'invalid': return 'Den koden finns inte. Kolla att den är rätt skriven.';
     case 'self': return 'Du kan inte använda din egen kod, eller koden från någon du själv bjudit in.';
     case 'already': return 'Ditt konto har redan använt en inbjudan.';
@@ -100,4 +109,4 @@ export const friendsLabel = (rewarded: number) => `${Math.min(rewarded, INVITE_M
 export const daysLeftToEarn = (rewarded: number) => Math.max(0, INVITE_MAX_FRIENDS - rewarded) * INVITE_DAYS;
 
 /** The words that go with the link when it is shared */
-export const inviteShareText = 'Jag använder CrimeAlert för att se vad som händer där jag bor. Skapa ett gratis konto via min länk:';
+export const inviteShareText = `Jag använder CrimeAlert för att se vad som händer där jag bor. Skapa ett konto via min länk så får vi ${INVITE_DAYS} dagar Pro var:`;

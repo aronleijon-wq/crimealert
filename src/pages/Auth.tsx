@@ -13,6 +13,7 @@ import Header from '@/components/Header';
 import { useToast } from '@/hooks/use-toast';
 import { Mail, Lock, ArrowRight, TriangleAlert } from 'lucide-react';
 import { AppleIcon, GoogleIcon } from '@/components/account/SignInIcons';
+import { pendingInvite } from '@/lib/invite';
 
 const AUTH_RATE_LIMIT = { maxAttempts: 5, windowMs: 5 * 60 * 1000 };
 const authAttempts: { timestamps: number[] } = { timestamps: [] };
@@ -134,7 +135,9 @@ const Auth = () => {
         toast({ title: 'Inloggad!' });
         navigate(homeAfterSignIn(), { replace: true });
       } else {
-        await withRetry(() => supabase.auth.signUp({ email: cleanEmail, password, options: { emailRedirectTo: window.location.origin } }));
+        // A friend's invite code goes with the account, so it counts wherever the e-mail is confirmed (InviteRedeemer)
+        const inviteCode = pendingInvite();
+        await withRetry(() => supabase.auth.signUp({ email: cleanEmail, password, options: { emailRedirectTo: window.location.origin, ...(inviteCode ? { data: { invite_code: inviteCode } } : {}) } }));
         toast({ title: 'Konto skapat!', description: 'Kolla din e-post för att verifiera kontot.' });
       }
     } catch (err) {
