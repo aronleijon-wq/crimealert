@@ -11,6 +11,8 @@ export const PREVIEW_MIN_CHARS = 40;
 /** The cut falls in this part of the text */
 const WINDOW_FROM = 0.35;
 const WINDOW_TO = 0.7;
+/** Where to look when the middle part has no word to stop after */
+const WINDOW_FROM_WIDE = 0.2;
 /** And never later than this many characters */
 export const PREVIEW_MAX_CHARS = 110;
 /** At least this much is left to read after the cut */
@@ -29,26 +31,34 @@ const HOOK_WORDS: Record<string, number> = Object.fromEntries([
  * a word near the end of the window. Returns the number of characters shown.
  */
 export function cliffhangerCut(full: string): number {
-  const from = Math.round(full.length * WINDOW_FROM);
   const to = Math.min(PREVIEW_MAX_CHARS, Math.round(full.length * WINDOW_TO), full.length - MIN_REST_CHARS);
-  let best = -1;
-  let bestScore = 0;
-  let lastWordEnd = -1;
-  for (const m of full.matchAll(/\S+/g)) {
-    const end = (m.index ?? 0) + m[0].length;
-    if (end > to) break;
-    if (end < from) continue;
-    lastWordEnd = end;
-    // A word with a stop or comma after it ends a thought, so it promises nothing
-    const weight = /[.,;:!?)]$/.test(m[0]) ? 0 : HOOK_WORDS[m[0].toLowerCase()] ?? 0;
-    const score = weight ? weight + end / full.length : 0;
-    if (score > bestScore) { best = end; bestScore = score; }
-  }
-  if (best > 0) return best;
-  if (lastWordEnd > 0) return lastWordEnd;
-  // No word ends in the window (one very long word): cut at a space before it, or in the word
-  const space = full.lastIndexOf(' ', to);
-  return space > 0 ? space : Math.max(1, to);
+  const words = [...full.matchAll(/\S+/g)].map((m) => ({ word: m[0], end: (m.index ?? 0) + m[0].length }));
+  /** The most promising hook word ending between from and to, the later the better */
+  const hookIn = (from: number) => {
+    let best = -1;
+    let bestScore = 0;
+    for (const { word, end } of words) {
+      if (end > to) break;
+      if (end < from) continue;
+      // A word with a stop or comma after it ends a thought, so it promises nothing
+      const weight = /[.,;:!?)]$/.test(word) ? 0 : HOOK_WORDS[word.toLowerCase()] ?? 0;
+      const score = weight ? weight + end / full.length : 0;
+      if (score > bestScore) { best = end; bestScore = score; }
+    }
+    return best;
+  };
+  const hook = hookIn(Math.round(full.length * WINDOW_FROM));
+  if (hook > 0) return hook;
+  // None in the middle part: look a little earlier
+  const earlier = hookIn(Math.round(full.length * WINDOW_FROM_WIDE));
+  if (earlier > 0) return earlier;
+  // No hook at all: the last word in the window that doesn't end a sentence, else the last word
+  const inWindow = words.filter((w) => w.end <= to);
+  const open = inWindow.filter((w) => !/[.!?]$/.test(w.word)).pop();
+  if (open && open.end >= full.length * WINDOW_FROM_WIDE) return open.end;
+  if (inWindow.length) return inWindow[inWindow.length - 1].end;
+  // One very long word: cut inside it
+  return Math.max(1, to);
 }
 
 // What the hidden part of a text is about, in the order that makes most people want to read on.
@@ -82,6 +92,7 @@ export function descriptionPreview(text: string | null | undefined): { text: str
   if (!full) return { text: '', truncated: false, hidden: [] };
   if (full.length <= PREVIEW_MIN_CHARS) return { text: full, truncated: false, hidden: [] };
   const cut = cliffhangerCut(full);
-  const shown = full.slice(0, cut).replace(/[\s,;:–-]+$/, '');
+  // "…rapporteras.…" reads as a typo: the stop goes, the ellipsis says the text goes on
+  const shown = full.slice(0, cut).replace(/[\s,;:.!?–-]+$/, '');
   return { text: `${shown}…`, truncated: true, hidden: hiddenTopics(full.slice(cut)) };
 }
