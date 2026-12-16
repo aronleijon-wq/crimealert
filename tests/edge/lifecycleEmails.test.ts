@@ -68,6 +68,21 @@ describe('the e-mails', () => {
     expect(text).not.toContain('%');
   });
 
+  it('shows the last 30 days when the week was quiet', () => {
+    const quiet = { ...week, kommun: 'Sala', slug: 'sala', thisWeek: 1, lastWeek: 2, top: null, month: { count: 14, top: { name: 'Trafikolycka', count: 5 } } };
+    const day3 = lifecycleEmail('day3', { ...base, week: quiet });
+    expect(day3.subject).toBe('14 händelser i Sala senaste månaden');
+    expect(day3.text).toContain('Polisens händelser, senaste 30 dagarna');
+    expect(day3.text).toContain('Senaste veckan: 1 händelse.');
+    expect(day3.text).toContain('Trafikolycka (5)');
+    const comeback = lifecycleEmail('comeback', { ...base, week: { ...quiet, thisWeek: 0 } });
+    expect(comeback.subject).toBe('14 händelser i Sala den senaste månaden');
+    // A busy week stays a week
+    expect(lifecycleEmail('day3', { ...base, week: { ...week, month: { count: 150, top: null } } }).subject).toBe('42 händelser i Nacka senaste veckan');
+    // A quiet month too
+    expect(lifecycleEmail('day3', { ...base, week: { ...quiet, thisWeek: 0, month: { count: 0, top: null } } }).subject).toBe('Lugn vecka i Sala');
+  });
+
   it('sets last month\'s reported crimes against the events Polisen published, with Pro as the way to all', () => {
     const reported = { month: '2026-11', reports: 287, published: 19 };
     const free = lifecycleEmail('day3', { ...base, week: { ...week, reported } });

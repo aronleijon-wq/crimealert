@@ -24,7 +24,7 @@ import {
   FREE_PREMIUM_EMAILS, lookupProUntil, needsRenewalCheck, proUntilActive, rememberProStatus, type ProStatusRow,
 } from '../_shared/premium.ts';
 import { kommunSlug } from '../_shared/kommunSlug.ts';
-import { summarizeKommun, type SummaryEvent } from '../_shared/weeklySummary.ts';
+import { MONTH_DAYS, summarizeKommun, summarizeMonth, type SummaryEvent } from '../_shared/weeklySummary.ts';
 import {
   dueEmail, lifecycleEmail, logKind, monthlyEmail, optOutToken, readOptOutToken, type Candidate, type KommunWeekLite, type LifecycleKind,
 } from '../_shared/lifecycleEmails.ts';
@@ -149,8 +149,9 @@ async function reportedMonths(kommuner: string[], now: number): Promise<Map<stri
   return out;
 }
 
-const lastTwoWeeks = (now: number) => readAll<SummaryEvent>((f, t) => db.from('police_events_archive').select('area, original_type, time')
-  .gte('time', new Date(now - 14 * DAY).toISOString()).order('time', { ascending: false }).range(f, t));
+/** Polisen's last 30 days: the week, the week before, and the month for a quiet week */
+const lastMonth = (now: number) => readAll<SummaryEvent>((f, t) => db.from('police_events_archive').select('area, original_type, time')
+  .gte('time', new Date(now - MONTH_DAYS * DAY).toISOString()).order('time', { ascending: false }).range(f, t));
 
 /** The welcome to Pro for those who got Pro since the last run; returns how many were sent */
 async function proWelcomes(resendKey: string, now: number): Promise<number> {
@@ -220,7 +221,8 @@ async function preview(req: Request, now: number): Promise<Response> {
 
   const kommun = (await firstKommun(user.id)) ?? 'Stockholm';
   const reported = (await reportedMonths([kommun], now)).get(kommun) ?? null;
-  const week = { ...summarizeKommun(await lastTwoWeeks(now), kommun, now), slug: kommunSlug(kommun), reported };
+  const events = await lastMonth(now);
+  const week = { ...summarizeKommun(events, kommun, now), month: summarizeMonth(events, kommun, now), slug: kommunSlug(kommun), reported };
   const unsubscribeUrl = await unsubscribeFor(user.id);
   const sent: string[] = [];
   for (const kind of ['welcome', 'day3', 'day7', 'comeback', 'pro_welcome'] as const) {
@@ -526,16 +528,16 @@ async function runLifecycle(resendKey: string, now: number) {
   }
   if (!due.length) return { sent: 0, proWelcomed, reason: 'nothing_due' };
 
-  // Polisen's last two weeks, for the e-mails that tell what happened in a kommun
+  // Polisen's last 30 days, for the e-mails that tell what happened in a kommun
   const needsWeek = due.some((d) => (d.kind === 'day3' || d.kind === 'comeback') && kommunOf.has(d.id));
-  const events = needsWeek ? await lastTwoWeeks(now) : [];
+  const events = needsWeek ? await lastMonth(now) : [];
   // And the last whole month of all reported crimes there
   const weekKommuner = [...new Set(due.filter((d) => d.kind === 'day3' || d.kind === 'comeback').map((d) => kommunOf.get(d.id)).filter((k): k is string => !!k))];
   const reported = needsWeek ? await reportedMonths(weekKommuner, now) : new Map<string, ReportedMonth>();
   const weeks = new Map<string, KommunWeekLite>();
   const weekOf = (kommun: string | undefined): KommunWeekLite | null => {
     if (!kommun) return null;
-    if (!weeks.has(kommun)) weeks.set(kommun, { ...summarizeKommun(events, kommun, now), slug: kommunSlug(kommun), reported: reported.get(kommun) ?? null });
+    if (!weeks.has(kommun)) weeks.set(kommun, { ...summarizeKommun(events, kommun, now), month: summarizeMonth(events, kommun, now), slug: kommunSlug(kommun), reported: reported.get(kommun) ?? null });
     return weeks.get(kommun)!;
   };
 
