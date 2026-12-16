@@ -6,13 +6,19 @@
 // and RESEND_SEGMENT_PRO can name them by id instead. A segment that is missing is made. Adding
 // someone to a segment never re-subscribes an address that unsubscribed: Resend keeps that.
 // Contacts in a segment that are not accounts (added by hand) are left alone.
+//
+// A segment named "ALLA" (or RESEND_SEGMENT_ALLA) is for every account, free or Pro: anyone missing
+// is added, nobody is taken out. Without it, nothing is made. Contacts this sync makes first never
+// got into it at sign-in (newsletter.ts leaves an existing contact as it is), so this fills it.
 
 import { RESEND_API, type NewsletterEnv } from './newsletter.ts';
 
 type Fetch = typeof fetch;
 
 export type Tier = 'gratis' | 'pro';
-export type SegmentIds = Record<Tier, string>;
+/** The tiers' segments, and the one for every account when there is one */
+export type SegmentIds = Record<Tier, string> & { alla?: string };
+export type SegmentKey = Tier | 'alla';
 
 export const SEGMENT_NAMES: Record<Tier, string> = { gratis: 'Gratis användare', pro: 'Pro-användare' };
 
@@ -24,13 +30,18 @@ const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 export interface SegmentEnv extends NewsletterEnv {
   gratisId?: string;
   proId?: string;
+  allaId?: string;
 }
 
 export const segmentEnv = (base: NewsletterEnv): SegmentEnv => ({
   ...base,
   gratisId: Deno.env.get('RESEND_SEGMENT_GRATIS') || undefined,
   proId: Deno.env.get('RESEND_SEGMENT_PRO') || undefined,
+  allaId: Deno.env.get('RESEND_SEGMENT_ALLA') || undefined,
 });
+
+/** The segment for every account: "ALLA", "Alla användare" */
+export const isAllaName = (name: string) => /^alla([^a-zåäö]|$)/i.test(name.trim());
 
 /** Which tier a segment's name is about, if any */
 export function tierOfName(name: string): Tier | null {
@@ -40,20 +51,21 @@ export function tierOfName(name: string): Tier | null {
   return null;
 }
 
-export interface Change { email: string; tier: Tier; op: 'add' | 'remove' }
+export interface Change { email: string; tier: SegmentKey; op: 'add' | 'remove' }
 
 /**
  * What to change so each account is in its own tier's segment and not the other one. Those who
  * got Pro come first (so they stop getting the free list's e-mails), then new free accounts, then
- * those whose Pro ended.
+ * those whose Pro ended, and last those missing from ALLA.
  */
 export function segmentChanges(
   accounts: { email: string; pro: boolean }[],
-  members: Record<Tier, Set<string>>,
+  members: Record<Tier, Set<string>> & { alla?: Set<string> },
 ): Change[] {
   const toPro: Change[] = [];
   const toGratis: Change[] = [];
   const fromPro: Change[] = [];
+  const toAlla: Change[] = [];
   const seen = new Set<string>();
   for (const a of accounts) {
     const email = a.email.toLowerCase();
@@ -66,8 +78,9 @@ export function segmentChanges(
       if (!members.gratis.has(email)) toGratis.push({ email, tier: 'gratis', op: 'add' });
       if (members.pro.has(email)) fromPro.push({ email, tier: 'pro', op: 'remove' });
     }
+    if (members.alla && !members.alla.has(email)) toAlla.push({ email, tier: 'alla', op: 'add' });
   }
-  return [...toPro, ...toGratis, ...fromPro];
+  return [...toPro, ...toGratis, ...fromPro, ...toAlla];
 }
 
 const auth = (env: NewsletterEnv) => ({ Authorization: `Bearer ${env.apiKey}` });
@@ -78,12 +91,14 @@ async function readJson<T>(res: Response, what: string): Promise<T> {
   return await res.json() as T;
 }
 
-/** The two segments' ids: from the secrets, else by name, else made now */
+/** The segments' ids: from the secrets, else by name; Gratis and Pro are made when missing, ALLA is not */
 export async function findSegments(env: SegmentEnv, fetcher: Fetch = fetch, wait = sleep): Promise<SegmentIds> {
-  if (env.gratisId && env.proId) return { gratis: env.gratisId, pro: env.proId };
+  if (env.gratisId && env.proId && env.allaId) return { gratis: env.gratisId, pro: env.proId, alla: env.allaId };
   const list = await readJson<{ data: { id: string; name: string }[] }>(
     await fetcher(`${RESEND_API}/segments?limit=100`, { headers: auth(env) }), 'segments');
   const found: Partial<SegmentIds> = { gratis: env.gratisId, pro: env.proId };
+  const alla = env.allaId ?? (list.data ?? []).find((s) => isAllaName(s.name))?.id;
+  if (alla) found.alla = alla;
   for (const s of list.data ?? []) {
     const tier = tierOfName(s.name);
     if (tier && !found[tier]) found[tier] = s.id;
@@ -160,15 +175,20 @@ export async function syncSegments(
     const gratis = await segmentMembers(env, ids.gratis, fetcher, wait);
     await wait(SEGMENT_GAP_MS);
     const pro = await segmentMembers(env, ids.pro, fetcher, wait);
-    const changes = segmentChanges(accounts, { gratis, pro });
+    let alla: Set<string> | undefined;
+    if (ids.alla) {
+      await wait(SEGMENT_GAP_MS);
+      alla = await segmentMembers(env, ids.alla, fetcher, wait);
+    }
+    const changes = segmentChanges(accounts, { gratis, pro, alla });
     const result: SegmentSyncResult = { added: 0, removed: 0, failed: 0, left: 0 };
     for (let i = 0; i < changes.length; i++) {
       if (clock() + SEGMENT_GAP_MS > deadline) { result.left = changes.length - i; break; }
       await wait(SEGMENT_GAP_MS);
       const c = changes[i];
       const ok = c.op === 'add'
-        ? await addToSegment(env, c.email, ids[c.tier], fetcher)
-        : await removeFromSegment(env, c.email, ids[c.tier], fetcher);
+        ? await addToSegment(env, c.email, ids[c.tier]!, fetcher)
+        : await removeFromSegment(env, c.email, ids[c.tier]!, fetcher);
       if (!ok) result.failed++;
       else if (c.op === 'add') result.added++;
       else result.removed++;

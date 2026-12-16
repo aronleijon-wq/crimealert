@@ -33,49 +33,89 @@ import { areaNames } from '@/lib/placeEvents';
 import { AreasCard, CompareCard, FocusChips, InsightsCard, TextFactsCard, WeekHeatmap } from '@/components/analysis/DeepCards';
 import ReportedCrimesDeep from '@/components/reportedCrimes/ReportedCrimesDeep';
 
+/** On wide screens the cards of a section flow into two columns of about the same height */
+const BALANCED = 'lg:columns-2 lg:gap-x-6 [&>*]:break-inside-avoid';
+
+/** Scrolls to a part of the page without changing the address */
+const jumpTo = (e: React.MouseEvent<HTMLAnchorElement>) => {
+  const id = e.currentTarget.getAttribute('href')?.slice(1);
+  const target = id ? document.getElementById(id) : null;
+  if (!target) return;
+  e.preventDefault();
+  target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+};
+
+const JUMPS = [
+  { href: '#trender', label: 'Trender' },
+  { href: '#sverige', label: 'Sverige över tid' },
+  { href: '#djupanalys', label: 'Djupanalys', strong: true },
+];
+
 /**
  * On the website, above the full analysis: the app's statistics, trends where you live and
- * Sweden over the years, side by side, for everyone (Pro sees all the trends).
+ * Sweden over the years, one after the other, each in two even columns on wide screens (Pro sees
+ * all the trends). Links at the top lead down, so the Djupanalys below is not missed.
  */
 const Overview = () => (
   <section className="mx-auto max-w-7xl px-4 pt-6 md:px-6" aria-labelledby="oversikt-rubrik">
     <h1 id="oversikt-rubrik" className="text-xl font-bold text-foreground">Analys &amp; statistik</h1>
     <p className="mt-1 text-sm text-muted-foreground">Läget där du bor, hur brotten ändras och hur Sverige har förändrats sedan 2017.</p>
-    <Link
-      to="/brottsatlas"
-      className="mt-4 flex items-center gap-4 rounded-2xl border border-[hsl(var(--ca-line-strong))] bg-card p-4 transition hover:border-[hsl(var(--ca-red)/0.5)]"
-    >
-      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[hsl(var(--ca-red)/0.15)] text-[hsl(var(--ca-red))]"><MapIcon className="h-5 w-5" aria-hidden /></span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-base font-semibold text-foreground">Brottsatlas</span>
-        <span className="block text-sm text-muted-foreground">Sök en kommun och se vad som är vanligast där, eller välj ett brott och se var det är vanligast.</span>
-      </span>
-      <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
-    </Link>
-    <Link
-      to="/anmalda-brott"
-      className="mt-3 flex items-center gap-4 rounded-2xl border border-[hsl(var(--ca-line-strong))] bg-card p-4 transition hover:border-[hsl(var(--ca-red)/0.5)]"
-    >
-      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[hsl(var(--ca-red)/0.15)] text-[hsl(var(--ca-red))]"><LineChart className="h-5 w-5" aria-hidden /></span>
-      <span className="min-w-0 flex-1">
-        <span className="flex items-center gap-2 text-base font-semibold text-foreground">
-          Alla anmälda brott
-          <span className="rounded-full bg-[hsl(var(--ca-red)/0.15)] px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-[hsl(var(--ca-red))]">Pro</span>
+    <nav aria-label="På sidan" className="mt-4 flex flex-wrap gap-2">
+      {JUMPS.map((j) => (
+        <a
+          key={j.href}
+          href={j.href}
+          onClick={jumpTo}
+          className={`inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-sm font-medium transition ${j.strong
+            ? 'bg-primary text-primary-foreground hover:bg-[hsl(var(--primary)/0.85)]'
+            : 'border border-[hsl(var(--ca-line-strong))] bg-card text-foreground hover:border-[hsl(var(--primary)/0.5)]'}`}
+        >
+          {j.label}{j.strong && <ChevronDown className="h-4 w-4" aria-hidden />}
+        </a>
+      ))}
+    </nav>
+    <div className="mt-4 grid gap-3 lg:grid-cols-2">
+      <Link
+        to="/brottsatlas"
+        className="flex items-center gap-4 rounded-2xl border border-[hsl(var(--ca-line-strong))] bg-card p-4 transition hover:border-[hsl(var(--primary)/0.5)]"
+      >
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[hsl(var(--primary)/0.15)] text-[hsl(var(--primary))]"><MapIcon className="h-5 w-5" aria-hidden /></span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-base font-semibold text-foreground">Brottsatlas</span>
+          <span className="block text-sm text-muted-foreground">Sök en kommun och se vad som är vanligast där, eller välj ett brott och se var det är vanligast.</span>
         </span>
-        <span className="block text-sm text-muted-foreground">Varje brott som anmälts till Polisen i din kommun, månad för månad, med karta, trender och uträknade upptäckter.</span>
-      </span>
-      <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
-    </Link>
-    <div className="mt-5 grid items-start gap-5 lg:grid-cols-2">
-      <div className="ca-dark overflow-hidden rounded-3xl bg-black pb-6 text-white">
-        <h2 className="px-5 pb-1 pt-5 text-[22px] font-bold tracking-tight">Trender</h2>
-        <AccountGate {...TRENDS_GATE} peek={110}><StatsTrends /></AccountGate>
-      </div>
-      <div className="ca-dark overflow-hidden rounded-3xl bg-black pb-6 text-white">
-        <h2 className="px-5 pb-1 pt-5 text-[22px] font-bold tracking-tight">Sverige över tid</h2>
-        <NativeHistory />
-      </div>
+        <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
+      </Link>
+      <Link
+        to="/anmalda-brott"
+        className="flex items-center gap-4 rounded-2xl border border-[hsl(var(--ca-line-strong))] bg-card p-4 transition hover:border-[hsl(var(--primary)/0.5)]"
+      >
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[hsl(var(--primary)/0.15)] text-[hsl(var(--primary))]"><LineChart className="h-5 w-5" aria-hidden /></span>
+        <span className="min-w-0 flex-1">
+          <span className="flex items-center gap-2 text-base font-semibold text-foreground">
+            Alla anmälda brott
+            <span className="rounded-full bg-[hsl(var(--primary)/0.15)] px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-[hsl(var(--primary))]">Pro</span>
+          </span>
+          <span className="block text-sm text-muted-foreground">Varje brott som anmälts till Polisen i din kommun, månad för månad, med karta, trender och uträknade upptäckter.</span>
+        </span>
+        <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
+      </Link>
     </div>
+    <div id="trender" className="ca-dark mt-5 scroll-mt-4 overflow-hidden rounded-3xl bg-black pb-6 text-white">
+      <h2 className="px-5 pb-1 pt-5 text-[22px] font-bold tracking-tight">Trender</h2>
+      <AccountGate {...TRENDS_GATE} peek={110}><div className={BALANCED}><StatsTrends /></div></AccountGate>
+    </div>
+    <div id="sverige" className="ca-dark mt-5 scroll-mt-4 overflow-hidden rounded-3xl bg-black pb-6 text-white">
+      <h2 className="px-5 pb-1 pt-5 text-[22px] font-bold tracking-tight">Sverige över tid</h2>
+      <NativeHistory wide />
+    </div>
+    <a href="#djupanalys" onClick={jumpTo} className="mt-5 flex items-center gap-4 rounded-2xl border border-[hsl(var(--primary)/0.4)] bg-[hsl(var(--primary)/0.08)] p-4 transition hover:border-[hsl(var(--primary)/0.7)]">
+      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground"><ChevronDown className="h-5 w-5" aria-hidden /></span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-base font-semibold text-foreground">Djupanalys nedanför</span>
+        <span className="block text-sm text-muted-foreground">Välj en kommun och se när det händer, risknivån och hur kommunen står sig mot Sverige.</span>
+      </span>
+    </a>
   </section>
 );
 
@@ -543,8 +583,8 @@ const Analysis = ({ reported = false }: { reported?: boolean }) => {
       <div className={web ? 'flex-1 overflow-y-auto' : 'contents'}>
       {web && !reported && <Overview />}
       {!isPremium ? (web && !reported ?
-      <PremiumGate
-        kicker="Analys · Pro"
+      <div id="djupanalys" className="scroll-mt-4"><PremiumGate
+        kicker="Djupanalys · Pro"
         title="Vad som händer där du bor, på djupet."
         description="Polisens händelser i din kommun, räknade och jämförda: när det händer, vad som ökar och hur kommunen står sig mot resten av Sverige."
         points={[
@@ -553,7 +593,7 @@ const Analysis = ({ reported = false }: { reported?: boolean }) => {
           'Din kommun jämförd med Sverige',
           'Export till PDF och CSV',
         ]}
-        free={{ to: '/statistik', label: 'Se brottsutvecklingen i hela Sverige gratis' }} /> :
+        free={{ to: '/statistik', label: 'Se brottsutvecklingen i hela Sverige gratis' }} /></div> :
       <PremiumGate
         kicker="Alla anmälda brott · Pro"
         title="Alla anmälda brott. Varenda en."
@@ -573,7 +613,7 @@ const Analysis = ({ reported = false }: { reported?: boolean }) => {
             <div>
               {reported && web
                 ? <h1 id="djupanalys" className="text-[22px] font-bold tracking-tight">Alla anmälda brott</h1>
-                : <h2 id="djupanalys" className="text-[22px] font-bold tracking-tight">{web ? 'Händelser på djupet' : 'Analys'}</h2>}
+                : <h2 id="djupanalys" className="scroll-mt-6 text-[22px] font-bold tracking-tight">{web ? 'Djupanalys' : 'Analys'}</h2>}
               <p className={`mt-0.5 text-[13px] ${MUTED}`}>
                 {showEvents
                   ? `${filteredIncidents.length} händelser · uppdaterad kl ${lastUpdated.toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' })}`
@@ -606,11 +646,9 @@ const Analysis = ({ reported = false }: { reported?: boolean }) => {
           ) : !stats ? (
             <Card><p className={`text-[15px] ${MUTED}`}>Inga händelser {selectedArea ? `i ${selectedArea} ` : ''}{timeRange === '24h' ? 'idag än' : 'under perioden'}.</p></Card>
           ) : (
-            <div className="lg:grid lg:grid-cols-2 lg:gap-x-2">
-              <div className="lg:col-span-2">
-                <InsightsCard insights={insights} place={focus ? `${focus} · ${place}` : place} />
-              </div>
-              <div>
+            <>
+              <InsightsCard insights={insights} place={focus ? `${focus} · ${place}` : place} />
+              <div className={BALANCED}>
                 <Card title={`${place} · ${periodWord}`}>
                   <div className="grid grid-cols-2 gap-3">
                     <Figure value={stats.total} label="Händelser" note={timeRange === '24h' ? 'sedan midnatt' : `senaste ${RANGE_DAYS[timeRange]} dagarna`} />
@@ -654,9 +692,7 @@ const Analysis = ({ reported = false }: { reported?: boolean }) => {
                     <Bars values={stats.trendData.map((d) => d.incidenter)} labels={stats.trendData.map((d) => d.dag)} every={Math.max(1, Math.ceil(stats.trendData.length / 5))} unit="händelser" />
                   </Card>
                 )}
-              </div>
 
-              <div>
                 {areaKommun && comparison && (
                   <CompareCard
                     kommun={areaKommun}
@@ -733,7 +769,7 @@ const Analysis = ({ reported = false }: { reported?: boolean }) => {
                   </Card>
                 )}
               </div>
-            </div>
+            </>
           )}
           </>}
 

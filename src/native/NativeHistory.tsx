@@ -206,23 +206,36 @@ const Reported = () => (
   </Card>
 );
 
-const NativeHistory = () => {
+/** `wide`: on the website, in two columns of about the same height on wide screens */
+const NativeHistory = ({ wide = false }: { wide?: boolean }) => {
   const first = SHOOTINGS_FIRST_HALF.find((r) => r.year === 2022)!;
   const newest = SHOOTINGS_FIRST_HALF[SHOOTINGS_FIRST_HALF.length - 1];
   const change = percentChange(first.shootings, newest.shootings);
+  const hero = (
+    <Card>
+      <div className="text-[13px] font-semibold uppercase tracking-[0.06em]" style={{ color: RED }}>Sverige {SHOOTINGS_FIRST_HALF[0].year}–{newest.year}</div>
+      <div className="mt-1 text-[54px] font-bold leading-none tracking-tight tabular-nums" style={{ color: GREEN }}>{formatChange(change)}</div>
+      <div className="mt-2 text-[15px] leading-snug">
+        färre skjutningar första halvåret {newest.year} än {first.year}, det värsta året. Den lägsta nivån sedan Polisen började räkna.
+      </div>
+    </Card>
+  );
   return (
     <>
-      <Card>
-        <div className="text-[13px] font-semibold uppercase tracking-[0.06em]" style={{ color: RED }}>Sverige {SHOOTINGS_FIRST_HALF[0].year}–{newest.year}</div>
-        <div className="mt-1 text-[54px] font-bold leading-none tracking-tight tabular-nums" style={{ color: GREEN }}>{formatChange(change)}</div>
-        <div className="mt-2 text-[15px] leading-snug">
-          färre skjutningar första halvåret {newest.year} än {first.year}, det värsta året. Den lägsta nivån sedan Polisen började räkna.
+      {wide ? (
+        <div className="lg:grid lg:grid-cols-2 lg:gap-x-6">
+          <div>{hero}<ShootingsOverTime /><LethalViolence /></div>
+          <div><Explosions /><Reported /></div>
         </div>
-      </Card>
-      <ShootingsOverTime />
-      <Explosions />
-      <LethalViolence />
-      <Reported />
+      ) : (
+        <>
+          {hero}
+          <ShootingsOverTime />
+          <Explosions />
+          <LethalViolence />
+          <Reported />
+        </>
+      )}
       <p className={`mx-6 mt-6 text-center text-[12px] leading-snug ${FAINT}`}>
         Siffrorna gäller hela Sverige och kommer från Polisen och Brå, inte från CrimeAlert.
       </p>
