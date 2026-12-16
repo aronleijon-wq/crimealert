@@ -1194,6 +1194,57 @@ export type Database = {
         }
         Relationships: []
       }
+      visitor_counts: {
+        Row: {
+          day: string
+          device: string
+          visitors: number
+        }
+        ComputedFields: never
+        Insert: {
+          day: string
+          device: string
+          visitors?: number
+        }
+        Update: {
+          day?: string
+          device?: string
+          visitors?: number
+        }
+        Relationships: []
+      }
+      visitor_hashes: {
+        Row: {
+          day: string
+          visitor: string
+        }
+        ComputedFields: never
+        Insert: {
+          day: string
+          visitor: string
+        }
+        Update: {
+          day?: string
+          visitor?: string
+        }
+        Relationships: []
+      }
+      visitor_salts: {
+        Row: {
+          day: string
+          salt: string
+        }
+        ComputedFields: never
+        Insert: {
+          day: string
+          salt: string
+        }
+        Update: {
+          day?: string
+          salt?: string
+        }
+        Relationships: []
+      }
       watch_places: {
         Row: {
           created_at: string
