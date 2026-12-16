@@ -5,7 +5,7 @@ import Header from '@/components/Header';
 import AppStoreBadge from '@/components/landing/AppStoreBadge';
 import { useAuth } from '@/hooks/useAuth';
 import { useSEO } from '@/hooks/useSEO';
-import { forgetInvite, inviteFrom, normalizeInviteCode, redeemInvite, redeemIsFinal, redeemMessage, rememberInvite, type RedeemResult } from '@/lib/invite';
+import { forgetInvite, INVITE_DAYS, inviteFrom, normalizeInviteCode, redeemInvite, redeemIsFinal, redeemMessage, rememberInvite, type RedeemResult } from '@/lib/invite';
 
 const Feature = ({ icon: Icon, title, text }: { icon: LucideIcon; title: string; text: string }) => (
   <li className="flex items-start gap-3.5">
@@ -73,7 +73,7 @@ const Inbjudan = () => {
                 {name ? `${name} bjöd in dig till CrimeAlert` : 'Du är inbjuden till CrimeAlert'}
               </h1>
               <p className="mt-4 text-[16px] leading-relaxed text-[hsl(var(--ca-text-2))]">
-                Se vad som händer där du bor: Polisens händelser i hela Sverige, på en karta och som notiser till din telefon. Gratis.
+                Skapa ett konto via inbjudan så får ni {INVITE_DAYS} dagar CrimeAlert Pro var. Se vad som händer där du bor: Polisens händelser i hela Sverige, på en karta och som notiser till din telefon.
               </p>
 
               <ul className="mt-8 space-y-5">
@@ -104,9 +104,9 @@ const Inbjudan = () => {
                   )
                 ) : (
                   <>
-                    <p className="text-[15px] font-semibold text-foreground">Skapa ditt gratiskonto</p>
+                    <p className="text-[15px] font-semibold text-foreground">Skapa konto och få {INVITE_DAYS} dagar Pro</p>
                     <p className="mt-1 text-[14px] leading-relaxed text-[hsl(var(--ca-text-2))]">
-                      Inbjudan sparas och räknas när du har bekräftat din e-post.
+                      Inbjudan sparas på ditt konto och räknas när du har bekräftat din e-post, på webben eller i appen.
                     </p>
                     <div className="mt-4 flex flex-wrap items-center gap-3">
                       <Link to="/auth?mode=signup" className={primaryButton}>Skapa konto</Link>

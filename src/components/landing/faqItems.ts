@@ -45,7 +45,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     a: [
       `Pro kostar ${monthly.price} i månaden eller ${yearly.price} om året. ` +
         'Då ser du Polisens händelser och får notiser direkt, läser hela beskrivningen av varje händelse och ' + (FREE_PLAN_HAS_ADS ? 'slipper reklam. ' : 'följer statistiken 60 dagar bakåt. ') +
-        (TRIAL_DAYS > 0 ? `Har du aldrig haft Pro kan du prova gratis i ${TRIAL_DAYS} dagar. ` : `Bjuder du in vänner får du ${INVITE_DAYS} dagar Pro gratis för varje vän som skapar ett konto. `),
+        (TRIAL_DAYS > 0 ? `Har du aldrig haft Pro kan du prova gratis i ${TRIAL_DAYS} dagar. ` : `Bjuder du in vänner får ni ${INVITE_DAYS} dagar Pro gratis var för varje vän som skapar ett konto. `),
       { to: '/prisplan', label: 'Jämför Gratis och Pro' },
       '.',
     ],

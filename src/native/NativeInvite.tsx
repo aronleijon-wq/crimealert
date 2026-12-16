@@ -61,9 +61,9 @@ const NativeInvite = () => {
     <Screen title="Bjud in vänner">
       <div className="mx-4 mt-4 rounded-2xl bg-[#1c1c1e] p-5">
         <Gift className="h-7 w-7 text-[#ff453a]" strokeWidth={1.9} aria-hidden />
-        <p className="mt-4 text-[22px] font-bold leading-tight tracking-[-0.01em]">{INVITE_DAYS} dagar Pro för varje vän</p>
+        <p className="mt-4 text-[22px] font-bold leading-tight tracking-[-0.01em]">{INVITE_DAYS} dagar Pro till dig och din vän</p>
         <p className="mt-1.5 text-[15px] leading-snug text-[rgba(235,235,245,0.6)]">
-          När en vän skapar ett konto via din länk får du {INVITE_DAYS} dagar Pro. Upp till {INVITE_MAX_FRIENDS} vänner, {INVITE_DAYS * INVITE_MAX_FRIENDS} dagar.
+          När en vän skapar ett konto via din länk får ni {INVITE_DAYS} dagar Pro var. Du kan få dagar för upp till {INVITE_MAX_FRIENDS} vänner, {INVITE_DAYS * INVITE_MAX_FRIENDS} dagar.
         </p>
         <div className="mt-5 flex gap-1" role="img" aria-label={friendsLabel(rewarded)}>
           {Array.from({ length: INVITE_MAX_FRIENDS }, (_, i) => (
@@ -98,7 +98,7 @@ const NativeInvite = () => {
       )}
 
       {invite?.canRedeem && (
-        <Section header="Fick du en inbjudan?" footer={answer ? <span className={answer.ok ? 'text-[#30d158]' : undefined}>{answer.text}</span> : 'Ange koden från din väns länk, så får din vän sina dagar.'}>
+        <Section header="Fick du en inbjudan?" footer={answer ? <span className={answer.ok ? 'text-[#30d158]' : undefined}>{answer.text}</span> : `Ange koden från din väns länk, så får ni ${INVITE_DAYS} dagar Pro var.`}>
           <form className="flex items-center gap-2 py-1.5 pl-4 pr-2" onSubmit={(e) => { e.preventDefault(); onRedeem(); }}>
             <input
               value={typed}

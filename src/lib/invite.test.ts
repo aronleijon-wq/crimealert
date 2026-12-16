@@ -46,3 +46,15 @@ describe('invite codes', () => {
     expect(daysLeftToEarn(8)).toBe(0);
   });
 });
+
+describe('the code kept on the account', async () => {
+  const { accountInvite } = await import('./invite');
+
+  it('reads a code saved at sign-up, and nothing else', () => {
+    expect(accountInvite({ user_metadata: { invite_code: 'abcd-2345' } })).toBe('ABCD2345');
+    expect(accountInvite({ user_metadata: { invite_code: 'nej' } })).toBeNull();
+    expect(accountInvite({ user_metadata: { invite_code: 42 } })).toBeNull();
+    expect(accountInvite({ user_metadata: null })).toBeNull();
+    expect(accountInvite(null)).toBeNull();
+  });
+});

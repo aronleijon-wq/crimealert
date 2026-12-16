@@ -20,6 +20,7 @@ import ProCard from './ProCard';
 import PlacesSection from './PlacesSection';
 import { useWatchPlaces } from '@/hooks/useWatchPlaces';
 import { useMyContributions } from '@/hooks/useMyContributions';
+import { INVITE_DAYS } from '@/lib/invite';
 
 /** "Pro t.o.m. 2026-12-01" → "t.o.m. 2026-12-01", "Provperiod t.o.m. …" → "provperiod t.o.m. …", plain "Pro" → nothing */
 const proPlan = (label: string) => label.replace(/^Pro ?/, '').replace(/^Provperiod/, 'provperiod') || undefined;
@@ -172,7 +173,7 @@ const NativeProfile = () => {
       {/* From app version 1.3 (NativeInvite) */}
       {hasAppDesign13() && (
         <Section>
-          <Row icon={Gift} label="Bjud in vänner" detail="7 dagar Pro för varje vän" to="/bjud-in" />
+          <Row icon={Gift} label="Bjud in vänner" detail={`${INVITE_DAYS} dagar Pro till er båda`} to="/bjud-in" />
         </Section>
       )}
 
