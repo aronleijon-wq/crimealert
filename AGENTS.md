@@ -22,7 +22,7 @@
 ## Code rules
 
 - `supabase/functions/_shared/planFacts.ts` is the single source for prices, free limits, trial and invite days, Premium texts and offer dates. Never write those numbers in other files; import them.
-- Edge functions are Deno; the site is React + Vite + Tailwind; the iPhone app (Capacitor, `ios/`) loads the same site, so check `isNativeApp()` before showing web-only things (Stripe, Google Ads, "Djupanalys" in the menu).
+- Edge functions are Deno; the site is React + Vite + Tailwind; the iPhone app (Capacitor, `ios/`) loads the same site, so check `isNativeApp()` before showing web-only things (Stripe, Google Ads, "Alla anmälda brott" in the menu).
 - Illustrations live in `src/assets/illustrationer/*.webp`: night pictures have the base name, day pictures end in `-dag`. Keys are chosen in `illustrationKeys` (src/lib/eventIllustration.ts).
 - Write UI text in Swedish, without em dashes, in short plain sentences.
 - The build writes finished HTML for the start page, /guider and /kommun (src/prerender/pages.ts, run by `prerenderPages` in vite.config.ts), so crawlers read the text without the app. When the text on those pages changes, change it there too.

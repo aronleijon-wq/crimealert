@@ -16,13 +16,13 @@ describe('the line that the numbers are only the published events', () => {
   it('points a visitor without Pro to all reported crimes', () => {
     show();
     expect(screen.getByText(/Bara en del av brotten/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Se alla anmälda brott/ })).toHaveAttribute('href', '/djupanalys');
+    expect(screen.getByRole('link', { name: /Se alla anmälda brott/ })).toHaveAttribute('href', '/anmalda-brott');
   });
 
-  it('opens Djupanalys for Pro', () => {
+  it('opens all reported crimes for Pro', () => {
     state.pro = true;
     show();
-    expect(screen.getByRole('link', { name: /Alla anmälda brott/ })).toHaveAttribute('href', '/djupanalys');
+    expect(screen.getByRole('link', { name: /Alla anmälda brott/ })).toHaveAttribute('href', '/anmalda-brott');
   });
 
   it('is never in the app', () => {

@@ -27,7 +27,7 @@ const navItems: NavItem[] = [
 // The rest behind "Mer"
 const moreItems: MoreItem[] = [
   // On the website only: in the app the deep analysis is Statistik → Analys
-  ...(isNativeApp() ? [] : [{ to: '/djupanalys', label: 'Djupanalys', icon: LineChart, hint: 'Riskindex, tider och trender · Pro' }]),
+  ...(isNativeApp() ? [] : [{ to: '/anmalda-brott', label: 'Alla anmälda brott', icon: LineChart, hint: 'Varje anmält brott per kommun · Pro' }]),
   { to: '/rapportera', label: 'Rapportera', icon: Megaphone, hint: 'Berätta vad du har sett' },
   { to: '/chattar', label: 'Chattar', icon: MessagesSquare, hint: 'Prata med grannarna' },
   { to: '/guider', label: 'Guider', icon: BookOpen, hint: 'Trygghet, larm och polisanmälan' },

@@ -29,9 +29,9 @@ const KommunReportedCrimes = ({ kommun }: { kommun: string }) => {
             Alla brott som anmälts till Polisen i {monthLabel(month)}, inte bara de händelser Polisen berättar om.
           </p>
           <KommunMonth kommun={kommun} month={month} months={months} />
-          <Link to={`${isNativeApp() ? '/analysis' : '/djupanalys'}?kommun=${encodeURIComponent(kommun)}`}
+          <Link to={`${isNativeApp() ? '/analysis' : '/anmalda-brott'}?kommun=${encodeURIComponent(kommun)}`}
             className="mt-5 inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline">
-            Jämför med alla kommuner i Djupanalys <ChevronRight className="h-4 w-4" aria-hidden />
+            Jämför med alla kommuner <ChevronRight className="h-4 w-4" aria-hidden />
           </Link>
           <p className="mt-2 text-[11px] text-muted-foreground">Källa: Polisens listor över anmälda brott. Förlustanmälningar och liknande räknas inte.</p>
         </>
