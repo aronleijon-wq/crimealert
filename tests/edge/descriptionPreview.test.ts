@@ -55,3 +55,13 @@ describe('what the hidden part tells', () => {
     expect(hiddenTopics('')).toEqual([]);
   });
 });
+
+describe('a text with no small word in the middle', () => {
+  it('looks a little earlier, and never ends with a stop before the dots', () => {
+    const text = '15.38 Sollefteå: Olycka med personbil och två renar på riksväg 90, Junsele. Inga personskador rapporteras. Vägen är avstängd i båda riktningar i väntan på bärgning och viltspårare.';
+    const { text: preview } = descriptionPreview(text);
+    expect(preview).not.toMatch(/[.!?]…$/);
+    expect(preview.endsWith('…')).toBe(true);
+    expect(text.startsWith(preview.slice(0, -1))).toBe(true);
+  });
+});
