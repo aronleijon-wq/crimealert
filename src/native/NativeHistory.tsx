@@ -30,12 +30,12 @@ const Columns = ({ bars, label }: { bars: Bar[]; label: string }) => {
       <div className="flex h-[170px] items-end gap-[5px]">
         {bars.map((b) => (
           <div key={b.label} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end">
-            <span className="mb-1 text-[11px] font-semibold tabular-nums" style={{ color: b.tone ? '#fff' : 'rgba(235,235,245,0.6)' }}>{formatNumber(b.value)}</span>
+            <span className="mb-1 text-[11px] font-semibold tabular-nums" style={{ color: b.tone ? 'var(--ios-label)' : 'var(--ios-label-2)' }}>{formatNumber(b.value)}</span>
             <span
               className="w-full rounded-t-[5px]"
               style={{
                 height: `${Math.max(3, (b.value / max) * 140)}px`,
-                background: b.tone ? TONE_COLOR[b.tone] : 'rgba(235,235,245,0.22)',
+                background: b.tone ? TONE_COLOR[b.tone] : 'var(--ios-grid)',
                 boxShadow: b.tone ? `0 0 18px ${TONE_COLOR[b.tone]}66` : undefined,
               }}
             />
@@ -52,7 +52,7 @@ const Columns = ({ bars, label }: { bars: Bar[]; label: string }) => {
 /** "−81 %" in green for less crime, "+39 %" in red for more */
 const Change = ({ value }: { value: number }) => {
   const Icon = value > 0 ? ArrowUpRight : ArrowDownRight;
-  const color = value > 0 ? RED : value < 0 ? GREEN : 'rgba(235,235,245,0.6)';
+  const color = value > 0 ? RED : value < 0 ? GREEN : 'var(--ios-label-2)';
   return (
     <span className="inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full px-2 py-0.5 text-[13px] font-semibold tabular-nums" style={{ color, background: `${color}26` }}>
       {value !== 0 && <Icon className="h-3.5 w-3.5" strokeWidth={2.5} aria-hidden />}

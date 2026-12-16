@@ -19,7 +19,7 @@ const KommunReportedCrimes = ({ kommun }: { kommun: string }) => {
   const month = monthKey(months[0]);
 
   return (
-    <section className="mt-8" aria-labelledby="anmalda">
+    <section className="ca-ios mt-8" aria-labelledby="anmalda">
       <h2 id="anmalda" className="flex items-center gap-2 font-['Archivo',Inter,sans-serif] text-lg font-extrabold text-foreground">
         <FileText className="h-4 w-4 text-primary" aria-hidden /> Anmälda brott i {kommun}
       </h2>

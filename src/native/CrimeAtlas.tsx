@@ -76,7 +76,7 @@ const BubbleMap = ({ ranking, chosen, onPick, label }: { ranking: KommunRate[]; 
   const dots = ranking.filter((r) => r.count > 0 && COORDS.has(r.kommun)).sort((a, b) => b.count - a.count);
   return (
     <svg viewBox="0 0 120 260" className="mx-auto h-[300px] w-auto" role="img" aria-label={label}>
-      <path d={SWEDEN_PATH} fill="rgba(235,235,245,0.07)" stroke="rgba(235,235,245,0.25)" strokeWidth="0.6" />
+      <path d={SWEDEN_PATH} style={{ fill: 'var(--ios-shape)', stroke: 'var(--ios-shape-line)' }} strokeWidth="0.6" />
       {dots.map((r) => {
         const c = COORDS.get(r.kommun)!;
         const [x, y] = toPixel(c.lat, c.lng);
@@ -84,7 +84,7 @@ const BubbleMap = ({ ranking, chosen, onPick, label }: { ranking: KommunRate[]; 
         const l = level(r.rate);
         const fill = `rgba(255, ${Math.round(190 - 150 * l)}, ${Math.round(80 - 40 * l)}, ${0.35 + 0.5 * l})`;
         return (
-          <circle key={r.kommun} cx={x} cy={y} r={radius} fill={fill} stroke={r.kommun === chosen ? '#fff' : 'rgba(0,0,0,0.35)'} strokeWidth={r.kommun === chosen ? 1.2 : 0.3}
+          <circle key={r.kommun} cx={x} cy={y} r={radius} fill={fill} style={{ stroke: r.kommun === chosen ? 'var(--ios-label)' : 'rgba(0,0,0,0.35)' }} strokeWidth={r.kommun === chosen ? 1.2 : 0.3}
             onClick={() => onPick(r.kommun)} className="cursor-pointer">
             <title>{`${r.kommun}: ${r.count} · ${formatRate(r.rate)} ${PER}`}</title>
           </circle>
@@ -205,7 +205,7 @@ const KommunView = ({ atlas, kommun, period, onPick }: { atlas: Atlas; kommun: s
           <button key={k} type="button" onClick={() => { if (k !== kommun) { haptics.selection(); onPick(k); } }} className="flex w-full items-center gap-3 py-1.5 text-left active:opacity-60">
             <span className={`w-28 truncate text-[15px] ${k === kommun ? 'font-semibold text-white' : MUTED}`}>{k}</span>
             <span className="h-2.5 flex-1 overflow-hidden rounded-full bg-white/[0.06]" aria-hidden>
-              <span className="block h-full rounded-full" style={{ width: `${Math.max(2, (p.rate / maxRate) * 100)}%`, background: k === kommun ? RED : 'rgba(235,235,245,0.35)' }} />
+              <span className="block h-full rounded-full" style={{ width: `${Math.max(2, (p.rate / maxRate) * 100)}%`, background: k === kommun ? RED : 'var(--ios-label-3)' }} />
             </span>
             <span className="w-12 text-right text-[14px] tabular-nums">{formatRate(p.rate)}</span>
           </button>

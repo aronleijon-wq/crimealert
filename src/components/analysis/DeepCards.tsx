@@ -66,7 +66,7 @@ export const WeekHeatmap = ({ grid }: { grid: number[][] }) => {
                 key={h}
                 title={`${DAYS[d]} kl ${hh(h)}: ${n} ${n === 1 ? 'händelse' : 'händelser'}`}
                 className="h-[14px] rounded-[3px]"
-                style={{ background: n ? `rgba(255,69,58,${0.15 + 0.85 * (n / max)})` : '#2c2c2e' }}
+                style={{ background: n ? `rgba(255,69,58,${0.15 + 0.85 * (n / max)})` : 'var(--ios-card-2)' }}
               />
             ))}
           </div>
@@ -163,7 +163,7 @@ const Peers = ({ peers, onAdd, onRemove }: { peers: Peer[]; onAdd: (k: string) =
               )}
             </div>
             <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-[#2c2c2e]">
-              <div className="h-full rounded-full" style={{ width: `${(p.rate / most) * 100}%`, background: p.kind === 'vald' ? '#ffffff' : '#636366' }} />
+              <div className="h-full rounded-full" style={{ width: `${(p.rate / most) * 100}%`, background: p.kind === 'vald' ? 'var(--ios-label)' : '#636366' }} />
             </div>
           </li>
         ))}

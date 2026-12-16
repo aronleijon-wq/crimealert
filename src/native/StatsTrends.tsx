@@ -29,7 +29,7 @@ const ChangePill = ({ value }: { value: number | null }) => {
   const Icon = up ? ArrowUpRight : ArrowDownRight;
   return (
     <span className="inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[13px] font-semibold tabular-nums"
-      style={{ color: value === 0 ? 'rgba(235,235,245,0.6)' : up ? RED : GREEN, background: value === 0 ? 'rgba(118,118,128,0.24)' : up ? 'rgba(255,69,58,0.15)' : 'rgba(48,209,88,0.15)' }}>
+      style={{ color: value === 0 ? 'var(--ios-label-2)' : up ? RED : GREEN, background: value === 0 ? 'var(--ios-fill)' : up ? 'rgba(255,69,58,0.15)' : 'rgba(48,209,88,0.15)' }}>
       {value !== 0 && <Icon className="h-3.5 w-3.5" strokeWidth={2.5} aria-hidden />}
       {value > 0 ? '+' : value < 0 ? '−' : '±'}{Math.abs(value)} %
     </span>
@@ -77,7 +77,7 @@ const SinceLast = ({ stats, days }: { stats: AreaStats; days: number }) => (
     <div className="grid grid-cols-2 gap-3">
       {stats.sinceLast.map(({ theme, days: since }) => (
         <div key={theme.id} className="rounded-xl bg-[#2c2c2e] px-3 py-2.5">
-          <div className="text-[28px] font-bold leading-tight tabular-nums" style={{ color: since === null ? GREEN : since < 2 ? RED : '#fff' }}>
+          <div className="text-[28px] font-bold leading-tight tabular-nums" style={{ color: since === null ? GREEN : since < 2 ? RED : 'var(--ios-label)' }}>
             {since === null ? `${days}+` : since}
           </div>
           <div className={`text-[13px] ${MUTED}`}>{since === 0 ? 'Idag: ' : ''}{theme.label.toLowerCase()}</div>
@@ -129,7 +129,7 @@ const Heatmap = ({ stats }: { stats: AreaStats }) => {
           <div key={`l${weekday}`} className={`pr-1 text-[11px] leading-[14px] ${MUTED}`}>{WEEKDAYS_SHORT[weekday]}</div>,
           ...hours.map((count, hour) => (
             <div key={`${weekday}-${hour}`} className="aspect-square rounded-[2px]"
-              style={{ background: count ? `rgba(255,69,58,${0.12 + 0.88 * (count / max)})` : 'rgba(118,118,128,0.18)' }} />
+              style={{ background: count ? `rgba(255,69,58,${0.12 + 0.88 * (count / max)})` : 'var(--ios-fill-2)' }} />
           )),
         ])}
       </div>

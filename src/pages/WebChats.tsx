@@ -8,7 +8,7 @@ import NativeChats from '@/native/NativeChats';
 const Frame = ({ children, scroll = false }: { children: ReactNode; scroll?: boolean }) => (
   <div className="flex h-[100dvh] flex-col bg-background">
     <Header />
-    <main className="ca-dark flex min-h-0 flex-1 justify-center bg-black text-white">
+    <main className="ca-dark ca-ios flex min-h-0 flex-1 justify-center bg-black text-white">
       <div className={`flex min-h-0 w-full max-w-2xl flex-col sm:border-x sm:border-white/[0.08] ${scroll ? 'overflow-y-auto' : ''}`}>
         {children}
       </div>

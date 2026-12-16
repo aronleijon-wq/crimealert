@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
+import { isNativeApp } from '@/lib/native';
 
 type Theme = 'light' | 'dark';
 
@@ -10,6 +11,9 @@ interface ThemeContextType {
 const ThemeContext = createContext<ThemeContextType>({ theme: 'dark', setTheme: () => {} });
 
 export const useTheme = () => useContext(ThemeContext);
+
+/** Light mode on the website: the app's screens there switch from their dark colours (src/iosLight.css). The app itself stays dark. */
+export const useLightWeb = () => useTheme().theme === 'light' && !isNativeApp();
 
 export const ThemeProvider = ({ children }: { children: ReactNode }) => {
   const [theme, setTheme] = useState<Theme>(() => {

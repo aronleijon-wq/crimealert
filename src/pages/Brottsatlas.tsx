@@ -16,7 +16,7 @@ const Brottsatlas = () => {
   return (
     <div className="flex min-h-[100dvh] flex-col bg-background">
       <Header />
-      <main className="ca-dark flex flex-1 justify-center bg-black text-white">
+      <main className="ca-dark ca-ios flex flex-1 justify-center bg-black text-white">
         <div className="w-full max-w-2xl pb-10 pt-6 sm:border-x sm:border-white/[0.08]">
           <h1 className="px-5 text-[30px] font-bold tracking-tight">Brottsatlas</h1>
           <p className="mt-1 px-5 text-[15px] leading-snug text-[rgba(235,235,245,0.6)]">
