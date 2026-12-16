@@ -192,7 +192,7 @@ const Fraga = () => {
     );
   }
   return (
-    <div className="ca-dark flex h-[100dvh] flex-col bg-black text-white">
+    <div className="ca-dark ca-ios flex h-[100dvh] flex-col bg-black text-white">
       <Header />
       <div className="mx-auto w-full max-w-2xl shrink-0 px-4 pt-6">
         <p className="ca-eyebrow">Ny</p>

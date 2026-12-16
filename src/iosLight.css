@@ -1,0 +1,158 @@
+/* ==========================================================
+   Ljust läge för appens skärmar på webben
+   Trender, Brottsatlas, Fråga AI, Djupanalys och chattarna på webben är byggda som
+   iPhone-appens mörka skärmar, med fasta färger. Inuti .ca-ios byts de här mot iOS
+   ljusa färger när besökaren valt ljust läge. Appen själv (html.native-app) rörs inte.
+   ========================================================== */
+
+/* Färger som skrivs i style={{}} och i diagram: mörka som standard */
+:root {
+  --ios-label: #fff;
+  --ios-label-2: rgba(235, 235, 245, 0.6);
+  --ios-label-3: rgba(235, 235, 245, 0.3);
+  --ios-fill: rgba(118, 118, 128, 0.24);
+  --ios-fill-2: rgba(118, 118, 128, 0.18);
+  --ios-card: #1c1c1e;
+  --ios-card-2: #2c2c2e;
+  --ios-shape: rgba(235, 235, 245, 0.07);
+  --ios-shape-line: rgba(235, 235, 245, 0.25);
+  --ios-grid: rgba(235, 235, 245, 0.22);
+}
+
+html:not(.dark):not(.native-app) .ca-ios {
+  --ios-label: #000;
+  --ios-label-2: rgba(60, 60, 67, 0.6);
+  --ios-label-3: rgba(60, 60, 67, 0.3);
+  --ios-fill: rgba(118, 118, 128, 0.12);
+  --ios-fill-2: rgba(118, 118, 128, 0.08);
+  --ios-card: #fff;
+  --ios-card-2: #f2f2f7;
+  --ios-shape: rgba(60, 60, 67, 0.06);
+  --ios-shape-line: rgba(60, 60, 67, 0.25);
+  --ios-grid: rgba(60, 60, 67, 0.18);
+  color-scheme: light;
+}
+
+/* ---------- Ytor ---------- */
+html:not(.dark):not(.native-app) .ca-ios[class~="bg-black"],
+html:not(.dark):not(.native-app) .ca-ios [class~="bg-black"] { background-color: #f2f2f7; }
+html:not(.dark):not(.native-app) .ca-ios [class~="bg-[#1c1c1e]"] { background-color: #fff; }
+html:not(.dark):not(.native-app) .ca-ios [class~="bg-[#2c2c2e]"] { background-color: #f2f2f7; }
+html:not(.dark):not(.native-app) .ca-ios [class~="bg-[#3a3a3c]"],
+html:not(.dark):not(.native-app) .ca-ios [class~="bg-[#39393d]"] { background-color: #e5e5ea; }
+html:not(.dark):not(.native-app) .ca-ios [class~="active:bg-[#2c2c2e]"]:active,
+html:not(.dark):not(.native-app) .ca-ios [class~="hover:bg-[#2c2c2e]"]:hover,
+html:not(.dark):not(.native-app) .ca-ios [class~="hover:bg-[#3a3a3c]"]:hover { background-color: #e5e5ea; }
+html:not(.dark):not(.native-app) .ca-ios [class~="bg-[rgba(118,118,128,0.24)]"] { background-color: rgba(118, 118, 128, 0.12); }
+html:not(.dark):not(.native-app) .ca-ios [class~="bg-[rgba(118,118,128,0.18)]"] { background-color: rgba(118, 118, 128, 0.08); }
+html:not(.dark):not(.native-app) .ca-ios [class~="bg-[rgba(28,28,30,0.92)]"],
+html:not(.dark):not(.native-app) .ca-ios [class~="bg-[rgba(28,28,30,0.88)]"],
+html:not(.dark):not(.native-app) .ca-ios [class~="bg-[rgba(28,28,30,0.85)]"],
+html:not(.dark):not(.native-app) .ca-ios [class~="bg-[rgba(28,28,30,0.82)]"],
+html:not(.dark):not(.native-app) .ca-ios [class~="bg-[rgba(28,28,30,0.78)]"],
+html:not(.dark):not(.native-app) .ca-ios [class~="bg-[rgba(18,18,20,0.94)]"] { background-color: rgba(255, 255, 255, 0.9); }
+html:not(.dark):not(.native-app) .ca-ios [class~="bg-[rgba(44,44,46,0.94)]"],
+html:not(.dark):not(.native-app) .ca-ios [class~="bg-[rgba(44,44,46,0.92)]"],
+html:not(.dark):not(.native-app) .ca-ios [class~="bg-[rgba(44,44,46,0.8)]"] { background-color: rgba(242, 242, 247, 0.94); }
+html:not(.dark):not(.native-app) .ca-ios [class~="bg-white/5"] { background-color: rgba(0, 0, 0, 0.03); }
+html:not(.dark):not(.native-app) .ca-ios [class~="bg-white/[0.06]"],
+html:not(.dark):not(.native-app) .ca-ios [class~="bg-white/[0.08]"] { background-color: rgba(0, 0, 0, 0.04); }
+html:not(.dark):not(.native-app) .ca-ios [class~="bg-white/10"],
+html:not(.dark):not(.native-app) .ca-ios [class~="bg-white/[0.14]"],
+html:not(.dark):not(.native-app) .ca-ios [class~="bg-white/15"] { background-color: rgba(0, 0, 0, 0.06); }
+html:not(.dark):not(.native-app) .ca-ios [class~="bg-white/20"],
+html:not(.dark):not(.native-app) .ca-ios [class~="bg-white/25"] { background-color: rgba(0, 0, 0, 0.1); }
+html:not(.dark):not(.native-app) .ca-ios [class~="bg-[rgba(235,235,245,0.6)]"] { background-color: rgba(60, 60, 67, 0.6); }
+html:not(.dark):not(.native-app) .ca-ios [class~="bg-[rgba(235,235,245,0.45)]"],
+html:not(.dark):not(.native-app) .ca-ios [class~="bg-[rgba(235,235,245,0.35)]"],
+html:not(.dark):not(.native-app) .ca-ios [class~="bg-[rgba(235,235,245,0.3)]"] { background-color: rgba(60, 60, 67, 0.3); }
+html:not(.dark):not(.native-app) .ca-ios [class~="bg-[rgba(235,235,245,0.22)]"] { background-color: rgba(60, 60, 67, 0.18); }
+
+/* iOS segmentväljare: den valda är vit på ljus botten */
+html:not(.dark):not(.native-app) .ca-ios [class~="bg-[#636366]"][class~="shadow"] {
+  background-color: #fff;
+  color: #000;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.12), 0 3px 1px rgba(0, 0, 0, 0.04);
+}
+/* Vald knapp som är vit med svart text i mörkt läge blir svart med vit text */
+html:not(.dark):not(.native-app) .ca-ios [class~="bg-white"][class~="text-black"] { background-color: #1c1c1e; color: #fff; }
+
+/* Övertoning under spärrkortet */
+html:not(.dark):not(.native-app) .ca-ios [class~="via-black/70"] {
+  --tw-gradient-stops: var(--tw-gradient-from), rgba(242, 242, 247, 0.7) var(--tw-gradient-via-position), var(--tw-gradient-to);
+}
+html:not(.dark):not(.native-app) .ca-ios [class~="to-black"] { --tw-gradient-to: #f2f2f7 var(--tw-gradient-to-position); }
+
+/* ---------- Linjer ---------- */
+html:not(.dark):not(.native-app) .ca-ios [class~="border-[rgba(84,84,88,0.65)]"],
+html:not(.dark):not(.native-app) .ca-ios [class~="border-[rgba(84,84,88,0.5)]"] { border-color: rgba(60, 60, 67, 0.2); }
+html:not(.dark):not(.native-app) .ca-ios [class~="border-[rgba(84,84,88,0.45)]"] { border-color: rgba(60, 60, 67, 0.15); }
+html:not(.dark):not(.native-app) .ca-ios [class~="border-white/[0.06]"],
+html:not(.dark):not(.native-app) .ca-ios [class~="border-white/[0.08]"],
+html:not(.dark):not(.native-app) .ca-ios [class~="border-white/[0.09]"],
+html:not(.dark):not(.native-app) .ca-ios [class~="border-white/[0.1]"],
+html:not(.dark):not(.native-app) .ca-ios [class~="border-white/10"] { border-color: rgba(0, 0, 0, 0.08); }
+html:not(.dark):not(.native-app) .ca-ios [class~="border-white/[0.12]"],
+html:not(.dark):not(.native-app) .ca-ios [class~="border-white/[0.14]"],
+html:not(.dark):not(.native-app) .ca-ios [class~="border-white/15"],
+html:not(.dark):not(.native-app) .ca-ios [class~="border-white/20"] { border-color: rgba(0, 0, 0, 0.12); }
+html:not(.dark):not(.native-app) .ca-ios [class~="border-[#1c1c1e]"] { border-color: #fff; }
+html:not(.dark):not(.native-app) .ca-ios .ios-group > :not(:first-child) .ios-row-body,
+html:not(.dark):not(.native-app) .ca-ios .ios-group > .ios-row:not(:first-child) .ios-row-body { border-color: rgba(60, 60, 67, 0.2); }
+
+/* ---------- Text ---------- */
+/* Vit text blir svart, utom på färgade knappar och över bilder */
+html:not(.dark):not(.native-app) .ca-ios[class~="text-white"],
+html:not(.dark):not(.native-app) .ca-ios [class~="text-white"]:not(:is(
+  [class~="bg-[#ff453a]"], [class~="bg-[#0a84ff]"], [class~="bg-[#30d158]"], [class~="bg-[#ff9f0a]"],
+  [class~="bg-[#bf5af2]"], [class~="bg-[#ff375f]"], [class~="bg-[#ef4444]"], [class~="bg-[#f97316]"],
+  [class~="bg-[#636366]"], [class~="bg-[hsl(var(--ca-red))]"], [class*="bg-gradient-"], [class*="bg-black/"],
+  [class*="bg-red-"], [class~="bg-primary"], [class~="bg-destructive"]
+)) { color: #000; }
+html:not(.dark):not(.native-app) .ca-ios [class~="text-white/90"] { color: rgba(0, 0, 0, 0.85); }
+html:not(.dark):not(.native-app) .ca-ios [class~="text-white/80"],
+html:not(.dark):not(.native-app) .ca-ios [class~="text-white/75"],
+html:not(.dark):not(.native-app) .ca-ios [class~="text-white/70"] { color: rgba(60, 60, 67, 0.85); }
+html:not(.dark):not(.native-app) .ca-ios [class~="text-white/60"],
+html:not(.dark):not(.native-app) .ca-ios [class~="text-white/55"],
+html:not(.dark):not(.native-app) .ca-ios [class~="text-white/50"] { color: rgba(60, 60, 67, 0.65); }
+html:not(.dark):not(.native-app) .ca-ios [class~="text-white/45"],
+html:not(.dark):not(.native-app) .ca-ios [class~="text-white/40"],
+html:not(.dark):not(.native-app) .ca-ios [class~="text-white/30"] { color: rgba(60, 60, 67, 0.45); }
+html:not(.dark):not(.native-app) .ca-ios [class~="text-[rgba(235,235,245,0.85)]"],
+html:not(.dark):not(.native-app) .ca-ios [class~="text-[rgba(235,235,245,0.75)]"],
+html:not(.dark):not(.native-app) .ca-ios [class~="text-[rgba(235,235,245,0.7)]"] { color: rgba(60, 60, 67, 0.85); }
+html:not(.dark):not(.native-app) .ca-ios [class~="text-[rgba(235,235,245,0.6)]"],
+html:not(.dark):not(.native-app) .ca-ios [class~="text-[rgba(235,235,245,0.55)]"],
+html:not(.dark):not(.native-app) .ca-ios [class~="text-[rgba(235,235,245,0.5)]"] { color: rgba(60, 60, 67, 0.65); }
+html:not(.dark):not(.native-app) .ca-ios [class~="text-[rgba(235,235,245,0.45)]"],
+html:not(.dark):not(.native-app) .ca-ios [class~="text-[rgba(235,235,245,0.4)]"] { color: rgba(60, 60, 67, 0.5); }
+html:not(.dark):not(.native-app) .ca-ios [class~="text-[rgba(235,235,245,0.3)]"],
+html:not(.dark):not(.native-app) .ca-ios [class~="text-[rgba(235,235,245,0.25)]"] { color: rgba(60, 60, 67, 0.35); }
+html:not(.dark):not(.native-app) .ca-ios [class~="placeholder:text-[rgba(235,235,245,0.6)]"]::placeholder,
+html:not(.dark):not(.native-app) .ca-ios [class~="placeholder:text-[rgba(235,235,245,0.3)]"]::placeholder,
+html:not(.dark):not(.native-app) .ca-ios [class~="placeholder:text-white/40"]::placeholder { color: rgba(60, 60, 67, 0.45); }
+
+/* Färgad text: iOS mörkare nyanser, så den syns mot vitt */
+html:not(.dark):not(.native-app) .ca-ios [class~="text-[#ff453a]"],
+html:not(.dark):not(.native-app) .ca-ios [class~="text-[#ff6961]"],
+html:not(.dark):not(.native-app) .ca-ios [class~="text-[#ff8a80]"] { color: #d70015; }
+html:not(.dark):not(.native-app) .ca-ios [class~="text-[#0a84ff]"] { color: #0066d6; }
+html:not(.dark):not(.native-app) .ca-ios [class~="text-[#30d158]"] { color: #248a3d; }
+html:not(.dark):not(.native-app) .ca-ios [class~="text-[#ff9f0a]"] { color: #c45c00; }
+html:not(.dark):not(.native-app) .ca-ios [class~="text-[#ffd60a]"] { color: #a05a00; }
+html:not(.dark):not(.native-app) .ca-ios [class~="text-[#bf5af2]"],
+html:not(.dark):not(.native-app) .ca-ios [class~="text-[#d8a6ff]"],
+html:not(.dark):not(.native-app) .ca-ios [class~="text-[#c084fc]"] { color: #8944ab; }
+
+/* Knappar och märken med färgad botten behåller vit text */
+html:not(.dark):not(.native-app) .ca-ios :is(
+  [class~="bg-[#ff453a]"], [class~="bg-[#0a84ff]"], [class~="bg-[#30d158]"], [class~="bg-[#ff9f0a]"],
+  [class~="bg-[#bf5af2]"], [class~="bg-[#ff375f]"], [class~="bg-[#ef4444]"], [class~="bg-[#f97316]"],
+  [class~="bg-[hsl(var(--ca-red))]"], [class*="bg-gradient-"], [class*="bg-black/"]
+):not([class*="text-[#"]):not([class*="text-[rgba"]):not([class*="text-[hsl"]):not([class*="text-[var"]):not([class~="text-black"]):not([class*="via-black"]) { color: #fff; }
+html:not(.dark):not(.native-app) .ca-ios :is(
+  [class~="bg-[#ff453a]"], [class~="bg-[#0a84ff]"], [class~="bg-[#30d158]"], [class~="bg-[#ff9f0a]"],
+  [class~="bg-[#bf5af2]"], [class~="bg-[#ff375f]"], [class~="bg-[#ef4444]"], [class~="bg-[#f97316]"],
+  [class~="bg-[hsl(var(--ca-red))]"], [class*="bg-gradient-"], [class*="bg-black/"]
+) [class~="text-white"] { color: #fff; }

@@ -15,7 +15,7 @@ const MonthReportedCrimes = ({ kommun, month }: { kommun: string; month: string 
   const label = monthLabel(month);
 
   return (
-    <section className="mt-8" aria-labelledby="anmalda">
+    <section className="ca-ios mt-8" aria-labelledby="anmalda">
       <h2 id="anmalda" className="font-['Archivo',Inter,sans-serif] text-lg font-extrabold text-foreground">Anmälda brott i {label}</h2>
       {allowed ? (
         <>

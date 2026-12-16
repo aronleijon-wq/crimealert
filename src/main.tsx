@@ -9,6 +9,7 @@ import { followServiceWorkerUpdates, watchForNewVersion } from './lib/appVersion
 import { hasAppDesign13, isNativeApp } from './lib/native';
 import { handOverAppLogin } from './lib/appLogin';
 import './index.css';
+import './iosLight.css';
 
 const isInIframe = (() => {
   try {

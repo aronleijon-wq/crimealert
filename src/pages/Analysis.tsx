@@ -101,11 +101,11 @@ const Overview = () => (
         <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
       </Link>
     </div>
-    <div id="trender" className="ca-dark mt-5 scroll-mt-4 overflow-hidden rounded-3xl bg-black pb-6 text-white">
+    <div id="trender" className="ca-dark ca-ios mt-5 scroll-mt-4 overflow-hidden rounded-3xl bg-black pb-6 text-white">
       <h2 className="px-5 pb-1 pt-5 text-[22px] font-bold tracking-tight">Trender</h2>
       <AccountGate {...TRENDS_GATE} peek={110}><div className={BALANCED}><StatsTrends /></div></AccountGate>
     </div>
-    <div id="sverige" className="ca-dark mt-5 scroll-mt-4 overflow-hidden rounded-3xl bg-black pb-6 text-white">
+    <div id="sverige" className="ca-dark ca-ios mt-5 scroll-mt-4 overflow-hidden rounded-3xl bg-black pb-6 text-white">
       <h2 className="px-5 pb-1 pt-5 text-[22px] font-bold tracking-tight">Sverige över tid</h2>
       <NativeHistory wide />
     </div>
@@ -608,7 +608,7 @@ const Analysis = ({ reported = false }: { reported?: boolean }) => {
 
 
       <section className={web ? 'mx-auto max-w-7xl px-4 pb-10 pt-5 md:px-6' : 'flex-1 overflow-y-auto pb-10'} aria-labelledby="djupanalys">
-        <div className="ca-dark rounded-3xl bg-black pb-8 pt-5 text-white">
+        <div className="ca-dark ca-ios rounded-3xl bg-black pb-8 pt-5 text-white">
           <div className="flex flex-wrap items-start justify-between gap-3 px-5">
             <div>
               {reported && web
