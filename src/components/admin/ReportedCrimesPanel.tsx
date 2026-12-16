@@ -109,11 +109,11 @@ const ReportedCrimesPanel = () => {
     }
     if (touched.length) {
       touched.sort();
-      setStatus('Räknar om månaderna för Djupanalys…');
+      setStatus('Räknar om månaderna för Alla anmälda brott…');
       const { error } = await rpc('refresh_reported_crime_sums', { _from: touched[0], _to: touched[touched.length - 1] });
-      if (error) failed.push(`Djupanalys visar inte de nya siffrorna än (${error.message}). Kör databasfilen 20261209090000_reported_crimes_pro.sql i Lovable och ladda upp igen.`);
+      if (error) failed.push(`Alla anmälda brott visar inte de nya siffrorna än (${error.message}). Kör databasfilen 20261209090000_reported_crimes_pro.sql i Lovable och ladda upp igen.`);
     }
-    setStatus([done.length ? `Klart: ${done.join(', ')}.` : '', ...failed.map((f) => (f.startsWith('Djupanalys') ? f : `Inte uppladdad: ${f}`))].filter(Boolean).join(' '));
+    setStatus([done.length ? `Klart: ${done.join(', ')}.` : '', ...failed.map((f) => (f.startsWith('Alla anmälda brott') ? f : `Inte uppladdad: ${f}`))].filter(Boolean).join(' '));
     setBusy(false);
     void load();
   };

@@ -76,7 +76,7 @@ describe('All reported crimes, for Pro', () => {
     expect(screen.getByText(/november har 30 dagar och oktober 31/)).toBeInTheDocument();
     expect(screen.getByText(/Plats 2 av 2 kommuner/)).toBeInTheDocument();
     expect(screen.getByText('Bedrägeri')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Jämför med alla kommuner/ })).toHaveAttribute('href', '/djupanalys?kommun=Lund');
+    expect(screen.getByRole('link', { name: /Jämför med alla kommuner/ })).toHaveAttribute('href', '/anmalda-brott?kommun=Lund');
     expect(rpc).toHaveBeenCalledWith('reported_month_kommuner', { _month: '2026-11-01' });
     expect(screen.queryByText('Ingår i Pro')).not.toBeInTheDocument();
   });

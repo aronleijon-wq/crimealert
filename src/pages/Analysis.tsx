@@ -53,16 +53,16 @@ const Overview = () => (
       <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
     </Link>
     <Link
-      to="/djupanalys"
+      to="/anmalda-brott"
       className="mt-3 flex items-center gap-4 rounded-2xl border border-[hsl(var(--ca-line-strong))] bg-card p-4 transition hover:border-[hsl(var(--ca-red)/0.5)]"
     >
       <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[hsl(var(--ca-red)/0.15)] text-[hsl(var(--ca-red))]"><LineChart className="h-5 w-5" aria-hidden /></span>
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-2 text-base font-semibold text-foreground">
-          Djupanalys
+          Alla anmälda brott
           <span className="rounded-full bg-[hsl(var(--ca-red)/0.15)] px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-[hsl(var(--ca-red))]">Pro</span>
         </span>
-        <span className="block text-sm text-muted-foreground">Alla anmälda brott per kommun, månad för månad, med karta, trender och uträknade upptäckter. Dessutom riskindex och mest aktiva tider.</span>
+        <span className="block text-sm text-muted-foreground">Varje brott som anmälts till Polisen i din kommun, månad för månad, med karta, trender och uträknade upptäckter.</span>
       </span>
       <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
     </Link>
@@ -269,15 +269,17 @@ function latestByDay(list: Incident[], now = new Date()): { day: string; items: 
 }
 
 /**
- * Analys on the website: the overview (trends, Sweden over time, links to Brottsatlas and
- * Djupanalys). Djupanalys is its own page (/djupanalys, under "Mer"): `deep`. In the app this page
- * is Statistik → Analys and shows the deep analysis.
+ * Analys on the website: the overview (trends, Sweden over time, links to Brottsatlas and Alla
+ * anmälda brott), then for Pro the analysis of Polisen's events (risk, times, trends, each kommun
+ * against Sverige). Alla anmälda brott is its own page (/anmalda-brott, under "Mer"): `reported`,
+ * with only Polisen's lists of reported crimes. In the app this page is Statistik → Analys and
+ * shows both.
  */
-const Analysis = ({ deep = false }: { deep?: boolean }) => {
-  useSEO(deep ? {
-    title: 'Djupanalys — CrimeAlert',
-    description: 'Alla anmälda brott per kommun, månad för månad, riskindex, mest aktiva tider, trender och jämförelser per kommun.',
-    canonical: 'https://crimealert.se/djupanalys',
+const Analysis = ({ reported = false }: { reported?: boolean }) => {
+  useSEO(reported ? {
+    title: 'Alla anmälda brott per kommun | CrimeAlert',
+    description: 'Alla brott som anmälts till Polisen i din kommun, månad för månad, område för område och jämfört med resten av Sverige.',
+    canonical: 'https://crimealert.se/anmalda-brott',
   } : {
     title: 'Brottsanalys & statistik — CrimeAlert',
     description: 'Analysera brottsstatistik och polishändelser i Sverige. Trender, farligaste områden och datadriven trygghetsanalys.',
@@ -287,11 +289,13 @@ const Analysis = ({ deep = false }: { deep?: boolean }) => {
   const { isPremium } = useIsPremium();
   // In the app this page is Statistik → Analys, next to the app's own trends; on the website it has them too
   const web = !isNativeApp();
-  const showDeep = !web || deep;
+  // The website shows the events on Analys and the reported crimes on their own page; the app both
+  const showEvents = !web || !reported;
+  const showReported = !web || reported;
 
   const [lastUpdated, setLastUpdated] = useState<Date>(new Date());
   const [timeRange, setTimeRange] = useState<TimeRange>('24h');
-  // A link can name the kommun: /djupanalys?kommun=Lund, from the municipality pages
+  // A link can name the kommun: /anmalda-brott?kommun=Lund, from the municipality pages
   const [selectedArea, setSelectedArea] = useState<string | null>(() => {
     const wanted = new URLSearchParams(window.location.search).get('kommun');
     return wanted && SWEDISH_KOMMUNER.includes(wanted) ? wanted : null;
@@ -537,33 +541,48 @@ const Analysis = ({ deep = false }: { deep?: boolean }) => {
     <div className="h-screen flex flex-col bg-background">
       <Header />
       <div className={web ? 'flex-1 overflow-y-auto' : 'contents'}>
-      {web && !deep && <Overview />}
-      {!showDeep ? null : !isPremium ?
+      {web && !reported && <Overview />}
+      {!isPremium ? (web && !reported ?
       <PremiumGate
-        kicker="Djupanalys · Pro"
+        kicker="Analys · Pro"
+        title="Vad som händer där du bor, på djupet."
+        description="Polisens händelser i din kommun, räknade och jämförda: när det händer, vad som ökar och hur kommunen står sig mot resten av Sverige."
+        points={[
+          'Risknivå och mest aktiva tider',
+          'Dag för dag och vecka för vecka',
+          'Din kommun jämförd med Sverige',
+          'Export till PDF och CSV',
+        ]}
+        free={{ to: '/statistik', label: 'Se brottsutvecklingen i hela Sverige gratis' }} /> :
+      <PremiumGate
+        kicker="Alla anmälda brott · Pro"
         title="Alla anmälda brott. Varenda en."
         description="Polisen berättar om en bråkdel av det som händer. Här ser du allt som anmäls i din kommun, månad för månad."
         points={[
           'Vilka brott som anmäls, jämfört med riket',
           'Var i kommunen det händer, område för område',
           'Din kommun mot alla andra, per invånare',
-          'Mest aktiva tider och export till PDF och CSV',
+          'Upptäckter och slutsatser, uträknade åt dig',
         ]}
-        free={{ to: '/statistik', label: 'Se brottsutvecklingen i hela Sverige gratis' }} /> :
+        free={{ to: '/statistik', label: 'Se brottsutvecklingen i hela Sverige gratis' }} />) :
 
 
       <section className={web ? 'mx-auto max-w-7xl px-4 pb-10 pt-5 md:px-6' : 'flex-1 overflow-y-auto pb-10'} aria-labelledby="djupanalys">
         <div className="ca-dark rounded-3xl bg-black pb-8 pt-5 text-white">
           <div className="flex flex-wrap items-start justify-between gap-3 px-5">
             <div>
-              <h2 id="djupanalys" className="text-[22px] font-bold tracking-tight">{web ? 'Djupanalys' : 'Analys'}</h2>
+              {reported && web
+                ? <h1 id="djupanalys" className="text-[22px] font-bold tracking-tight">Alla anmälda brott</h1>
+                : <h2 id="djupanalys" className="text-[22px] font-bold tracking-tight">{web ? 'Händelser på djupet' : 'Analys'}</h2>}
               <p className={`mt-0.5 text-[13px] ${MUTED}`}>
-                {filteredIncidents.length} händelser · uppdaterad kl {lastUpdated.toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' })}
+                {showEvents
+                  ? `${filteredIncidents.length} händelser · uppdaterad kl ${lastUpdated.toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' })}`
+                  : 'Alla brott som anmälts till Polisen, månad för månad. Inte bara de händelser Polisen berättar om.'}
               </p>
             </div>
-            <button onClick={() => {refetch();setLastUpdated(new Date());}} disabled={loading} aria-label="Uppdatera" className="flex h-10 w-10 items-center justify-center rounded-full bg-[#1c1c1e] text-white transition active:opacity-60 disabled:opacity-50">
+            {showEvents && <button onClick={() => {refetch();setLastUpdated(new Date());}} disabled={loading} aria-label="Uppdatera" className="flex h-10 w-10 items-center justify-center rounded-full bg-[#1c1c1e] text-white transition active:opacity-60 disabled:opacity-50">
               <RefreshCw className={`h-[18px] w-[18px] ${loading ? 'animate-spin' : ''}`} />
-            </button>
+            </button>}
           </div>
 
           <div className="mt-4 px-4">
@@ -573,6 +592,7 @@ const Analysis = ({ deep = false }: { deep?: boolean }) => {
               onSelect={(a) => {setFocusArea(null);setSelectedArea(a);}}
               onPickArea={(a) => {setFocusArea(a);setSelectedArea(a.kommun);}} />
           </div>
+          {showEvents && <>
           <div className="mt-3 max-w-md">
             <Segmented<TimeRange> options={TIME_RANGE_OPTIONS} value={timeRange} onChange={setTimeRange} />
             <div className="mt-2"><Segmented<SourceFilter> options={SOURCE_OPTIONS} value={source} onChange={setSource} /></div>
@@ -715,16 +735,19 @@ const Analysis = ({ deep = false }: { deep?: boolean }) => {
               </div>
             </div>
           )}
+          </>}
 
-          <ReportedCrimesDeep kommun={areaKommun} onSelectKommun={(k) => {setFocusArea(null);setSelectedArea(k);}} focusArea={focusArea?.kommun === areaKommun ? focusArea : null} />
+          {showReported && <ReportedCrimesDeep kommun={areaKommun} onSelectKommun={(k) => {setFocusArea(null);setSelectedArea(k);}} focusArea={focusArea?.kommun === areaKommun ? focusArea : null} />}
 
           {/* Last on the page, closed, so it does not get in the way */}
-          <div className="mx-4 mt-6">
-            <ExportData liveIncidents={liveIncidents} selectedArea={selectedArea} />
-          </div>
+          {showEvents && (
+            <div className="mx-4 mt-6">
+              <ExportData liveIncidents={liveIncidents} selectedArea={selectedArea} />
+            </div>
+          )}
 
           <p className={`mx-6 mt-6 text-center text-[12px] leading-snug ${FAINT}`}>
-            Källa: Polisens händelser på polisen.se. Inga personuppgifter visas.
+            {showEvents ? 'Källa: Polisens händelser på polisen.se. ' : 'Källa: Polisens listor över anmälda brott. '}Inga personuppgifter visas.
           </p>
         </div>
       </section>

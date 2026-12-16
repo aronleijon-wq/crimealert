@@ -97,6 +97,12 @@ const LazyFallback = () => (
   </div>
 );
 
+/** A page that moved: the same query (?kommun=Lund) on the new address */
+const KeepQueryRedirect = ({ to }: { to: string }) => {
+  const { search } = useLocation();
+  return <Navigate to={{ pathname: to, search }} replace />;
+};
+
 const App = () => (
   <ThemeProvider>
   <AuthProvider>
@@ -126,7 +132,9 @@ const App = () => (
           <Route path="/guider/:slug" element={<Guide />} />
           <Route path="/handelse/:id" element={<Handelse />} />
           <Route path="/analysis" element={isNativeApp() ? <NativeStats /> : <Analysis />} />
-          <Route path="/djupanalys" element={isNativeApp() ? <Navigate to="/analysis" replace /> : <Analysis deep />} />
+          <Route path="/anmalda-brott" element={isNativeApp() ? <Navigate to="/analysis" replace /> : <Analysis reported />} />
+          {/* The old name of the page; links from before keep their ?kommun= */}
+          <Route path="/djupanalys" element={<KeepQueryRedirect to={isNativeApp() ? '/analysis' : '/anmalda-brott'} />} />
           <Route path="/alerts" element={isNativeApp() ? <NativeAlerts /> : <Alerts />} />
           <Route path="/prisplan" element={isNativeApp() ? <AppPro /> : <Prisplan />} />
           {/* Stripe sends people back here after checkout (create-checkout), and older links point here */}
