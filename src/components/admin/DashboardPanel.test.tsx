@@ -76,6 +76,36 @@ describe('DashboardPanel', () => {
     expect(screen.getByText((_, el) => el?.tagName === 'SPAN' && el.textContent === 'anna@example.se bjöd in bo@example.se')).toBeInTheDocument();
   });
 
+  it('counts visits as people, next to page views', async () => {
+    const pulse = {
+      last24: { visits: 132, pageViews: 1047, signups: 1, reports: 0, push: 302, ask: 0, events: 102 },
+      reports7: 1, activity: null, growth: { thisWeek: 22, weekBefore: 29 }, visitorsSince: new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10),
+      funnel30: { visits: 260, pageViews: 280, signups: 136, proStarts: 13, paying: 13 },
+      sources: [],
+    };
+    invoke.mockResolvedValue({ data: { ...data, visitors: [{ day: '2026-11-14', mobile: 90, desktop: 38 }, { day: '2026-11-15', mobile: 100, desktop: 32 }], pulse }, error: null });
+    render(<DashboardPanel />);
+    await screen.findByRole('heading', { name: 'Översikt' });
+    // Today: people, with the pages they read under
+    expect(screen.getByText('132')).toBeInTheDocument();
+    expect(screen.getByText('1 047 sidvisningar')).toBeInTheDocument();
+    // 30 days: the people of each day added up, and the page views
+    // In the 30-day box and as the funnel's first step
+    expect(screen.getAllByText('260')).toHaveLength(2);
+    expect(screen.getByText('260 senaste veckan · 280 sidvisningar')).toBeInTheDocument();
+    expect(screen.getByText(/Besök är personer per dag, räknat sedan/)).toBeInTheDocument();
+    expect(screen.getByText('Besök per dag (personer), 30 dagar')).toBeInTheDocument();
+    expect(screen.getByText('Sidvisningar per dag, 30 dagar')).toBeInTheDocument();
+  });
+
+  it('shows no visits before they are counted, only page views', async () => {
+    invoke.mockResolvedValue({ data: { ...data, visitors: null }, error: null });
+    render(<DashboardPanel />);
+    await screen.findByRole('heading', { name: 'Översikt' });
+    expect(screen.getByText('280 sidvisningar')).toBeInTheDocument();
+    expect(screen.queryByText('Besök per dag (personer), 30 dagar')).toBeNull();
+  });
+
   it('says so when the numbers can not be fetched', async () => {
     invoke.mockResolvedValue({ data: null, error: new Error('nope') });
     render(<DashboardPanel />);

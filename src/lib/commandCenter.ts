@@ -2,11 +2,14 @@
 // "pulse": the way from a visit to paying, week against week, and how many come back.
 
 export interface Pulse {
-  last24: { visits: number; signups: number; reports: number | null; push: number | null; ask: number | null; events: number | null };
+  /** visits: people today (null before the migration unique_visitors); pageViews: pages they read */
+  last24: { visits: number | null; pageViews?: number; signups: number; reports: number | null; push: number | null; ask: number | null; events: number | null };
   reports7: number | null;
   activity: { dau: number; wau: number; mau: number; d7: { cohort: number; back: number }; d30: { cohort: number; back: number } } | null;
   growth: { thisWeek: number; weekBefore: number };
-  funnel30: { visits: number; signups: number; proStarts: number; paying: number };
+  /** The first day people were counted, when that is less than 30 days ago */
+  visitorsSince?: string | null;
+  funnel30: { visits: number; pageViews?: number; signups: number; proStarts: number; paying: number };
   sources: { source: string; visits: number }[];
 }
 

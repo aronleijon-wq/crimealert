@@ -26,7 +26,10 @@ interface Dashboard {
   devices: { app: number | null; web: number | null };
   engagement: { ask7: number | null; ask30: number | null; push7: number | null; places: number | null; reports30: number | null; freePro: number | null; invited: number | null };
   data: { events24h: number | null; eventsTotal: number | null };
+  /** Page views per day */
   visits: { day: string; mobile: number; desktop: number }[];
+  /** People per day (null before the migration unique_visitors; older answers lack it) */
+  visitors?: { day: string; mobile: number; desktop: number }[] | null;
   ai?: {
     answers7: number; answers30: number; cost7: number; cost30: number; costAll: number; costPerAnswer: number;
     byModel: { model: string; answers: number; cost: number }[]; byDay: { day: string; cost: number; answers: number }[];
@@ -146,8 +149,9 @@ const DashboardPanel = () => {
     { key: 'freePro', label: 'Gratis Pro', value: freeProN, color: 'var(--s4)', note: 'från inbjudningar och gåvor' },
     { key: 'free', label: 'Gratisplan', value: freeN, color: 'var(--s0)', note: '' },
   ];
-  const visits30 = d.visits.reduce((s, v) => s + v.mobile + v.desktop, 0);
-  const lastWeekVisits = d.visits.slice(-7).reduce((s, v) => s + v.mobile + v.desktop, 0);
+  const pageViews30 = d.visits.reduce((s, v) => s + v.mobile + v.desktop, 0);
+  const visitors30 = d.visitors ? d.visitors.reduce((s, v) => s + v.mobile + v.desktop, 0) : null;
+  const lastWeekVisitors = d.visitors ? d.visitors.slice(-7).reduce((s, v) => s + v.mobile + v.desktop, 0) : null;
 
   return (
     <section className="admin-dash space-y-4" aria-labelledby="oversikt-rubrik">
@@ -177,7 +181,11 @@ const DashboardPanel = () => {
         <Stat label="MRR" value={kr(r.mrr)} sub={`ARR ${kr(r.arr)}`} />
         <Stat label="Betalande kunder" value={n(paying)} sub={`${pct(paying, d.users.total)} av kontona · ${r.newLast30} nya, ${r.cancelledLast30} uppsagda på 30 dagar`} />
         <Stat label="Användare" value={n(d.users.total)} sub={`+${n(d.users.new30)} på 30 dagar, +${n(d.users.new7)} på 7`} />
-        <Stat label="Besök, 30 dagar" value={n(visits30)} sub={`${n(lastWeekVisits)} senaste veckan`} />
+        <Stat
+          label="Besök, 30 dagar"
+          value={visitors30 === null ? '–' : n(visitors30)}
+          sub={`${lastWeekVisitors === null ? '' : `${n(lastWeekVisitors)} senaste veckan · `}${n(pageViews30)} sidvisningar`}
+        />
       </div>
 
       <Card>
@@ -321,8 +329,27 @@ const DashboardPanel = () => {
         </Card>
       </div>
 
+      {d.visitors && d.visitors.length > 0 && (
+        <Card>
+          <CardHeader className="pb-1"><CardTitle className="text-base">Besök per dag (personer), 30 dagar</CardTitle></CardHeader>
+          <CardContent className="h-60">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={d.visitors} margin={{ top: 4, right: 8, left: -12, bottom: 0 }}>
+                <CartesianGrid vertical={false} stroke="hsl(var(--border))" />
+                <XAxis dataKey="day" tickFormatter={shortDay} tick={axis} tickLine={false} axisLine={false} minTickGap={24} />
+                <YAxis tick={axis} tickLine={false} axisLine={false} width={44} allowDecimals={false} />
+                <Tooltip cursor={{ fill: 'hsl(var(--muted))' }} contentStyle={tooltipStyle} labelFormatter={shortDay} formatter={(v: number, name) => [nf.format(v), name === 'mobile' ? 'Mobil' : 'Dator']} />
+                <Legend verticalAlign="top" align="left" height={32} wrapperStyle={{ top: 0, paddingLeft: 40 }} iconType="square" iconSize={9} formatter={(v) => <span className="text-xs text-muted-foreground">{v === 'mobile' ? 'Mobil' : 'Dator'}</span>} />
+                <Bar dataKey="mobile" stackId="v" fill="var(--s1)" stroke="hsl(var(--card))" strokeWidth={1} />
+                <Bar dataKey="desktop" stackId="v" fill="var(--s2)" stroke="hsl(var(--card))" strokeWidth={1} radius={[4, 4, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </CardContent>
+        </Card>
+      )}
+
       <Card>
-        <CardHeader className="pb-1"><CardTitle className="text-base">Besök per dag, 30 dagar</CardTitle></CardHeader>
+        <CardHeader className="pb-1"><CardTitle className="text-base">Sidvisningar per dag, 30 dagar</CardTitle></CardHeader>
         <CardContent className="h-60">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={d.visits} margin={{ top: 4, right: 8, left: -12, bottom: 0 }}>

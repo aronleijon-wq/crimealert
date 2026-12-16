@@ -14,12 +14,16 @@ const Box = ({ title, children, className = '' }: { title?: string; children: Re
   </div>
 );
 
-const Stat = ({ label, value }: { label: string; value: number | null }) => (
+const Stat = ({ label, value, sub }: { label: string; value: number | null; sub?: string }) => (
   <div className="rounded-lg border border-border bg-card px-3 py-2.5">
     <p className="text-xs text-muted-foreground">{label}</p>
     <p className="mt-0.5 text-2xl font-semibold tabular-nums">{n(value)}</p>
+    {sub && <p className="mt-0.5 text-[11px] text-muted-foreground">{sub}</p>}
   </div>
 );
+
+/** "17 dec." for the first day people were counted */
+const dayLabel = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString('sv-SE', { day: 'numeric', month: 'short' });
 
 const Bar = ({ width }: { width: number }) => (
   <div className="h-1.5 rounded-full bg-muted"><div className="h-1.5 rounded-full bg-primary" style={{ width: `${width}%` }} /></div>
@@ -42,7 +46,9 @@ const Return = ({ label, part, whole, hint }: { label: string; part: number; who
 };
 
 const CommandCenter = ({ pulse, generatedAt }: { pulse: Pulse; generatedAt: string }) => {
-  const { last24, activity, growth, funnel30, sources } = pulse;
+  const { last24, activity, growth, funnel30, sources, visitorsSince } = pulse;
+  // People have been counted for less than the 30 days the funnel covers
+  const countedSince = visitorsSince && Date.parse(`${visitorsSince}T00:00:00`) > Date.now() - 29 * 24 * 60 * 60 * 1000 ? visitorsSince : null;
   const wow = change(growth.thisWeek, growth.weekBefore);
   const steps = funnelSteps(funnel30);
   const topSource = Math.max(1, ...sources.map((s) => s.visits));
@@ -57,7 +63,7 @@ const CommandCenter = ({ pulse, generatedAt }: { pulse: Pulse; generatedAt: stri
           <p className="text-xs text-muted-foreground">Kl. {time}</p>
         </div>
         <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-          <Stat label="Besök idag" value={last24.visits} />
+          <Stat label="Besök idag" value={last24.visits} sub={last24.pageViews !== undefined ? `${n(last24.pageViews)} sidvisningar` : undefined} />
           <Stat label="Nya konton" value={last24.signups} />
           <Stat label="Rapporter" value={last24.reports} />
           <Stat label="Polishändelser" value={last24.events} />
@@ -108,6 +114,9 @@ const CommandCenter = ({ pulse, generatedAt }: { pulse: Pulse; generatedAt: stri
               </li>
             ))}
           </ol>
+          <p className="mt-3 text-xs text-muted-foreground">
+            Besök är personer per dag{countedSince ? `, räknat sedan ${dayLabel(countedSince)}` : ''}.{funnel30.pageViews !== undefined ? ` Sidvisningar: ${n(funnel30.pageViews)}.` : ''}
+          </p>
           <p className="mt-3 text-xs text-muted-foreground">
             Nya konton denna vecka: <b className="text-foreground">{n(growth.thisWeek)}</b> (veckan före {n(growth.weekBefore)}
             {wow !== null && <>, <span className={wow >= 0 ? 'text-green-600 dark:text-green-400' : 'text-destructive'}>{wow >= 0 ? '+' : ''}{wow} %</span></>}).
