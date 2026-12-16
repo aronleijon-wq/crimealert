@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 vi.stubGlobal('Deno', { env: { get: () => undefined } });
-const { segmentChanges, syncSegments, tierOfName, addToSegment, findSegments } = await import('../../supabase/functions/_shared/newsletterSegments');
+const { segmentChanges, syncSegments, tierOfName, isAllaName, addToSegment, findSegments } = await import('../../supabase/functions/_shared/newsletterSegments');
 
 const env = { apiKey: 're_test', audienceId: undefined };
 const noWait = async () => {};
@@ -57,6 +57,24 @@ describe('the Gratis and Pro segments', () => {
     expect(tierOfName('CrimeAlert Pro')).toBe('pro');
     expect(tierOfName('ALLA')).toBeNull();
     expect(tierOfName('Produktnyheter')).toBeNull();
+    expect(isAllaName('ALLA')).toBe(true);
+    expect(isAllaName('Alla användare')).toBe(true);
+    expect(isAllaName('Allan')).toBe(false);
+  });
+
+  it('put every account in ALLA, free or Pro, and take nobody out', async () => {
+    const r = fakeResend([
+      { id: 'seg_g', name: 'Gratis användare', emails: ['a@x.se', 'b@x.se'] },
+      { id: 'seg_p', name: 'Pro-användare', emails: ['p@x.se'] },
+      { id: 'seg_a', name: 'ALLA', emails: ['a@x.se', 'handlagd@x.se'] },
+    ]);
+    const result = await syncSegments(env, [
+      { email: 'a@x.se', pro: false },
+      { email: 'b@x.se', pro: false },
+      { email: 'p@x.se', pro: true },
+    ], Date.now() + 60_000, r.fetcher, noWait);
+    expect(result).toEqual({ added: 2, removed: 0, failed: 0, left: 0 });
+    expect(r.segments[2].emails.sort()).toEqual(['a@x.se', 'b@x.se', 'handlagd@x.se', 'p@x.se']);
   });
 
   it('move someone who got Pro first, and back when Pro ends', () => {
@@ -86,12 +104,16 @@ describe('the Gratis and Pro segments', () => {
 
   it('use the segments that are there and make the one that is missing', async () => {
     const r = fakeResend([{ id: 'seg_g', name: 'gratis användare', emails: [] }, { id: 'seg_a', name: 'ALLA', emails: [] }]);
-    expect(await findSegments(env, r.fetcher, noWait)).toEqual({ gratis: 'seg_g', pro: 'seg_3' });
+    expect(await findSegments(env, r.fetcher, noWait)).toEqual({ gratis: 'seg_g', pro: 'seg_3', alla: 'seg_a' });
     expect(r.segments.map((s) => s.name)).toContain('Pro-användare');
     // Ids from the secrets need no lookup
     const quiet = fakeResend([]);
-    expect(await findSegments({ ...env, gratisId: 'g', proId: 'p' }, quiet.fetcher, noWait)).toEqual({ gratis: 'g', pro: 'p' });
+    expect(await findSegments({ ...env, gratisId: 'g', proId: 'p', allaId: 'a' }, quiet.fetcher, noWait)).toEqual({ gratis: 'g', pro: 'p', alla: 'a' });
     expect(quiet.calls).toEqual([]);
+    // ALLA is never made
+    const none = fakeResend([{ id: 'seg_g', name: 'Gratis', emails: [] }, { id: 'seg_p', name: 'Pro', emails: [] }]);
+    expect(await findSegments(env, none.fetcher, noWait)).toEqual({ gratis: 'seg_g', pro: 'seg_p' });
+    expect(none.segments).toHaveLength(2);
   });
 
   it('make the contact when Resend does not have the address yet', async () => {
