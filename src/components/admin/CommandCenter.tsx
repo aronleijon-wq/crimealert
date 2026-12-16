@@ -46,9 +46,7 @@ const Return = ({ label, part, whole, hint }: { label: string; part: number; who
 };
 
 const CommandCenter = ({ pulse, generatedAt }: { pulse: Pulse; generatedAt: string }) => {
-  const { last24, activity, growth, funnel30, sources, visitorsSince } = pulse;
-  // People have been counted for less than the 30 days the funnel covers
-  const countedSince = visitorsSince && Date.parse(`${visitorsSince}T00:00:00`) > Date.now() - 29 * 24 * 60 * 60 * 1000 ? visitorsSince : null;
+  const { last24, activity, growth, funnel30, sources, funnelSince } = pulse;
   const wow = change(growth.thisWeek, growth.weekBefore);
   const steps = funnelSteps(funnel30);
   const topSource = Math.max(1, ...sources.map((s) => s.visits));
@@ -102,7 +100,7 @@ const CommandCenter = ({ pulse, generatedAt }: { pulse: Pulse; generatedAt: stri
       </div>
 
       <div className="grid gap-3 lg:grid-cols-2">
-        <Box title="Från besök till betalande, 30 dagar">
+        <Box title={funnelSince ? `Från besök till betalande, sedan ${dayLabel(funnelSince)}` : 'Från besök till betalande, 30 dagar'}>
           <ol className="space-y-3">
             {steps.map((s) => (
               <li key={s.label}>
@@ -115,7 +113,7 @@ const CommandCenter = ({ pulse, generatedAt }: { pulse: Pulse; generatedAt: stri
             ))}
           </ol>
           <p className="mt-3 text-xs text-muted-foreground">
-            Besök är personer per dag{countedSince ? `, räknat sedan ${dayLabel(countedSince)}` : ''}.{funnel30.pageViews !== undefined ? ` Sidvisningar: ${n(funnel30.pageViews)}.` : ''}
+            Besök är personer per dag{funnelSince ? `. De räknas sedan ${dayLabel(funnelSince)}, så tratten visar dagarna sedan dess` : ''}.{funnel30.pageViews !== undefined ? ` Sidvisningar på 30 dagar: ${n(funnel30.pageViews)}.` : ''}
           </p>
           <p className="mt-3 text-xs text-muted-foreground">
             Nya konton denna vecka: <b className="text-foreground">{n(growth.thisWeek)}</b> (veckan före {n(growth.weekBefore)}

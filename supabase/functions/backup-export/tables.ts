@@ -1,6 +1,8 @@
 // The tables backup-export hands out, each with the columns to sort by, so that page after page
 // of 1000 rows neither skips nor repeats a row. Made from src/integrations/supabase/types.ts;
-// apns_provider_token (a signing token) is left out on purpose. A new table goes here too.
+// apns_provider_token (a signing token) is left out on purpose, and so are visitor_salts and
+// visitor_hashes (the day's secret and the visitors' hashes, deleted each night so nobody can be
+// followed; a copy would keep them). A new table goes here too.
 export const BACKUP_TABLES: Record<string, string[]> = {
   admin_alert_log: ["key", "told_at"],
   ai_usage: ["id", "created_at", "cache_read_tokens", "cache_write_tokens", "input_tokens", "model", "output_tokens"],
@@ -45,6 +47,7 @@ export const BACKUP_TABLES: Record<string, string[]> = {
   traffic_sources: ["day", "source", "visits"],
   user_blocks: ["created_at", "blocked_id", "blocker_id", "via_report"],
   user_roles: ["id", "user_id", "role"],
+  visitor_counts: ["day", "device", "visitors"],
   watch_places: ["id", "user_id", "created_at", "kind", "label", "lat", "lng", "radius_km"],
   weekly_summary_log: ["user_id", "sent_at", "week"],
 };

@@ -2,13 +2,16 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { BACKUP_TABLES } from '../../supabase/functions/backup-export/tables';
 
+// A signing token, and the day's secret and hashes that count visitors (deleted each night)
+const NOT_COPIED = ['apns_provider_token', 'visitor_salts', 'visitor_hashes'];
+
 describe('the weekly backup', () => {
-  it('copies every table there is, but the signing token', () => {
+  it('copies every table there is, but the signing token and the visitor secrets', () => {
     const types = readFileSync('src/integrations/supabase/types.ts', 'utf8');
     const tables = types.slice(types.indexOf('Tables: {'), types.indexOf('Views: {'));
-    const names = [...tables.matchAll(/\n {6}(\w+): \{\n {8}Row: \{/g)].map((m) => m[1]).filter((n) => n !== 'apns_provider_token');
+    const names = [...tables.matchAll(/\n {6}(\w+): \{\n {8}Row: \{/g)].map((m) => m[1]).filter((n) => !NOT_COPIED.includes(n));
     expect(Object.keys(BACKUP_TABLES).sort()).toEqual(names.sort());
-    expect(BACKUP_TABLES).not.toHaveProperty('apns_provider_token');
+    for (const name of NOT_COPIED) expect(BACKUP_TABLES).not.toHaveProperty(name);
     for (const order of Object.values(BACKUP_TABLES)) expect(order.length).toBeGreaterThan(0);
   });
 });
