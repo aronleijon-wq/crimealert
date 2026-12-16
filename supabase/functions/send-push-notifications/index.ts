@@ -902,7 +902,8 @@ Deno.serve(async (req) => {
       }
 
       const sent = results.filter((result) => result.ok).length;
-      console.log('Push test result', JSON.stringify({ requestUserId, sent, subscriptionCount: subscriptions.length, results }));
+      // The log names the push service, never the device's own address (the answer goes to its owner only)
+      console.log('Push test result', JSON.stringify({ requestUserId, sent, subscriptionCount: subscriptions.length, results: results.map(({ endpoint, ...r }) => ({ provider: pushProvider(endpoint), ...r })) }));
 
       return new Response(JSON.stringify({ sent, subscriptionCount: subscriptions.length, expired_cleaned: expiredEndpoints.length, results }), {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },

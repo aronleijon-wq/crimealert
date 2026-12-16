@@ -6,6 +6,9 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
+/** Messages a whole hour may bring in, from everyone together */
+const MAX_PER_HOUR = 30;
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -46,6 +49,21 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
+
+    // Anyone can send, so a flood is stopped: at most MAX_PER_HOUR messages an hour in all, and
+    // one a minute from the same address
+    const hourAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+    const minuteAgo = new Date(Date.now() - 60 * 1000).toISOString();
+    const [{ count: lastHour }, { count: sameSender }] = await Promise.all([
+      supabaseAdmin.from("contact_messages").select("id", { count: "exact", head: true }).gte("created_at", hourAgo),
+      supabaseAdmin.from("contact_messages").select("id", { count: "exact", head: true }).eq("email", trimEmail).gte("created_at", minuteAgo),
+    ]);
+    if ((lastHour ?? 0) >= MAX_PER_HOUR || (sameSender ?? 0) > 0) {
+      return new Response(JSON.stringify({ error: "För många meddelanden just nu. Försök igen om en stund." }), {
+        status: 429,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
 
     const { error } = await supabaseAdmin
       .from("contact_messages")
