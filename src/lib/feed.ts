@@ -5,6 +5,7 @@ import { CRISIS_DEFAULT_DURATION_MS, filterIncidentsForMap, linkTrafficDuplicate
 import { watchedKommunFor } from '../../supabase/functions/_shared/notifications';
 import { specificTopicsOf } from '../../supabase/functions/_shared/sources/topics';
 import { illustrationFor } from '@/lib/eventIllustration';
+import { teaserLine } from '@/lib/descriptionTeaser';
 
 export type FeedKind = 'police' | 'community' | 'traffic' | 'vma' | 'crisis' | 'news';
 
@@ -18,6 +19,8 @@ export interface FeedItem {
   bodyLocked: boolean;
   /** body is the start of the text, the rest is with Pro ("Läs mer med Pro") */
   bodyIsPreview: boolean;
+  /** With a preview: what the rest tells ("Hela texten berättar …", lib/descriptionTeaser) */
+  bodyTeaser?: string;
   /** Signed out: the text is there for anyone with an account, a free one too */
   bodyNeedsAccount?: boolean;
   area: string;
@@ -140,6 +143,7 @@ function incidentToItem(incident: Incident, isPremium: boolean, alsoReported: In
       (kind === 'police' && !isSummary && (!incident.description || incident.descriptionTruncated === true))
       || (kind === 'traffic' && !!incident.description)),
     bodyIsPreview: !isPremium && kind === 'police' && incident.descriptionTruncated === true,
+    bodyTeaser: (!isPremium && kind === 'police' && incident.descriptionTruncated === true && teaserLine(incident.descriptionHidden)) || undefined,
     area: incident.area,
     time: incident.time,
     timestamp: parseIncidentTime(incident.time)?.getTime() ?? 0,

@@ -33,6 +33,7 @@ import { trackEventView } from '@/lib/monitoring';
 import { illustrationFocus, illustrationFor } from '@/lib/eventIllustration';
 import { isSummaryPart } from '../../supabase/functions/_shared/summaryEvents';
 import { watchedKommunFor } from '../../supabase/functions/_shared/notifications';
+import { teaserLine } from '@/lib/descriptionTeaser';
 
 const fullTime = (time: string) =>
   parseIncidentTime(time)?.toLocaleString('sv-SE', {
@@ -206,6 +207,9 @@ const Handelse = () => {
                     </p>
                     {!isPremium && !isSummary && incident.descriptionTruncated && (
                       <>
+                        {teaserLine(incident.descriptionHidden) && (
+                          <p className="mt-3 text-[15px] font-medium leading-snug text-foreground">{teaserLine(incident.descriptionHidden)}</p>
+                        )}
                         <Link to="/prisplan" className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline">
                           <Lock className="h-3.5 w-3.5" aria-hidden /> {offer.trial ? `Läs resten: ${offer.cta.charAt(0).toLowerCase()}${offer.cta.slice(1)}` : 'Läs mer med Pro'}
                         </Link>
