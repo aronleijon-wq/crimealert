@@ -284,7 +284,7 @@ const createPopupContent = (inc: Incident, isPremium: boolean, compact = false) 
 
       ${inc.description && (isPremium || descriptionIsFree || isPoliceEvent(inc))
         ? `<p style="font-size:${sz(11.5,9.5)}px;color:${P.dim};margin:0 0 ${sz(11,6)}px;line-height:1.6;border-left:2px solid ${config.color};padding-left:${sz(9,6)}px;">${safeDescription}${teaser ? `<span style="display:block;margin-top:${sz(5,4)}px;color:${P.text};font-weight:500;">${sanitizeHTML(teaser)}</span>` : ''}${!isPremium && inc.descriptionTruncated
-            ? ` <a href="/prisplan" onclick="event.preventDefault();window.dispatchEvent(new CustomEvent('crimealert-pro'))" style="display:inline-flex;align-items:center;gap:4px;white-space:nowrap;color:${P.red};font-weight:600;text-decoration:none;">${svgIcon('lock', sz(10, 8))} Läs mer med Pro</a>`
+            ? ` <a href="/prisplan" onclick="event.preventDefault();window.dispatchEvent(new CustomEvent('crimealert-pro'))" style="display:inline-flex;align-items:center;gap:4px;white-space:nowrap;color:${P.red};font-weight:600;text-decoration:none;">${svgIcon('lock', sz(10, 8))} Fortsätt läsa med Pro</a>`
             : ''}</p>`
         : inc.descriptionLocked
           ? `<a href="/auth?mode=signup" onclick="event.preventDefault();window.dispatchEvent(new CustomEvent('crimealert-signup'))" style="font-size:${sz(11,9.5)}px;color:${P.red};font-weight:600;text-decoration:none;margin:0 0 ${sz(11,6)}px;display:flex;align-items:center;gap:5px;">${svgIcon('lock', sz(11, 9))} Skapa ett gratis konto för att läsa vad som hänt</a>`

@@ -108,12 +108,15 @@ describe('event page', () => {
   });
 
   it('shows free users the start of the description the server sends, and the rest with Pro', () => {
-    state.incidents = [event('e1', 'Malmö', 1, { description: 'Brand i flerfamiljshus.', descriptionTruncated: true })];
+    state.incidents = [event('e1', 'Malmö', 1, { description: 'Brand i flerfamiljshus. Räddningstjänsten är på…', descriptionTruncated: true, descriptionHidden: ['om någon har gripits'] })];
     renderAt('/handelse/e1');
-    expect(screen.getByText('Brand i flerfamiljshus.')).toBeInTheDocument();
-    // The free week first, while one is offered
-    expect(screen.getByRole('link', { name: /Läs resten: prova Pro gratis i 7 dagar/ })).toHaveAttribute('href', '/prisplan');
-    expect(screen.getAllByText(/Avsluta när du vill/).length).toBeGreaterThan(0);
+    expect(screen.getByText('Brand i flerfamiljshus. Räddningstjänsten är på…')).toBeInTheDocument();
+    // What the rest tells, and a clear button to read on, with the free week while one is offered
+    expect(screen.getByText('Hela texten berättar om någon har gripits.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Fortsätt läsa/ })).toHaveAttribute('href', '/prisplan');
+    expect(screen.getByText(/Prova Pro gratis i 7 dagar/)).toBeInTheDocument();
+    // Polisen's page holds the whole text, so it is not linked
+    expect(screen.queryByRole('link', { name: /Polisen.se/ })).toBeNull();
   });
 
   it('says the description is with Pro when the server sends none', () => {

@@ -7,6 +7,7 @@ import { incidentTypeIcon } from '@/lib/typeIcons';
 import { useIsPremium } from '@/hooks/useIsPremium';
 import { useNavigate } from 'react-router-dom';
 import { teaserLine } from '@/lib/descriptionTeaser';
+import ContinueReading from '@/components/ContinueReading';
 
 interface IncidentDetailProps {
   incident: Incident;
@@ -88,21 +89,12 @@ const IncidentDetail = ({ incident, onClose }: IncidentDetailProps) => {
       {/* Description */}
       {incident.description && (isPremium || incident.type === 'crisis' || isPoliceEvent(incident)) ? (
         // Without Pro the server sends the start of a police description; the rest is with Pro
-        <p className="text-xs text-muted-foreground mb-3 leading-relaxed">
-          {incident.description}
-          {!isPremium && incident.descriptionTruncated && teaserLine(incident.descriptionHidden) && (
-            <span className="mt-1 block font-medium text-foreground">{teaserLine(incident.descriptionHidden)}</span>
-          )}
+        <div className="mb-3">
+          <p className="text-xs text-muted-foreground leading-relaxed">{incident.description}</p>
           {!isPremium && incident.descriptionTruncated && (
-            canSellPro() ? (
-              <button onClick={() => navigate('/prisplan')} className="ml-1 inline-flex items-center gap-1 font-semibold text-primary hover:underline">
-                <Lock className="h-3 w-3" aria-hidden /> {offer.trial ? `Läs mer: ${offer.cta.charAt(0).toLowerCase()}${offer.cta.slice(1)}` : 'Läs mer med Pro'}
-              </button>
-            ) : (
-              <span className="ml-1 inline-flex items-center gap-1 font-medium text-primary"><Lock className="h-3 w-3" aria-hidden /> Resten ingår i Pro</span>
-            )
+            <ContinueReading teaser={teaserLine(incident.descriptionHidden)} />
           )}
-        </p>
+        </div>
       ) : !isPremium && (
         // Trafikverket's texts and citizen reports are Pro: shown blurred
         <div className="relative mb-3">

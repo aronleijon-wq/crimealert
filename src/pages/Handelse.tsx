@@ -34,6 +34,7 @@ import { illustrationFocus, illustrationFor } from '@/lib/eventIllustration';
 import { isSummaryPart } from '../../supabase/functions/_shared/summaryEvents';
 import { watchedKommunFor } from '../../supabase/functions/_shared/notifications';
 import { teaserLine } from '@/lib/descriptionTeaser';
+import ContinueReading from '@/components/ContinueReading';
 
 const fullTime = (time: string) =>
   parseIncidentTime(time)?.toLocaleString('sv-SE', {
@@ -206,15 +207,7 @@ const Handelse = () => {
                       {incident.description}
                     </p>
                     {!isPremium && !isSummary && incident.descriptionTruncated && (
-                      <>
-                        {teaserLine(incident.descriptionHidden) && (
-                          <p className="mt-3 text-[15px] font-medium leading-snug text-foreground">{teaserLine(incident.descriptionHidden)}</p>
-                        )}
-                        <Link to="/prisplan" className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline">
-                          <Lock className="h-3.5 w-3.5" aria-hidden /> {offer.trial ? `Läs resten: ${offer.cta.charAt(0).toLowerCase()}${offer.cta.slice(1)}` : 'Läs mer med Pro'}
-                        </Link>
-                        {offer.trial && <p className="mt-1 text-xs text-muted-foreground">{offer.note}</p>}
-                      </>
+                      <ContinueReading size="page" teaser={teaserLine(incident.descriptionHidden)} />
                     )}
                   </div>
                 ) : incident.descriptionLocked ? (
@@ -253,7 +246,8 @@ const Handelse = () => {
                     fileName="crimealert.png"
                     className={secondaryButton}
                   />
-                  {policeUrl && (
+                  {/* Polisen's page holds the whole text, which without Pro is only its start */}
+                  {policeUrl && (isPremium || isTraffic || isSummary || !incident.descriptionTruncated) && (
                     <a href={policeUrl} target="_blank" rel="noopener noreferrer" className={secondaryButton}>
                       <ExternalLink className="h-4 w-4" /> {isTraffic ? 'Trafikverket.se' : isSummaryPart(incident.id) ? 'Polisens sammanfattning' : 'Polisen.se'}
                     </a>

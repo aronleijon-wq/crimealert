@@ -17,6 +17,7 @@ import { formatTimeAgo } from '@/lib/timeAgo';
 import { incidentTypeIcon } from '@/lib/typeIcons';
 import CommentThread from './CommentThread';
 import MediaBanner from './MediaBanner';
+import ContinueReading from '@/components/ContinueReading';
 
 const KINDS: Record<FeedItem['kind'], { label: string; icon: LucideIcon; accent: string }> = {
   police: { label: 'Polisen', icon: Shield, accent: incidentTypeConfig.police.color },
@@ -160,13 +161,7 @@ const FeedCard = ({ item, engagement, onToggleReaction, onCommentCount, photoCou
           </Link>
         )}
         {item.bodyLocked && (item.bodyIsPreview ? (
-          <>
-            {item.bodyTeaser && <p className="mt-1.5 text-xs leading-snug text-[hsl(var(--ca-text-2))]">{item.bodyTeaser}</p>}
-            <Link to="/prisplan" className="mt-1.5 inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline">
-              <Lock className="h-3 w-3" aria-hidden />
-              {offer.trial ? `Läs mer: ${offer.cta.charAt(0).toLowerCase()}${offer.cta.slice(1)}` : 'Läs mer med Pro'}
-            </Link>
-          </>
+          <ContinueReading teaser={item.bodyTeaser ?? null} />
         ) : (
           <Link
             to="/prisplan"
