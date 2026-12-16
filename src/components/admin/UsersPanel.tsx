@@ -1,9 +1,11 @@
-// "Användare och rapporter" on the admin page: the latest citizen reports with who wrote them, and
-// every account by e-mail and name (admin-users). From here an admin deletes a report, shuts a
+// "Användare och rapporter" on the admin page: the latest citizen reports and comments with who
+// wrote them, and every account by e-mail and name (admin-users) with what it has written. From
+// here an admin deletes a report or a comment, shuts a
 // writer out from writing reports and comments (posting_bans, which submit-community-report and
 // the comments' rule check), or lets them back in. The database allows admins all three
 // (migration 20261020200000_moderation).
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Loader2, Search, Trash2, UserX, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -25,7 +27,16 @@ interface Report {
   status: string;
 }
 
+interface Comment {
+  id: string;
+  user_id: string;
+  incident_id: string;
+  text: string;
+  created_at: string;
+}
+
 const REPORT_COLUMNS = 'id, user_id, category, title, description, area, created_at, image_url, status';
+const COMMENT_COLUMNS = 'id, user_id, incident_id, text, created_at';
 const LATEST = 40;
 const SHOWN = 50;
 
@@ -34,8 +45,13 @@ const dayOf = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('s
 const categoryLabel = (c: string) => (REPORT_CATEGORY_LABELS as Record<string, string>)[c] ?? c;
 
 // The reports table's columns are newer than the typed client in places
-type Untyped = { from: (t: string) => { select: (c: string) => { order: (k: string, o: { ascending: boolean }) => { limit: (n: number) => PromiseLike<{ data: Report[] | null; error: unknown }> }; eq: (k: string, v: string) => { order: (k: string, o: { ascending: boolean }) => PromiseLike<{ data: Report[] | null; error: unknown }> } } } };
-const reportsTable = () => (supabase as unknown as Untyped).from('community_reports');
+type Untyped<T> = { from: (t: string) => { select: (c: string) => { order: (k: string, o: { ascending: boolean }) => { limit: (n: number) => PromiseLike<{ data: T[] | null; error: unknown }> }; eq: (k: string, v: string) => { order: (k: string, o: { ascending: boolean }) => PromiseLike<{ data: T[] | null; error: unknown }> } } } };
+const reportsTable = () => (supabase as unknown as Untyped<Report>).from('community_reports');
+const commentsTable = () => (supabase as unknown as Untyped<Comment>).from('incident_comments');
+
+/** Where a comment was written: a kommun's chat ("kommun:Nacka") or under an event */
+const commentPlace = (incidentId: string) =>
+  incidentId.startsWith('kommun:') ? { label: `Chatten för ${incidentId.slice(7)}`, to: null } : { label: 'Under en händelse', to: `/handelse/${encodeURIComponent(incidentId)}` };
 
 /** One report with its writer and what an admin can do with it */
 const ReportRow = ({ report, author, busy, onDelete, onDeleteAndBan }: {
@@ -61,27 +77,55 @@ const ReportRow = ({ report, author, busy, onDelete, onDeleteAndBan }: {
   </div>
 );
 
+/** One comment with its writer, where it was written and what an admin can do with it */
+const CommentRow = ({ comment, author, busy, onDelete, onDeleteAndBan }: {
+  comment: Comment; author?: AdminUser; busy: boolean; onDelete: () => void; onDeleteAndBan?: () => void;
+}) => {
+  const place = commentPlace(comment.incident_id);
+  return (
+    <div className="rounded-lg border border-border p-3">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+        {place.to ? <Link to={place.to} className="font-semibold text-foreground hover:underline">{place.label}</Link> : <span className="font-semibold text-foreground">{place.label}</span>}
+        <span>· {when(comment.created_at)}</span>
+      </div>
+      {onDeleteAndBan && <p className="mt-1 text-xs text-muted-foreground">Av {authorLabel(author)}{author?.banned_at ? ' · avstängd' : ''}</p>}
+      <p className="mt-2 whitespace-pre-wrap break-words text-sm">{comment.text}</p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button size="sm" variant="destructive" disabled={busy} onClick={onDelete}><Trash2 className="mr-1.5 h-3.5 w-3.5" />Ta bort</Button>
+        {onDeleteAndBan && !author?.banned_at && (
+          <Button size="sm" variant="outline" disabled={busy} onClick={onDeleteAndBan}><UserX className="mr-1.5 h-3.5 w-3.5" />Ta bort och stäng av</Button>
+        )}
+      </div>
+    </div>
+  );
+};
+
 const UsersPanel = () => {
   const [users, setUsers] = useState<AdminUser[] | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
-  const [tab, setTab] = useState<'reports' | 'users'>('reports');
+  const [tab, setTab] = useState<'reports' | 'comments' | 'users'>('reports');
   const [latest, setLatest] = useState<Report[] | null>(null);
+  const [latestComments, setLatestComments] = useState<Comment[] | null>(null);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<UserFilter>('all');
   const [shown, setShown] = useState(SHOWN);
-  const [open, setOpen] = useState<string | null>(null);
+  /** The account whose reports or comments are open under it */
+  const [open, setOpen] = useState<{ id: string; kind: 'reports' | 'comments' } | null>(null);
   const [theirs, setTheirs] = useState<Report[] | null>(null);
+  const [theirComments, setTheirComments] = useState<Comment[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setFailed(null);
-    const [{ data, error }, { data: reports }] = await Promise.all([
+    const [{ data, error }, { data: reports }, { data: comments }] = await Promise.all([
       supabase.functions.invoke<{ users?: AdminUser[]; error?: string }>('admin-users', { body: {} }),
       reportsTable().select(REPORT_COLUMNS).order('created_at', { ascending: false }).limit(LATEST),
+      commentsTable().select(COMMENT_COLUMNS).order('created_at', { ascending: false }).limit(LATEST),
     ]);
     if (error || !data?.users) setFailed(data?.error ?? 'Funktionen admin-users svarar inte. Är den deployad?');
     else setUsers(data.users);
     setLatest(reports ?? []);
+    setLatestComments(comments ?? []);
   }, []);
   useEffect(() => { void load(); }, [load]);
 
@@ -139,12 +183,40 @@ const UsersPanel = () => {
     }
   };
 
-  const toggleReports = async (user: AdminUser) => {
-    if (open === user.id) { setOpen(null); return; }
-    setOpen(user.id);
-    setTheirs(null);
-    const { data } = await reportsTable().select(REPORT_COLUMNS).eq('user_id', user.id).order('created_at', { ascending: false });
-    setTheirs(data ?? []);
+  const removeComment = async (comment: Comment, andBan: boolean) => {
+    const author = byId.get(comment.user_id);
+    const question = andBan
+      ? `Ta bort kommentaren och stänga av ${author?.email ?? 'skribenten'}?`
+      : 'Ta bort kommentaren? Det går inte att ångra.';
+    if (!window.confirm(question)) return;
+    setBusy(comment.id);
+    try {
+      const { error } = await supabase.from('incident_comments').delete().eq('id', comment.id);
+      if (error) throw error;
+      if (andBan && author) await ban(author, comment.id);
+      setLatestComments((all) => all?.filter((c) => c.id !== comment.id) ?? null);
+      setTheirComments((all) => all?.filter((c) => c.id !== comment.id) ?? null);
+      if (author) patchUser(author.id, { comments: Math.max(0, author.comments - 1) });
+      toast.success(andBan ? 'Borttagen, och skribenten kan inte skriva mer.' : 'Kommentaren är borttagen.');
+    } catch {
+      toast.error('Det gick inte. Försök igen.');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const toggle = async (user: AdminUser, kind: 'reports' | 'comments') => {
+    if (open?.id === user.id && open.kind === kind) { setOpen(null); return; }
+    setOpen({ id: user.id, kind });
+    if (kind === 'reports') {
+      setTheirs(null);
+      const { data } = await reportsTable().select(REPORT_COLUMNS).eq('user_id', user.id).order('created_at', { ascending: false });
+      setTheirs(data ?? []);
+    } else {
+      setTheirComments(null);
+      const { data } = await commentsTable().select(COMMENT_COLUMNS).eq('user_id', user.id).order('created_at', { ascending: false });
+      setTheirComments(data ?? []);
+    }
   };
 
   const FILTERS: { value: UserFilter; label: string }[] = [
@@ -160,11 +232,12 @@ const UsersPanel = () => {
           <Users className="h-6 w-6 text-primary" aria-hidden />
           <div>
             <CardTitle className="text-xl">Användare och rapporter</CardTitle>
-            <CardDescription>Ta bort rapporter, och stäng av den som missköter sig. En avstängd kan inte skriva rapporter eller kommentarer.</CardDescription>
+            <CardDescription>Ta bort rapporter och kommentarer, och stäng av den som missköter sig. En avstängd kan inte skriva rapporter eller kommentarer.</CardDescription>
           </div>
         </div>
-        <div className="mt-4 flex gap-2" role="tablist" aria-label="Visa">
+        <div className="mt-4 flex flex-wrap gap-2" role="tablist" aria-label="Visa">
           <Button size="sm" role="tab" aria-selected={tab === 'reports'} variant={tab === 'reports' ? 'default' : 'outline'} onClick={() => setTab('reports')}>Senaste rapporter</Button>
+          <Button size="sm" role="tab" aria-selected={tab === 'comments'} variant={tab === 'comments' ? 'default' : 'outline'} onClick={() => setTab('comments')}>Senaste kommentarer</Button>
           <Button size="sm" role="tab" aria-selected={tab === 'users'} variant={tab === 'users' ? 'default' : 'outline'} onClick={() => setTab('users')}>
             Användare{users ? ` (${users.length})` : ''}
           </Button>
@@ -179,6 +252,13 @@ const UsersPanel = () => {
           ) : latest.map((r) => (
             <ReportRow key={r.id} report={r} author={byId.get(r.user_id)} busy={busy === r.id}
               onDelete={() => remove(r, false)} onDeleteAndBan={() => remove(r, true)} />
+          ))
+        ) : tab === 'comments' ? (
+          latestComments === null ? <Loader2 className="h-5 w-5 animate-spin text-primary" /> : latestComments.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Inga kommentarer.</p>
+          ) : latestComments.map((c) => (
+            <CommentRow key={c.id} comment={c} author={byId.get(c.user_id)} busy={busy === c.id}
+              onDelete={() => removeComment(c, false)} onDeleteAndBan={() => removeComment(c, true)} />
           ))
         ) : users === null ? (
           !failed && <Loader2 className="h-5 w-5 animate-spin text-primary" />
@@ -212,8 +292,13 @@ const UsersPanel = () => {
                     </div>
                     <div className="flex flex-wrap gap-2">
                       {u.reports > 0 && (
-                        <Button size="sm" variant="outline" aria-expanded={open === u.id} onClick={() => toggleReports(u)}>
-                          {open === u.id ? 'Dölj rapporter' : `Rapporter (${u.reports})`}
+                        <Button size="sm" variant="outline" aria-expanded={open?.id === u.id && open.kind === 'reports'} onClick={() => toggle(u, 'reports')}>
+                          {open?.id === u.id && open.kind === 'reports' ? 'Dölj rapporter' : `Rapporter (${u.reports})`}
+                        </Button>
+                      )}
+                      {u.comments > 0 && (
+                        <Button size="sm" variant="outline" aria-expanded={open?.id === u.id && open.kind === 'comments'} onClick={() => toggle(u, 'comments')}>
+                          {open?.id === u.id && open.kind === 'comments' ? 'Dölj kommentarer' : `Kommentarer (${u.comments})`}
                         </Button>
                       )}
                       {u.banned_at ? (
@@ -223,12 +308,21 @@ const UsersPanel = () => {
                       )}
                     </div>
                   </div>
-                  {open === u.id && (
+                  {open?.id === u.id && open.kind === 'reports' && (
                     <div className="mt-3 space-y-2">
                       {theirs === null ? <Loader2 className="h-4 w-4 animate-spin text-primary" /> : theirs.length === 0 ? (
                         <p className="text-sm text-muted-foreground">Inga rapporter kvar.</p>
                       ) : theirs.map((r) => (
                         <ReportRow key={r.id} report={r} busy={busy === r.id} onDelete={() => remove(r, false)} />
+                      ))}
+                    </div>
+                  )}
+                  {open?.id === u.id && open.kind === 'comments' && (
+                    <div className="mt-3 space-y-2">
+                      {theirComments === null ? <Loader2 className="h-4 w-4 animate-spin text-primary" /> : theirComments.length === 0 ? (
+                        <p className="text-sm text-muted-foreground">Inga kommentarer kvar.</p>
+                      ) : theirComments.map((c) => (
+                        <CommentRow key={c.id} comment={c} busy={busy === c.id} onDelete={() => removeComment(c, false)} />
                       ))}
                     </div>
                   )}
