@@ -1,44 +1,54 @@
-// What a visitor without Pro reads of Polisen's description: about the first sentence, then "Läs
-// mer med Pro". Cut on the server (police-events), so the rest of the text never reaches them.
+// What a visitor without Pro reads of Polisen's description: the start, stopped like a
+// cliffhanger right before what happened ("…har kört över en…"), then a line on what the rest
+// tells and "Läs mer med Pro". Cut on the server (police-events), so the rest never reaches them.
 //
-// Most of Polisen's texts are one or two sentences (about 170 characters). The first sentence
-// says what happened; what the police did, who was hurt or taken, and exactly where come after.
-// So a visitor sees the first sentence, or about a third of a text of one sentence.
+// The cut is made after a small word that promises more (en, ett, flera, i, på, mot, över…),
+// as late as it can be in the middle part of the text, so the visitor knows what kind of event it
+// is but not how it turned out.
 
 /** Texts this short are shown whole: there is nothing to hold back in "Brand i bil." */
-export const PREVIEW_MIN_CHARS = 60;
-/** About this share of the text is shown */
-export const PREVIEW_SHARE = 0.35;
-/** And never more than about this many characters */
-export const PREVIEW_MAX_CHARS = 140;
-/** A first sentence this much longer than the share is still shown whole, rather than cut */
-const WHOLE_SENTENCE_SLACK = 1.25;
+export const PREVIEW_MIN_CHARS = 40;
+/** The cut falls in this part of the text */
+const WINDOW_FROM = 0.35;
+const WINDOW_TO = 0.7;
+/** And never later than this many characters */
+export const PREVIEW_MAX_CHARS = 110;
+/** At least this much is left to read after the cut */
+const MIN_REST_CHARS = 8;
 
-// A sentence ends at . ! or ? followed by space and a capital letter or digit, but not after the
-// abbreviations Polisen writes ("Kl. 14", "ca. tio", "t.ex. Hageby")
-const SENTENCE_END = /[.!?]\s+(?=[A-ZÅÄÖÉ0-9"'(–-])/gu;
-const ABBREVIATIONS = new Set(['kl', 'ca', 'nr', 'st', 'resp', 'jfr', 'bl.a', 't.ex', 'm.fl', 'm.m', 'p.g.a', 's.k', 'o.s.v', 'f.d', 'dvs', 'tel']);
+// Words to stop after, by how much they promise: a number or "en/ett" (what?), a place or a
+// direction (where? at whom?), a joint (and then?)
+const HOOK_WORDS: Record<string, number> = Object.fromEntries([
+  ...['en', 'ett', 'flera', 'två', 'tre', 'fyra', 'några', 'någon', 'något', 'ytterligare', 'den', 'det', 'de'].map((w) => [w, 3]),
+  ...['i', 'på', 'mot', 'med', 'över', 'till', 'av', 'vid', 'från', 'efter', 'under', 'in', 'ut', 'ner', 'utanför', 'bakom', 'genom', 'om'].map((w) => [w, 2]),
+  ...['att', 'som', 'och', 'men', 'då', 'när', 'där'].map((w) => [w, 1]),
+]);
 
-function sentencesOf(text: string): string[] {
-  const out: string[] = [];
-  let start = 0;
-  for (const m of text.matchAll(SENTENCE_END)) {
-    const end = (m.index ?? 0) + 1;
-    const word = text.slice(start, end - 1).split(/\s/).pop()?.toLowerCase() ?? '';
-    if (m[0][0] === '.' && ABBREVIATIONS.has(word)) continue;
-    out.push(text.slice(start, end).trim());
-    start = (m.index ?? 0) + m[0].length;
+/**
+ * Where to stop: after the most promising hook word in the window, the later the better, else at
+ * a word near the end of the window. Returns the number of characters shown.
+ */
+export function cliffhangerCut(full: string): number {
+  const from = Math.round(full.length * WINDOW_FROM);
+  const to = Math.min(PREVIEW_MAX_CHARS, Math.round(full.length * WINDOW_TO), full.length - MIN_REST_CHARS);
+  let best = -1;
+  let bestScore = 0;
+  let lastWordEnd = -1;
+  for (const m of full.matchAll(/\S+/g)) {
+    const end = (m.index ?? 0) + m[0].length;
+    if (end > to) break;
+    if (end < from) continue;
+    lastWordEnd = end;
+    // A word with a stop or comma after it ends a thought, so it promises nothing
+    const weight = /[.,;:!?)]$/.test(m[0]) ? 0 : HOOK_WORDS[m[0].toLowerCase()] ?? 0;
+    const score = weight ? weight + end / full.length : 0;
+    if (score > bestScore) { best = end; bestScore = score; }
   }
-  out.push(text.slice(start).trim());
-  return out.filter(Boolean);
-}
-
-/** The text cut at a word before `limit` characters, ending with "…" */
-function cutAtWord(text: string, limit: number): string {
-  const cut = text.slice(0, limit);
-  const space = cut.lastIndexOf(' ');
-  const atWord = space > limit * 0.5 ? cut.slice(0, space) : cut;
-  return `${atWord.replace(/[\s,;:–-]+$/, '')}…`;
+  if (best > 0) return best;
+  if (lastWordEnd > 0) return lastWordEnd;
+  // No word ends in the window (one very long word): cut at a space before it, or in the word
+  const space = full.lastIndexOf(' ', to);
+  return space > 0 ? space : Math.max(1, to);
 }
 
 // What the hidden part of a text is about, in the order that makes most people want to read on.
@@ -63,23 +73,15 @@ export function hiddenTopics(rest: string): string[] {
 }
 
 /**
- * The start of a description for a visitor without Pro: the first sentence when it is about a
- * third of the text (at most PREVIEW_MAX_CHARS), else the text cut at a word with "…". Never more
- * than one sentence. truncated says whether there is more to read with Pro; hidden says what that
- * rest is about (hiddenTopics).
+ * The start of a description for a visitor without Pro, stopped like a cliffhanger
+ * (cliffhangerCut) and ended with "…". truncated says whether there is more to read with Pro;
+ * hidden says what that rest is about (hiddenTopics).
  */
 export function descriptionPreview(text: string | null | undefined): { text: string; truncated: boolean; hidden: string[] } {
   const full = (text ?? '').replace(/\s+/g, ' ').trim();
   if (!full) return { text: '', truncated: false, hidden: [] };
   if (full.length <= PREVIEW_MIN_CHARS) return { text: full, truncated: false, hidden: [] };
-
-  const target = Math.min(PREVIEW_MAX_CHARS, Math.max(PREVIEW_MIN_CHARS, Math.round(full.length * PREVIEW_SHARE)));
-  const sentences = sentencesOf(full);
-  const first = sentences[0] ?? '';
-  const preview = sentences.length > 1 && first.length <= Math.min(PREVIEW_MAX_CHARS, target * WHOLE_SENTENCE_SLACK)
-    ? first
-    : cutAtWord(full, target);
-  const shown = preview.endsWith('…') ? preview.slice(0, -1) : preview;
-  const truncated = preview.length < full.length;
-  return { text: preview, truncated, hidden: truncated ? hiddenTopics(full.slice(shown.length)) : [] };
+  const cut = cliffhangerCut(full);
+  const shown = full.slice(0, cut).replace(/[\s,;:–-]+$/, '');
+  return { text: `${shown}…`, truncated: true, hidden: hiddenTopics(full.slice(cut)) };
 }

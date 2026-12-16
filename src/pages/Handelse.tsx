@@ -253,7 +253,8 @@ const Handelse = () => {
                     fileName="crimealert.png"
                     className={secondaryButton}
                   />
-                  {policeUrl && (
+                  {/* Polisen's page holds the whole text, which without Pro is only its start */}
+                  {policeUrl && (isPremium || isTraffic || isSummary || !incident.descriptionTruncated) && (
                     <a href={policeUrl} target="_blank" rel="noopener noreferrer" className={secondaryButton}>
                       <ExternalLink className="h-4 w-4" /> {isTraffic ? 'Trafikverket.se' : isSummaryPart(incident.id) ? 'Polisens sammanfattning' : 'Polisen.se'}
                     </a>
