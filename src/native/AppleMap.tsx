@@ -13,7 +13,7 @@ import { getJitteredPositions, hitRadii, isWithinDays, MARKER_PULSE_CSS, markerH
 import { formatTimeAgo } from '@/lib/timeAgo';
 import type { MyPosition } from '@/hooks/useMyLocation';
 import { addMyDotStyles, MY_BLUE, MY_DOT_HTML, MY_DOT_SIZE } from '@/lib/myLocationDot';
-import type { HeatArea, HeatCell, HeatTier } from '@/lib/heatmap';
+import { mercator, type HeatArea, type HeatCell, type HeatTier } from '@/lib/heatmap';
 import { HeatOverlay } from '@/lib/heatOverlay';
 
 export type AppleMapType = 'standard' | 'satellite' | 'hybrid';
@@ -112,6 +112,29 @@ const regionAt = (mapkit: MapKit, lat: number, lng: number, zoom: number) => {
   const span = (180 / 2 ** zoom) * 1.4;
   return new mapkit.CoordinateRegion(new mapkit.Coordinate(lat, lng), new mapkit.CoordinateSpan(span, span * 1.6));
 };
+
+/**
+ * The part of the flat map the map's box shows, for the Värmekarta (lib/heatOverlay). Asked of
+ * MapKit as where the box's corners are: its visibleMapRect leaves out the padding kept for the
+ * buttons, and the heat drawn from it came out too far north, the more the further north.
+ */
+export function heatView(map: MapKit, box: HTMLElement | null) {
+  if (!map || !box) return null;
+  const at = box.getBoundingClientRect();
+  const x0 = at.left + window.scrollX;
+  const y0 = at.top + window.scrollY;
+  try {
+    const a = map.convertPointOnPageToCoordinate(new DOMPoint(x0, y0));
+    const b = map.convertPointOnPageToCoordinate(new DOMPoint(x0 + at.width, y0 + at.height));
+    const topLeft = mercator(a.latitude, a.longitude);
+    const bottomRight = mercator(b.latitude, b.longitude);
+    const width = bottomRight.x - topLeft.x;
+    const height = bottomRight.y - topLeft.y;
+    if (width > 0 && height > 0) return { x: topLeft.x, y: topLeft.y, width, height };
+  } catch { /* the rect below */ }
+  const rect = map.visibleMapRect;
+  return rect ? { x: rect.origin.x, y: rect.origin.y, width: rect.size.width, height: rect.size.height } : null;
+}
 
 interface AppleMapProps {
   incidents: Incident[];
@@ -360,10 +383,7 @@ const AppleMap = ({ incidents, selectedId, onSelectIncident, flyToLocation, mapT
         heatLayer.current = null;
         return true;
       }
-      heatLayer.current ??= new HeatOverlay(el.current, () => {
-        const rect = mapRef.current?.visibleMapRect;
-        return rect ? { x: rect.origin.x, y: rect.origin.y, width: rect.size.width, height: rect.size.height } : null;
-      }, (tier) => handlers.current.onHeatTier?.(tier));
+      heatLayer.current ??= new HeatOverlay(el.current, () => heatView(mapRef.current, el.current), (tier) => handlers.current.onHeatTier?.(tier));
       heatLayer.current.setAreas(heat);
       return true;
     };
