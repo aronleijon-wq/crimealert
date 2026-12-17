@@ -13,6 +13,7 @@ import { LANDMARKS } from '../_shared/data/landmarks.ts';
 import { markerPoint, placesNear } from '../_shared/seaMask.ts';
 import { LAN_KOMMUNER, lanNamed } from '../_shared/data/kommunLan.ts';
 import { descriptionPreview } from '../_shared/descriptionPreview.ts';
+import { eventDetailText } from '../_shared/policeDetail.ts';
 import { isSplittable, isSummary, newParts, partTitle, placeKey as summaryPlaceKey, placeKommunIndex, summaryParts, type SummaryPart, type SummaryPlaces } from '../_shared/summaryEvents.ts';
 import Stripe from "https://esm.sh/stripe@18.5.0";
 
@@ -1274,37 +1275,8 @@ async function scrapeEventDetail(eventUrl: string): Promise<string | null> {
     if (!resp.ok) return null;
     const html = await resp.text();
 
-    // Extract content from <div class="text-body editorial-html">...</div>
-    const match = html.match(/<div\s+class="text-body\s+editorial-html"[^>]*>([\s\S]*?)<\/div>/i);
-    if (!match) return null;
-
-    // Strip HTML tags and decode entities
-    const text = match[1]
-      .replace(/<br\s*\/?>/gi, '\n')
-      .replace(/<\/p>/gi, '\n')
-      .replace(/<[^>]+>/g, '')
-      .replace(/&nbsp;/gi, ' ')
-      .replace(/&amp;/gi, '&')
-      .replace(/&lt;/gi, '<')
-      .replace(/&gt;/gi, '>')
-      .replace(/&quot;/gi, '"')
-      .replace(/&#39;/gi, "'")
-      .replace(/&auml;/gi, 'ä')
-      .replace(/&ouml;/gi, 'ö')
-      .replace(/&aring;/gi, 'å')
-      .replace(/&Auml;/gi, 'Ä')
-      .replace(/&Ouml;/gi, 'Ö')
-      .replace(/&Aring;/gi, 'Å')
-      .replace(/&eacute;/gi, 'é')
-      .replace(/&uuml;/gi, 'ü')
-      .replace(/&#\d+;/g, (m) => {
-        const code = parseInt(m.replace(/&#|;/g, ''));
-        return String.fromCharCode(code);
-      })
-      .replace(/\n{3,}/g, '\n\n')
-      .trim();
-
-    return text || null;
+    // The text box read to its own end, updates inside it too (_shared/policeDetail)
+    return eventDetailText(html);
   } catch (e) {
     console.warn(`Failed to scrape detail page: ${eventUrl}`, e);
     return null;
