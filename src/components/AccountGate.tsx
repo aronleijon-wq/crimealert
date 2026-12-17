@@ -78,7 +78,7 @@ const AccountGate = ({ children, title, pitch, perks, peek = 150, className = ''
               Skapa gratis konto
             </Link>
             <p className="mt-2.5 text-[13px] text-[rgba(235,235,245,0.55)]">
-              Inget kort, ingen kostnad.{members ? ` Redan ${members} har ett konto.` : ''}
+              Inget kort, ingen kostnad.{members ? ` ${members.charAt(0).toUpperCase()}${members.slice(1)} har redan ett konto.` : ''}
             </p>
             <p className="mt-4 text-[14px] text-[rgba(235,235,245,0.7)]">
               Har du redan ett konto? <Link to={signinUrl(here)} className="font-semibold text-white underline underline-offset-4">Logga in</Link>
