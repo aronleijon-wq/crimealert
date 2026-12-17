@@ -4,13 +4,17 @@ Data: SCB, DeSO 2025 (open geodata). Download it from SCB
 (https://www.scb.se/vara-tjanster/oppna-data/oppna-geodata/deso--demografiska-statistikomraden/),
 as GeoPackage (.gpkg, or the .zip it comes in) or GeoJSON, and run:
 
-    python3 scripts/omraden/deso_points.py DeSO_2025.gpkg
+    python3 scripts/omraden/deso_points.py DeSO_2025.gpkg [befolkning_1km_2025.csv]
 
 or fetch it as GeoJSON from SCB's map server in pages of 1 000 (stat:DeSO_2025, startIndex 0 to
 6000, outputFormat=application/json), join the pages' features into one file, and give that.
 
-A file of points (population-weighted centre points) is used as it is; a file of areas gives
+A file of points (population-weighted centre points) is used as it is. A file of areas gives
 each area's middle, of its largest part when it is in several (an island and the mainland).
+With SCB's population per square kilometre as well (befolkning_1km_2025 from the same map server,
+as CSV with rutid_scb and beftotalt), an area larger than three square kilometres is placed where
+its people live instead: a large area in the countryside has its crimes in its village, not in
+the forest in its middle.
 SWEREF 99 TM (SCB's own) and WGS 84 are both understood. No packages needed.
 
 Output: {"0180C4040": [59.3293, 18.0686], ...}, four decimals (about ten metres).
@@ -123,6 +127,69 @@ def middle(shapes) -> tuple[float, float]:
     return best[1], best[2]
 
 
+def inside(x: float, y: float, rings) -> bool:
+    """Whether a point is in a polygon (its outer ring, not in a hole): ray casting."""
+    hit = False
+    for ring in rings:
+        j = len(ring) - 1
+        for i in range(len(ring)):
+            (xi, yi), (xj, yj) = ring[i], ring[j]
+            if (yi > y) != (yj > y) and x < (xj - xi) * (y - yi) / (yj - yi) + xi:
+                hit = not hit
+            j = i
+    return hit
+
+
+def thin(ring, most: int = 400):
+    """Every n-th corner, at most `most`: plenty for squares of a kilometre."""
+    step = max(1, len(ring) // most)
+    return ring[::step]
+
+
+def read_population(path: Path) -> dict[tuple[int, int], tuple[float, float, int]]:
+    """SCB's population per square kilometre (befolkning_1km, as CSV with rutid_scb and beftotalt):
+    each square's middle in SWEREF 99 TM and its people, by the square's kilometre."""
+    squares = {}
+    with io.open(path, encoding='utf-8') as f:
+        head = f.readline().strip().split(',')
+        at, people = head.index('rutid_scb'), head.index('beftotalt')
+        for line in f:
+            cells = line.strip().split(',')
+            rid, n = cells[at], int(cells[people] or 0)
+            if n <= 0 or len(rid) != 13:
+                continue
+            e, north = int(rid[:6]), int(rid[6:])
+            squares[(e // 1000, north // 1000)] = (e + 500.0, north + 500.0, n)
+    return squares
+
+
+# A small area is drawn by its middle: a square kilometre says too little inside a few blocks
+SMALL_M2 = 3_000_000
+
+
+def where_people_live(shapes, squares) -> tuple[float, float] | None:
+    """The middle of the area weighted by where its people live, from the squares whose middle is
+    in it; None when it is small, has no squares, or is not in SWEREF 99 TM."""
+    polygons = [rings for kind, rings in shapes if kind == 'polygon' and rings]
+    if not polygons or abs(polygons[0][0][0][0]) <= 180:
+        return None
+    if sum(ring_centroid(rings[0])[0] for rings in polygons) < SMALL_M2:
+        return None
+    sx = sy = total = 0.0
+    for rings in polygons:
+        xs = [x for x, _ in rings[0]]
+        ys = [y for _, y in rings[0]]
+        thinned = [thin(r) for r in rings]
+        for ke in range(int(min(xs)) // 1000, int(max(xs)) // 1000 + 1):
+            for kn in range(int(min(ys)) // 1000, int(max(ys)) // 1000 + 1):
+                square = squares.get((ke, kn))
+                if square and inside(square[0], square[1], thinned):
+                    sx += square[0] * square[2]
+                    sy += square[1] * square[2]
+                    total += square[2]
+    return (sx / total, sy / total) if total else None
+
+
 def to_wgs(x: float, y: float) -> tuple[float, float]:
     """(lat, lng) from a point in SWEREF 99 TM (x easting, y northing) or already in degrees."""
     if abs(x) <= 180 and abs(y) <= 90:
@@ -130,7 +197,7 @@ def to_wgs(x: float, y: float) -> tuple[float, float]:
     return sweref_to_wgs(y, x)
 
 
-def from_gpkg(path: Path) -> dict[str, tuple[float, float]]:
+def from_gpkg(path: Path) -> dict:
     db = sqlite3.connect(path)
     out = {}
     for (table, column) in db.execute('SELECT table_name, column_name FROM gpkg_geometry_columns'):
@@ -143,30 +210,30 @@ def from_gpkg(path: Path) -> dict[str, tuple[float, float]]:
         for r in rows:
             if DESO.match(str(r[code_at])) and r[geom_at]:
                 shapes, _ = wkb_shapes(gpkg_wkb(bytes(r[geom_at])))
-                out[str(r[code_at])] = to_wgs(*middle(shapes))
+                out[str(r[code_at])] = shapes
     return out
 
 
-def geojson_middle(geometry) -> tuple[float, float]:
+def geojson_shapes(geometry):
     kind, c = geometry['type'], geometry['coordinates']
     if kind == 'Point':
-        return tuple(c[:2])
+        return [('point', tuple(c[:2]))]
     polygons = [c] if kind == 'Polygon' else c
-    best = max((ring_centroid([tuple(p[:2]) for p in poly[0]]) for poly in polygons), key=lambda r: r[0])
-    return best[1], best[2]
+    return [('polygon', [[tuple(p[:2]) for p in ring] for ring in poly]) for poly in polygons]
 
 
-def from_geojson(data: dict) -> dict[str, tuple[float, float]]:
+def from_geojson(data: dict) -> dict:
     out = {}
     for feature in data.get('features', []):
         props = feature.get('properties') or {}
         code = next((str(v) for v in props.values() if DESO.match(str(v))), None)
         if code and feature.get('geometry'):
-            out[code] = to_wgs(*geojson_middle(feature['geometry']))
+            out[code] = geojson_shapes(feature['geometry'])
     return out
 
 
-def read(path: Path) -> dict[str, tuple[float, float]]:
+def read(path: Path) -> dict:
+    """Each DeSO code's shapes, as the file has them."""
     if path.suffix.lower() == '.zip':
         with zipfile.ZipFile(path) as z:
             name = next(n for n in z.namelist() if n.lower().endswith(('.gpkg', '.geojson', '.json')))
@@ -180,7 +247,15 @@ def read(path: Path) -> dict[str, tuple[float, float]]:
 
 
 def main():
-    points = read(Path(sys.argv[1]))
+    areas = read(Path(sys.argv[1]))
+    squares = read_population(Path(sys.argv[2])) if len(sys.argv) > 2 else {}
+    points, weighted = {}, 0
+    for code, shapes in areas.items():
+        lived = where_people_live(shapes, squares) if squares else None
+        weighted += lived is not None
+        points[code] = to_wgs(*(lived or middle(shapes)))
+    if squares:
+        print(f'{weighted} områden placerade där folk bor, resten i sin mitt')
     # Sweden lies within these; anything outside is a mistake in the file or its projection
     bad = [c for c, (lat, lng) in points.items() if not (55 <= lat <= 69.2 and 10.5 <= lng <= 24.3)]
     if bad or len(points) < 5000:

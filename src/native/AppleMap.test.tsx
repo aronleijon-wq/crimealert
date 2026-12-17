@@ -38,6 +38,9 @@ function fakeMapKit() {
     removeAnnotations(a: unknown[]) { this.annotations = this.annotations.filter((x) => !a.includes(x)); }
     addEventListener(name: string, fn: (e: unknown) => void) { this.listeners[name] = fn; }
     visibleMapRect = { origin: { x: 0.5, y: 0.3 }, size: { width: 0.01, height: 0.02 } };
+    // The box's corners: top left at Stockholm, bottom right a little south-east
+    corner = 0;
+    convertPointOnPageToCoordinate() { return this.corner++ % 2 === 0 ? { latitude: 59.4, longitude: 18 } : { latitude: 59.2, longitude: 18.3 }; }
     setRegionAnimated(region: unknown) { this.region = region; }
     destroy() {}
   }
@@ -66,6 +69,7 @@ const event = (id: string, extra: Partial<Incident> = {}): Incident => ({
 });
 
 const { default: AppleMap } = await import('./AppleMap');
+const { mercator } = await import('@/lib/heatmap');
 
 afterEach(() => { delete (window as { mapkit?: unknown }).mapkit; });
 
@@ -144,7 +148,12 @@ describe('Apple Maps in the app', () => {
     const map = state.maps[0];
     expect(layer.parent).toBe(map.el);
     expect(layer.areas).toBe(areas);
-    expect(layer.view()).toEqual({ x: 0.5, y: 0.3, width: 0.01, height: 0.02 });
+    // Where MapKit says the box's corners are, not its visibleMapRect, which leaves out the padding
+    const view = layer.view() as { x: number; y: number; width: number; height: number };
+    expect(view.x).toBeCloseTo(mercator(59.4, 18).x, 9);
+    expect(view.y).toBeCloseTo(mercator(59.4, 18).y, 9);
+    expect(view.x + view.width).toBeCloseTo(mercator(59.2, 18.3).x, 9);
+    expect(view.y + view.height).toBeCloseTo(mercator(59.2, 18.3).y, 9);
 
     map.listeners['region-change-start']({});
     map.listeners['region-change-end']({});
