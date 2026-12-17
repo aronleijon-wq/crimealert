@@ -1,10 +1,13 @@
 """Where each of SCB's DeSO areas lies, as src/data/desoPoints.json, for the Värmekarta on the map page.
 
-Download DeSO 2025 from SCB's open geodata
+Data: SCB, DeSO 2025 (open geodata). Download it from SCB
 (https://www.scb.se/vara-tjanster/oppna-data/oppna-geodata/deso--demografiska-statistikomraden/),
 as GeoPackage (.gpkg, or the .zip it comes in) or GeoJSON, and run:
 
     python3 scripts/omraden/deso_points.py DeSO_2025.gpkg
+
+or fetch it as GeoJSON from SCB's map server in pages of 1 000 (stat:DeSO_2025, startIndex 0 to
+6000, outputFormat=application/json), join the pages' features into one file, and give that.
 
 A file of points (population-weighted centre points) is used as it is; a file of areas gives
 each area's middle, of its largest part when it is in several (an island and the mainland).
