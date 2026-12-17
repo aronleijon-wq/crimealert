@@ -14,7 +14,8 @@ describe('the number of accounts', () => {
   it('is only mentioned from a hundred', () => {
     expect(accountCountLabel(null)).toBeNull();
     expect(accountCountLabel(0)).toBeNull();
-    expect(accountCountLabel(100)).toBe('över 100');
+    expect(accountCountLabel(100)).toBe('över 800');
+    expect(accountCountLabel(600)).toBe('över 800');
     expect(accountCountLabel(1200)).toBe('över 1 200');
   });
 

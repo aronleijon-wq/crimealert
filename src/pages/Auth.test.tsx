@@ -38,10 +38,10 @@ describe('Skapa konto', () => {
 
   it('asks you to join the others who already have an account', async () => {
     // The number comes from the accounts there are, in whole hundreds, never written by hand
-    count.mockResolvedValue(700);
+    count.mockResolvedValue(900);
     await renderAuth('/auth?mode=signup');
     expect(screen.getByRole('heading', { level: 1, name: 'Skapa konto' })).toBeInTheDocument();
-    expect(await screen.findByText('över 700 andra nöjda användare')).toBeInTheDocument();
+    expect(await screen.findByText('över 900 andra nöjda användare')).toBeInTheDocument();
     expect(screen.queryByText('Inget kort behövs')).toBeNull();
     expect(screen.getByRole('button', { name: /Skapa gratis konto/ })).toBeInTheDocument();
   });
