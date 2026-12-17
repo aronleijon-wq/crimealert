@@ -68,4 +68,19 @@ describe("the app's map from 1.3", () => {
     fireEvent.click(screen.getByRole('button', { name: 'Tidslinje' }));
     expect(props.onTimeline).toHaveBeenCalled();
   });
+
+  it('switches to the Värmekarta, which takes the place of the events', () => {
+    const onChange = vi.fn();
+    setup({ mode: { value: 'events', onChange } });
+    fireEvent.click(screen.getByRole('tab', { name: 'Värmekarta' }));
+    expect(onChange).toHaveBeenCalledWith('heat');
+  });
+
+  it('shows the heat’s scale and the picked place, and no sheet of events, on the Värmekarta', () => {
+    setup({ mode: { value: 'heat', onChange: vi.fn() }, heatTop: <p>Skalan</p>, heatBottom: <p>Valt område</p> });
+    expect(screen.getByText('Skalan')).toBeInTheDocument();
+    expect(screen.getByText('Valt område')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Händelser' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Tidslinje' })).toBeNull();
+  });
 });

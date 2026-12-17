@@ -25,7 +25,10 @@ import { useAuth } from '@/hooks/useAuth';
 import { RefreshCw, Wifi, WifiOff, Maximize2, Minimize2, Clock, Zap, List, X, ShieldCheck, MapPin, Bell as BellIcon, History } from 'lucide-react';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { hasAppDesign13, isNativeApp } from '@/lib/native';
-import MapChrome from '@/native/MapChrome';
+import MapChrome, { type MapMode } from '@/native/MapChrome';
+import { HeatLegend, HeatPick } from '@/components/heatmap/HeatCards';
+import { useHeatmap } from '@/hooks/useHeatmap';
+import { HEAT_START, type HeatArea, type HeatCell } from '@/lib/heatmap';
 import AppleMap, { type AppleMapType } from '@/native/AppleMap';
 import LocateButton from '@/components/LocateButton';
 import BlackWeekPill from '@/components/BlackWeekPill';
@@ -49,6 +52,12 @@ const WEB_MAP_TYPES: { value: AppleMapType; label: string }[] = [
 
 // The heat view hides the markers; a constant keeps MapView from redrawing for nothing
 const NO_INCIDENTS: Incident[] = [];
+const NO_AREAS: HeatArea[] = [];
+/** The events, or the Värmekarta (reported crimes per area, components/heatmap) */
+const MAP_MODES: { value: MapMode; label: string }[] = [
+  { value: 'events', label: 'Händelser' },
+  { value: 'heat', label: 'Värmekarta' },
+];
 
 const Index = () => {
   useSEO({
@@ -223,6 +232,34 @@ const Index = () => {
 
   const appDesign = hasAppDesign13();
   const [appleMapOk, setAppleMapOk] = useState(true);
+
+  // The Värmekarta, drawn over Apple's map only (lib/heatOverlay); the site's own map keeps the events
+  const [mapMode, setMapMode] = useState<MapMode>('events');
+  const heatOn = mapMode === 'heat' && appleMapOk;
+  const heatmap = useHeatmap(heatOn);
+  const [heatScale, setHeatScale] = useState(HEAT_START);
+  const [heatPick, setHeatPick] = useState<HeatCell | null>(null);
+  const chooseMapMode = (mode: MapMode) => {
+    setMapMode(mode);
+    setHeatPick(null);
+    if (mode === 'heat') {
+      // The timeline and an opened event belong to the events
+      setHistoryOpen(false);
+      setHistoryPlaying(false);
+      setHistoryEnd(null);
+      setSelectedId(null);
+    }
+  };
+  const heatLegend = heatOn && <HeatLegend tier={heatScale} month={heatmap.data?.month ?? null} loading={!heatmap.data && !heatmap.failed} failed={heatmap.failed && !heatmap.data} variant={appDesign ? 'app' : 'web'} />;
+  const heatPickCard = heatOn && heatPick && heatmap.data && (
+    <HeatPick cell={heatPick} month={heatmap.data.month} reports={heatmap.data.reports} onClose={() => setHeatPick(null)} variant={appDesign ? 'app' : 'web'} />
+  );
+  const heatProps = {
+    heat: heatOn ? heatmap.data?.areas ?? NO_AREAS : null,
+    heatPicked: heatPick?.desos[0] ?? null,
+    onHeatTier: setHeatScale,
+    onHeatPick: setHeatPick,
+  };
   // The blue dot: asked for only when the locate button is tapped, and the map goes there once found
   const me = useMyLocation((p) => setFlyToLocation({ lat: p.lat, lng: p.lng, zoom: 15, _ts: Date.now() }));
   useEffect(() => {
@@ -272,13 +309,14 @@ const Index = () => {
         {/* Apple Maps, unless it can't load or the timeline shows heat, which only the site's own map draws */}
         {appleMapOk && !showHeat ? (
           <AppleMap
-            incidents={filtered}
+            incidents={heatOn ? NO_INCIDENTS : filtered}
             selectedId={selectedId}
             onSelectIncident={selectFromMap}
             flyToLocation={flyToLocation}
             mapType={mapType}
             myLocation={me.position}
-            onUnavailable={() => setAppleMapOk(false)} />
+            onUnavailable={() => setAppleMapOk(false)}
+            {...heatProps} />
         ) : (
           <MapView
             incidents={showHeat ? NO_INCIDENTS : filtered}
@@ -312,6 +350,9 @@ const Index = () => {
           timeline={timelinePanel}
           promo={<><BlackWeekPill /><LiveNowPill /></>}
           locate={<LocateButton status={me.status} onClick={locate} className="h-11 w-11 rounded-full text-white bg-[rgba(44,44,46,0.8)] shadow-[0_4px_20px_rgba(0,0,0,0.4)] backdrop-blur-xl backdrop-saturate-150 active:scale-95 transition" />}
+          mode={appleMapOk ? { value: mapMode, onChange: chooseMapMode } : undefined}
+          heatTop={heatLegend}
+          heatBottom={heatPickCard}
         />
       </div>
     );
@@ -413,13 +454,14 @@ const Index = () => {
           {appleMapOk && !showHeat ? (
             <AppleMap
               variant="web"
-              incidents={filtered}
+              incidents={heatOn ? NO_INCIDENTS : filtered}
               selectedId={selectedId}
               onSelectIncident={selectFromMap}
               flyToLocation={flyToLocation}
               mapType={mapType}
               myLocation={me.position}
-              onUnavailable={() => setAppleMapOk(false)} />
+              onUnavailable={() => setAppleMapOk(false)}
+              {...heatProps} />
           ) : (
             <MapView
               incidents={showHeat ? NO_INCIDENTS : filtered}
@@ -436,7 +478,7 @@ const Index = () => {
               role="radiogroup"
               aria-label="Karttyp"
               className="absolute right-3 z-[1000] ca-glass rounded-md p-0.5 flex"
-              style={{ top: isFullscreen ? 'calc(3.1rem + env(safe-area-inset-top, 0px))' : '3.1rem' }}>
+              style={{ top: isFullscreen ? 'calc(0.75rem + env(safe-area-inset-top, 0px))' : '0.75rem' }}>
               {WEB_MAP_TYPES.map((t) => (
                 <button
                   key={t.value}
@@ -444,19 +486,19 @@ const Index = () => {
                   role="radio"
                   aria-checked={mapType === t.value}
                   onClick={() => chooseMapType(t.value)}
-                  className={`ca-mono rounded px-2 py-1 text-[9px] uppercase tracking-[0.16em] transition-colors ${mapType === t.value ? 'bg-[hsl(var(--ca-panel-3))] text-[hsl(var(--ca-text))]' : 'text-[hsl(var(--ca-text-3))] hover:text-[hsl(var(--ca-text))]'}`}>
+                  className={`ca-mono rounded px-1.5 py-1 text-[9px] uppercase tracking-[0.1em] sm:px-2 sm:tracking-[0.16em] transition-colors ${mapType === t.value ? 'bg-[hsl(var(--ca-panel-3))] text-[hsl(var(--ca-text))]' : 'text-[hsl(var(--ca-text-3))] hover:text-[hsl(var(--ca-text))]'}`}>
                   {t.label}
                 </button>
               ))}
             </div>
           )}
 
-          {/* Where you are: below the map type buttons (Apple's map) or the zoom buttons (the site's own) */}
+          {/* Where you are: below the fullscreen button (Apple's map) or the zoom buttons (the site's own) */}
           <LocateButton
             status={me.status}
             onClick={locate}
             className="ca-glass absolute right-3 z-[1000] h-9 w-9 rounded-md text-[hsl(var(--ca-text))] transition hover:brightness-125"
-            style={{ top: isFullscreen ? 'calc(5.4rem + env(safe-area-inset-top, 0px))' : '5.4rem' }}
+            style={{ top: `calc(${appleMapOk && !showHeat ? '5.85rem' : '5.4rem'}${isFullscreen ? ' + env(safe-area-inset-top, 0px)' : ''})` }}
           />
 
           {/* Vinjett för nattkänsla över kartan */}
@@ -466,7 +508,7 @@ const Index = () => {
           />
 
           {/* Mobile: show list button */}
-          {isMobile && !mobileListOpen && !isFullscreen &&
+          {isMobile && !mobileListOpen && !isFullscreen && !heatOn &&
           <button
             onClick={() => setMobileListOpen(true)}
             className="absolute bottom-4 left-1/2 -translate-x-1/2 z-[1000] ca-glass rounded-full px-4 py-2 flex items-center gap-2 transition-colors duration-300 hover:bg-[hsl(var(--ca-panel-3))] text-[hsl(var(--ca-text))] shadow-[0_8px_30px_rgba(0,0,0,0.5)]">
@@ -479,15 +521,33 @@ const Index = () => {
           {/* Fullscreen toggle button (the app keeps its bars) */}
           {!isNativeApp() && <button
             onClick={() => setIsFullscreen(!isFullscreen)}
-            className="absolute right-14 z-[1000] ca-glass rounded-md p-1.5 text-[hsl(var(--ca-text-2))] hover:text-[hsl(var(--ca-text))] transition-colors duration-300"
-            style={{ top: isFullscreen ? 'calc(0.75rem + env(safe-area-inset-top, 0px))' : '0.75rem' }}
+            className={`absolute z-[1000] ca-glass flex items-center justify-center rounded-md text-[hsl(var(--ca-text-2))] hover:text-[hsl(var(--ca-text))] transition-colors duration-300 ${appleMapOk && !showHeat ? 'right-3 h-9 w-9' : 'right-14 h-7 w-7'}`}
+            // Apple's map: under the map types. The site's own map: beside its zoom buttons
+            style={{ top: `calc(${appleMapOk && !showHeat ? '3.1rem' : '0.75rem'}${isFullscreen ? ' + env(safe-area-inset-top, 0px)' : ''})` }}
             aria-label={isFullscreen ? 'Avsluta fullskärm' : 'Visa kartan i fullskärm'}
             title={isFullscreen ? 'Avsluta fullskärm' : 'Fullskärm'}>
             
             {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
           </button>}
 
-          <div className="absolute left-3 z-[1000] ca-glass rounded-md px-3 py-1.5 flex max-w-[calc(100%-8rem)] items-center gap-2 ca-rise" style={{ top: isFullscreen ? 'calc(0.75rem + env(safe-area-inset-top, 0px))' : '0.75rem' }}>
+          {/* Top left: events or Värmekarta, then what the map shows */}
+          <div className="absolute left-3 z-[1000] flex max-w-[calc(100%-4.75rem)] flex-col items-start gap-2" style={{ top: isFullscreen ? 'calc(0.75rem + env(safe-area-inset-top, 0px))' : '0.75rem' }}>
+            {appleMapOk && (
+              <div role="radiogroup" aria-label="Vad kartan visar" className="ca-glass rounded-md p-0.5 flex">
+                {MAP_MODES.map((m) => (
+                  <button
+                    key={m.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={mapMode === m.value}
+                    onClick={() => chooseMapMode(m.value)}
+                    className={`ca-mono rounded px-2 py-1.5 text-[9.5px] uppercase tracking-[0.1em] sm:px-2.5 sm:tracking-[0.14em] transition-colors ${mapMode === m.value ? 'bg-[hsl(var(--ca-panel-3))] text-[hsl(var(--ca-text))]' : 'text-[hsl(var(--ca-text-3))] hover:text-[hsl(var(--ca-text))]'}`}>
+                    {m.label}
+                  </button>
+                ))}
+              </div>
+            )}
+            {!heatOn && <div className="ca-glass rounded-md px-3 py-1.5 flex max-w-full items-center gap-2 ca-rise">
             {isPremium ?
             <div className="w-1.5 h-1.5 rounded-full bg-cr-green animate-pulse-dot" /> :
             isLive ?
@@ -502,19 +562,24 @@ const Index = () => {
                 <>{isPremium ? 'Realtid' : isLive ? '15 min delay' : 'Demo'} <span className="text-[hsl(var(--ca-text-3))]/50">/</span> 7 dagar <span className="text-[hsl(var(--ca-text-3))]/50">/</span> <span className="text-[hsl(var(--ca-red))]">{activeCount} aktiva</span></>
               )}
             </span>
-          </div>
+          </div>}
 
-          {!historyOpen && (
+          {!historyOpen && !heatOn && (
             <button
               type="button"
               onClick={openTimeline}
-              className="absolute left-3 z-[1000] ca-glass rounded-md px-3 py-1.5 flex items-center gap-1.5 text-[hsl(var(--ca-text-2))] hover:text-[hsl(var(--ca-text))] transition-colors"
-              style={{ top: isFullscreen ? 'calc(3.1rem + env(safe-area-inset-top, 0px))' : '3.1rem' }}
+              className="ca-glass rounded-md px-3 py-1.5 flex items-center gap-1.5 text-[hsl(var(--ca-text-2))] hover:text-[hsl(var(--ca-text))] transition-colors"
             >
               <History className="w-3.5 h-3.5" />
               <span className="ca-mono text-[9px] tracking-[0.18em] uppercase">Tidslinje</span>
               {!isPremium && <span className="rounded bg-primary/20 px-1 text-[8px] font-bold text-primary">PRO</span>}
             </button>
+          )}
+            {heatLegend}
+          </div>
+
+          {heatPickCard && (
+            <div className={`absolute left-1/2 z-[1000] -translate-x-1/2 ${isMobile ? 'bottom-3' : 'bottom-4'}`}>{heatPickCard}</div>
           )}
 
           {historyOpen && (

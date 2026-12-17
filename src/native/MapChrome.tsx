@@ -50,7 +50,18 @@ export interface MapChromeProps {
   locate?: ReactNode;
   /** Something to show under the search, like the Black Week offer */
   promo?: ReactNode;
+  /** The events or the Värmekarta, when the map can show heat (Apple's map) */
+  mode?: { value: MapMode; onChange: (mode: MapMode) => void };
+  /** With the Värmekarta: its scale under the switch, and the picked place at the bottom in place of the sheet */
+  heatTop?: ReactNode;
+  heatBottom?: ReactNode;
 }
+
+export type MapMode = 'events' | 'heat';
+const MODES: { value: MapMode; label: string }[] = [
+  { value: 'events', label: 'Händelser' },
+  { value: 'heat', label: 'Värmekarta' },
+];
 
 const MAP_TYPES: { value: AppleMapType; label: string }[] = [
   { value: 'standard', label: 'Karta' },
@@ -205,7 +216,9 @@ const FilterSheet = ({ activeFilters, onToggle, isPremium, showCommunityReports,
 const MapChrome = ({
   incidents, activeCount, loading, status, live, selectedId, onSelect, activeFilters, onToggleFilter, isPremium,
   showCommunityReports, onToggleCommunityReports, onSearch, onTimeline, timelineOpen, timeline, mapType, locate, promo,
+  mode, heatTop, heatBottom,
 }: MapChromeProps) => {
+  const heat = mode?.value === 'heat';
   const rootRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const [container, setContainer] = useState(0);
@@ -284,37 +297,50 @@ const MapChrome = ({
             <Search className="h-[18px] w-[18px] shrink-0 text-[rgba(235,235,245,0.6)]" aria-hidden />
             <span className="truncate text-[17px] text-[rgba(235,235,245,0.6)]">Sök kommun</span>
           </button>
-          <button type="button" aria-label="Visa på kartan" onClick={() => { haptics.impact('light'); setFiltering(true); }} className={`relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full active:scale-95 ${glass} transition`}>
+          {!heat && <button type="button" aria-label="Visa på kartan" onClick={() => { haptics.impact('light'); setFiltering(true); }} className={`relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full active:scale-95 ${glass} transition`}>
             <SlidersHorizontal className="h-[19px] w-[19px] text-white" aria-hidden />
             {filtersOff > 0 && <span className="absolute right-1 top-1 h-2.5 w-2.5 rounded-full border-2 border-[#1c1c1e] bg-[#ff453a]" aria-label="Några slag är dolda" />}
-          </button>
-          <button type="button" aria-label="Tidslinje" aria-pressed={timelineOpen} onClick={() => { haptics.impact('light'); onTimeline(); }} className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full active:scale-95 ${glass} transition ${timelineOpen ? '!bg-[#ff453a]' : ''}`}>
+          </button>}
+          {!heat && <button type="button" aria-label="Tidslinje" aria-pressed={timelineOpen} onClick={() => { haptics.impact('light'); onTimeline(); }} className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full active:scale-95 ${glass} transition ${timelineOpen ? '!bg-[#ff453a]' : ''}`}>
             <History className="h-[19px] w-[19px] text-white" aria-hidden />
-          </button>
+          </button>}
         </div>
+        {mode && (
+          <div className={`mt-2 rounded-[11px] p-[3px] ${glass}`}>
+            <Segmented className="" options={MODES} value={mode.value} onChange={(v) => { haptics.selection(); mode.onChange(v); }} />
+          </div>
+        )}
+        {heat && heatTop && <div className="mt-2">{heatTop}</div>}
         {old && (
           <p role="status" className={`mx-auto mt-2 flex w-fit max-w-full items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] text-white ${glass}`}>
             <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[#ff9f0a]" aria-hidden />
             <span className="truncate">Polisens händelser uppdateras inte just nu</span>
           </p>
         )}
-        {promo}
+        {!heat && promo}
       </div>
 
-      {timelineOpen && (
+      {heat && (
+        <div className="pointer-events-auto absolute inset-x-0 bottom-0 flex flex-col items-center gap-2 px-3" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 12px)' }}>
+          {locate && <div className="self-end">{locate}</div>}
+          {heatBottom}
+        </div>
+      )}
+
+      {!heat && timelineOpen && (
         <div className="pointer-events-auto absolute left-1/2 -translate-x-1/2 transition-[bottom] duration-300" style={{ bottom: Math.min(height, heights.half) + 12 }}>
           {timeline}
         </div>
       )}
 
-      {locate && (
+      {!heat && locate && (
         <div className="pointer-events-auto absolute right-3 transition-[bottom] duration-300" style={{ bottom: Math.min(height, heights.half) + 12 }}>
           {locate}
         </div>
       )}
 
       {/* The sheet of events */}
-      <section
+      {!heat && <section
         aria-label="Händelser"
         className={`ios pointer-events-auto absolute inset-x-0 bottom-0 flex flex-col overflow-hidden rounded-t-[14px] bg-[rgba(28,28,30,0.92)] shadow-[0_-8px_40px_rgba(0,0,0,0.5)] backdrop-blur-2xl backdrop-saturate-150 ${dragHeight === null ? 'transition-[height] duration-[420ms] ease-[cubic-bezier(0.32,0.72,0,1)]' : ''}`}
         style={{ height }}
@@ -359,7 +385,7 @@ const MapChrome = ({
             </button>
           )}
         </div>
-      </section>
+      </section>}
 
       {/* Over the tabs too, so outside the map's own layer */}
       {searching && createPortal(

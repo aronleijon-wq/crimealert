@@ -13,6 +13,8 @@ import { getJitteredPositions, hitRadii, isWithinDays, MARKER_PULSE_CSS, markerH
 import { formatTimeAgo } from '@/lib/timeAgo';
 import type { MyPosition } from '@/hooks/useMyLocation';
 import { addMyDotStyles, MY_BLUE, MY_DOT_HTML, MY_DOT_SIZE } from '@/lib/myLocationDot';
+import type { HeatArea, HeatCell, HeatTier } from '@/lib/heatmap';
+import { HeatOverlay } from '@/lib/heatOverlay';
 
 export type AppleMapType = 'standard' | 'satellite' | 'hybrid';
 
@@ -122,9 +124,17 @@ interface AppleMapProps {
   variant?: 'app' | 'web';
   /** Where the visitor is (the locate button), as a blue dot */
   myLocation?: MyPosition | null;
+  /** The Värmekarta: the month's areas drawn as heat over the map (lib/heatOverlay), or null for none */
+  heat?: HeatArea[] | null;
+  /** The glow picked by a tap, by its first area, ringed */
+  heatPicked?: string | null;
+  /** The scale changes with the zoom; the legend shows it */
+  onHeatTier?: (tier: HeatTier) => void;
+  /** A tap on the heat: the glow there, or null beside them */
+  onHeatPick?: (cell: HeatCell | null) => void;
 }
 
-const AppleMap = ({ incidents, selectedId, onSelectIncident, flyToLocation, mapType, onUnavailable, variant = 'app', myLocation = null }: AppleMapProps) => {
+const AppleMap = ({ incidents, selectedId, onSelectIncident, flyToLocation, mapType, onUnavailable, variant = 'app', myLocation = null, heat = null, heatPicked = null, onHeatTier, onHeatPick }: AppleMapProps) => {
   const navigate = useNavigate();
   const el = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapKit>(null);
@@ -141,8 +151,9 @@ const AppleMap = ({ incidents, selectedId, onSelectIncident, flyToLocation, mapT
     const radii = hitRadii(points, all.map((m) => (m.data.size ?? 16) / 2), MAX_HIT_RADIUS.touch);
     all.forEach((m, i) => setHitArea(m.element as HTMLElement, radii[i]));
   });
-  const handlers = useRef({ onSelectIncident, onUnavailable, navigate });
-  handlers.current = { onSelectIncident, onUnavailable, navigate };
+  const heatLayer = useRef<HeatOverlay | null>(null);
+  const handlers = useRef({ onSelectIncident, onUnavailable, navigate, onHeatTier, onHeatPick });
+  handlers.current = { onSelectIncident, onUnavailable, navigate, onHeatTier, onHeatPick };
   const typeRef = useRef(mapType);
   typeRef.current = mapType;
   const applyType = (map: MapKit, mapkit: MapKit) => {
@@ -183,10 +194,21 @@ const AppleMap = ({ incidents, selectedId, onSelectIncident, flyToLocation, mapT
       applyType(map, mapkit);
       // While the map moves, the pulses and shadows stand still, so the dots can keep up with
       // the map instead of trailing behind it (MapKit moves every marker each frame)
-      map.addEventListener('region-change-start', () => el.current?.classList.add('ca-map-moving'));
+      map.addEventListener('region-change-start', () => {
+        el.current?.classList.add('ca-map-moving');
+        heatLayer.current?.moveStart();
+      });
       map.addEventListener('region-change-end', () => {
         el.current?.classList.remove('ca-map-moving');
+        heatLayer.current?.moveEnd();
         updateHitAreas.current();
+      });
+      // A tap on the Värmekarta picks the glow there
+      map.addEventListener('single-tap', (event: { pointOnPage?: { x: number; y: number } }) => {
+        const layer = heatLayer.current;
+        const box = el.current?.getBoundingClientRect();
+        if (!layer || !box || !event.pointOnPage) return;
+        handlers.current.onHeatPick?.(layer.pick(event.pointOnPage.x - box.left - window.scrollX, event.pointOnPage.y - box.top - window.scrollY));
       });
       map.addEventListener('select', (event: { annotation?: MapKit }) => {
         const id = event.annotation?.data?.id;
@@ -196,6 +218,8 @@ const AppleMap = ({ incidents, selectedId, onSelectIncident, flyToLocation, mapT
     return () => {
       cancelled = true;
       kit?.removeEventListener('error', onError);
+      heatLayer.current?.destroy();
+      heatLayer.current = null;
       map?.destroy();
       mapRef.current = null;
       me.current = null;
@@ -326,8 +350,41 @@ const AppleMap = ({ incidents, selectedId, onSelectIncident, flyToLocation, mapT
     return () => clearInterval(timer);
   }, [myLocation]);
 
+  // The Värmekarta: made when it is first shown, gone when it is closed
+  useEffect(() => {
+    const show = () => {
+      const map = mapRef.current;
+      if (!map || !el.current) return false;
+      if (!heat) {
+        heatLayer.current?.destroy();
+        heatLayer.current = null;
+        return true;
+      }
+      heatLayer.current ??= new HeatOverlay(el.current, () => {
+        const rect = mapRef.current?.visibleMapRect;
+        return rect ? { x: rect.origin.x, y: rect.origin.y, width: rect.size.width, height: rect.size.height } : null;
+      }, (tier) => handlers.current.onHeatTier?.(tier));
+      heatLayer.current.setAreas(heat);
+      return true;
+    };
+    if (show()) return;
+    const timer = setInterval(() => { if (show()) clearInterval(timer); }, 300);
+    return () => clearInterval(timer);
+  }, [heat]);
+
+  useEffect(() => {
+    const set = () => {
+      if (!heatLayer.current) return !heat;
+      heatLayer.current.setPicked(heatPicked);
+      return true;
+    };
+    if (set()) return;
+    const timer = setInterval(() => { if (set()) clearInterval(timer); }, 300);
+    return () => clearInterval(timer);
+  }, [heatPicked, heat]);
+
   // --pulse-scale: how far the pulse reaches, as on the website's map at a town's zoom
-  return <div ref={el} className="absolute inset-0 bg-[#1c1c1e]" style={{ ['--pulse-scale' as string]: '3' }} aria-label="Karta" role="application" />;
+  return <div ref={el} className="absolute inset-0 overflow-hidden bg-[#1c1c1e]" style={{ ['--pulse-scale' as string]: '3' }} aria-label="Karta" role="application" />;
 };
 
 export default AppleMap;
