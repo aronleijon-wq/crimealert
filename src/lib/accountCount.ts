@@ -31,6 +31,9 @@ export async function loadAccountCount(now = Date.now()): Promise<number | null>
   return data;
 }
 
+/** The owner's choice: the number shown is at least this, and the real count once it is higher */
+export const ACCOUNT_COUNT_SHOWN_MIN = 800;
+
 /** "över 1 200", or null while there are too few to mention. */
 export const accountCountLabel = (count: number | null) =>
-  count !== null && count >= ACCOUNT_COUNT_MIN ? `över ${count.toLocaleString('sv-SE')}` : null;
+  count !== null && count >= ACCOUNT_COUNT_MIN ? `över ${Math.max(count, ACCOUNT_COUNT_SHOWN_MIN).toLocaleString('sv-SE')}` : null;
