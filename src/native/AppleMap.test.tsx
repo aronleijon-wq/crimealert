@@ -8,6 +8,22 @@ if (typeof DOMPoint === 'undefined') vi.stubGlobal('DOMPoint', class { construct
 
 vi.mock('@/integrations/supabase/client', () => ({ supabase: { functions: { invoke: vi.fn() } } }));
 
+// The Värmekarta's drawing is tested on its own (lib/heatmap); here only how the map drives it
+const overlays: FakeOverlay[] = [];
+class FakeOverlay {
+  calls: string[] = [];
+  areas: unknown[] = [];
+  picked: string | null = null;
+  constructor(public parent: HTMLElement, public view: () => unknown) { overlays.push(this); }
+  setAreas(a: unknown[]) { this.areas = a; }
+  setPicked(d: string | null) { this.picked = d; }
+  moveStart() { this.calls.push('start'); }
+  moveEnd() { this.calls.push('end'); }
+  pick(x: number, y: number) { return { x, y, reports: 12, desos: ['0180C1010'] }; }
+  destroy() { this.calls.push('destroy'); }
+}
+vi.mock('@/lib/heatOverlay', () => ({ HeatOverlay: FakeOverlay }));
+
 /** Enough of MapKit JS to see what the map is given */
 function fakeMapKit() {
   const state = { maps: [] as FakeMap[], errorListeners: [] as ((e: { status: string }) => void)[] };
@@ -21,6 +37,7 @@ function fakeMapKit() {
     addAnnotations(a: unknown[]) { this.annotations.push(...a); }
     removeAnnotations(a: unknown[]) { this.annotations = this.annotations.filter((x) => !a.includes(x)); }
     addEventListener(name: string, fn: (e: unknown) => void) { this.listeners[name] = fn; }
+    visibleMapRect = { origin: { x: 0.5, y: 0.3 }, size: { width: 0.01, height: 0.02 } };
     setRegionAnimated(region: unknown) { this.region = region; }
     destroy() {}
   }
@@ -113,5 +130,33 @@ describe('Apple Maps in the app', () => {
     await waitFor(() => expect(state.maps).toHaveLength(2));
     expect(state.maps[0].options.showsZoomControl).toBe(true);
     expect(state.maps[1].options.showsZoomControl).toBe(false);
+  });
+
+  it('draws the Värmekarta over the map, moves it with the map and picks a glow by a tap', async () => {
+    const { mapkit, state } = fakeMapKit();
+    window.mapkit = mapkit;
+    const onHeatPick = vi.fn();
+    const areas = [{ deso: '0180C1010', lat: 59.3, lng: 18, x: 0.55, y: 0.29, reports: 12 }];
+    const props = { incidents: [], selectedId: null, onSelectIncident: vi.fn(), mapType: 'standard' as const, onUnavailable: vi.fn(), onHeatPick };
+    const { rerender } = render(<MemoryRouter><AppleMap {...props} heat={areas} /></MemoryRouter>);
+    await waitFor(() => expect(overlays).toHaveLength(1));
+    const layer = overlays[0];
+    const map = state.maps[0];
+    expect(layer.parent).toBe(map.el);
+    expect(layer.areas).toBe(areas);
+    expect(layer.view()).toEqual({ x: 0.5, y: 0.3, width: 0.01, height: 0.02 });
+
+    map.listeners['region-change-start']({});
+    map.listeners['region-change-end']({});
+    expect(layer.calls).toEqual(['start', 'end']);
+
+    map.listeners['single-tap']({ pointOnPage: { x: 40, y: 60 } });
+    expect(onHeatPick).toHaveBeenCalledWith(expect.objectContaining({ reports: 12, desos: ['0180C1010'] }));
+    rerender(<MemoryRouter><AppleMap {...props} heat={areas} heatPicked="0180C1010" /></MemoryRouter>);
+    await waitFor(() => expect(layer.picked).toBe('0180C1010'));
+
+    // Back to the events: the heat is gone
+    rerender(<MemoryRouter><AppleMap {...props} heat={null} /></MemoryRouter>);
+    await waitFor(() => expect(layer.calls).toContain('destroy'));
   });
 });

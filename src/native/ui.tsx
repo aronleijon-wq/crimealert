@@ -85,9 +85,9 @@ export const Switch = ({ checked, onChange, disabled, label }: { checked: boolea
 );
 
 /** iOS's segmented control */
-export function Segmented<T extends string>({ options, value, onChange }: { options: { value: T; label: string }[]; value: T; onChange: (v: T) => void }) {
+export function Segmented<T extends string>({ options, value, onChange, className = 'mx-4' }: { options: { value: T; label: string }[]; value: T; onChange: (v: T) => void; className?: string }) {
   return (
-    <div role="tablist" className="mx-4 flex rounded-[9px] bg-[rgba(118,118,128,0.24)] p-[2px]">
+    <div role="tablist" className={`${className} flex rounded-[9px] bg-[rgba(118,118,128,0.24)] p-[2px]`}>
       {options.map((o) => (
         <button
           key={o.value}
