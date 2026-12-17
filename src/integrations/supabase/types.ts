@@ -489,6 +489,28 @@ export type Database = {
         }
         Relationships: []
       }
+      heatmap_month_sums: {
+        Row: {
+          deso: string
+          made_at: string
+          month: string
+          reports: number
+        }
+        ComputedFields: never
+        Insert: {
+          deso: string
+          made_at?: string
+          month: string
+          reports: number
+        }
+        Update: {
+          deso?: string
+          made_at?: string
+          month?: string
+          reports?: number
+        }
+        Relationships: []
+      }
       incident_comments: {
         Row: {
           created_at: string
@@ -1419,6 +1441,18 @@ export type Database = {
         }
         Returns: boolean
       }
+      heatmap_areas: {
+        Args: { _desos: string[]; _month: string }
+        Returns: {
+          category: string
+          reports: number
+        }[]
+      }
+      heatmap_latest_month: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      heatmap_month: { Args: Record<PropertyKey, never>; Returns: Json }
       import_reported_crime_counts: {
         Args: { _list_date: string; _replace?: boolean; _rows: Json }
         Returns: number
