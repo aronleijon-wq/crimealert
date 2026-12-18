@@ -63,6 +63,9 @@ describe('PlanComparison', () => {
 
   it('asks kommuner, myndigheter and companies to contact us', () => {
     renderPlans();
+    // One line until it is opened, so the plans for private people come first
+    expect(screen.queryByRole('region', { name: 'Lägesbild för er verksamhet' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /För kommuner och verksamheter/ }));
     const offer = screen.getByRole('region', { name: 'Lägesbild för er verksamhet' });
     expect(within(offer).getByText('Pris enligt offert')).toBeInTheDocument();
     expect(within(offer).getAllByRole('term').map((t) => t.textContent)).toEqual(['Lägesrapporter', 'Statistik och jämförelser', 'Data och export']);
