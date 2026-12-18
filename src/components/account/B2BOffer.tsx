@@ -1,10 +1,33 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Building2, ChevronDown } from 'lucide-react';
 import { CONTACT_EMAIL } from '@/components/landing/faqItems';
 import { B2B_MAIL_SUBJECT, OFFER, SOURCES, STEPS } from '@/lib/b2bOffer';
 
-/** The offer for kommuner, myndigheter and companies: price on request, they contact us. */
-const B2BOffer = () => (
+/**
+ * The offer for kommuner, myndigheter and companies: price on request, they contact us. Most who
+ * read the price plan are private people, so it starts as one line, and opens with a tap.
+ */
+const B2BOffer = () => {
+  const [open, setOpen] = useState(false);
+  if (!open) {
+    return (
+      <button
+        type="button"
+        aria-expanded={false}
+        onClick={() => setOpen(true)}
+        className="flex w-full items-center gap-3 rounded-2xl border border-[hsl(var(--ca-line-strong))] bg-card px-5 py-4 text-left transition hover:bg-[hsl(var(--ca-panel-2))] sm:px-8"
+      >
+        <Building2 className="h-5 w-5 shrink-0 text-[hsl(var(--ca-text-3))]" aria-hidden />
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-semibold text-foreground">För kommuner och verksamheter</span>
+          <span className="block text-xs text-[hsl(var(--ca-text-3))]">Lägesbild för ert område. Tryck här för att läsa mer.</span>
+        </span>
+        <ChevronDown className="h-4 w-4 shrink-0 text-[hsl(var(--ca-text-3))]" aria-hidden />
+      </button>
+    );
+  }
+  return (
   <section aria-labelledby="b2b-rubrik" className="rounded-2xl border border-[hsl(var(--ca-line-strong))] bg-card">
     <div className="px-5 pb-6 pt-6 sm:px-8 sm:pt-8">
       <p className="ca-meta !text-[10px]">För kommuner, myndigheter och företag</p>
@@ -59,6 +82,7 @@ const B2BOffer = () => (
       </div>
     </div>
   </section>
-);
+  );
+};
 
 export default B2BOffer;
